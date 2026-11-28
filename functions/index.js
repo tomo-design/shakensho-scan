@@ -2292,7 +2292,7 @@ async function checkBrake(db) {
 const RECRUIT_SUBJECT = "【協力工場の募集】修理の見積もり依頼をお届けします（登録無料）";
 const RECRUIT_SIGN = "――――――――――――\n" +
   "ミツカルAI／中江智広\n" +
-  "（運営：MechanoAI）\n" +
+  "（運営：Cablueie）\n" +
   "〒894-0062 鹿児島県奄美市名瀬有屋町36-2\n" +
   "TEL：080-3692-0101　Mail：cablueie.123@gmail.com\n" +
   "――――――――――――";
@@ -4011,7 +4011,7 @@ exports.kojoReply = functions.region(REGION).firestore.document("mitsumoriShops/
     + "【受付番号】" + ctx.params.id + "\n【受付日時】" + at + "\n【工場名】" + (d.name || "") + "\n【AIがおかけする電話】" + (d.phone || "") + "\n"
     + "【対応できる作業】" + [...(d.works || []), d.worksOther].filter(Boolean).join("、") + "\n【営業時間】" + (d.hours || "") + "\n\n"
     + "登録は無料です。解除はいつでもできます（受付画面に出た解除リンクから、またはこのメールに「解除」と返信してください）。\n"
-    + "お心当たりがない場合は、このメールに返信してお知らせください。\n\n見積もり代行 ミツカルAI（運営：MechanoAI）";
+    + "お心当たりがない場合は、このメールに返信してお知らせください。\n\n見積もり代行 ミツカルAI（運営：Cablueie）";
   const ok = await sendMail(to, "【ミツカルAI】協力工場の登録を受け付けました", text, replyAddr());
   await snap.ref.update({ replyMail: ok ? "sent" : "failed", replyMailAt: new Date().toISOString() });
   return null;
