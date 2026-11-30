@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>協力工場の登録｜見積もり代行 ミツカルAI</title>
+<style>
+:root{--bg:#F5F4F1;--panel:#fff;--line:#E5E3DD;--ink:#1f2a33;--muted:#5d6670;--blue:#3D6184;--blue-soft:#E8EEF4;--green:#4A7A6B;--green-soft:#E6F0EC;--red:#8A3A2E;--red-soft:#F5E4E1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:16px;line-height:1.6}
+header{background:var(--blue);color:#fff;padding:10px 16px}
+header b{font-size:1rem}header span{font-size:.78rem;opacity:.85;margin-left:6px}
+main{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:1.25rem;line-height:1.45;margin:4px 0 6px}
+.free{background:var(--green-soft);border:1px solid #bcd6cc;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-weight:700;text-align:center}
+.lead{color:var(--muted);font-size:.92rem;margin:0 0 14px}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.q label.t,.q legend{display:block;font-weight:700;margin:0 0 4px;padding:0}
+.q .hint{font-size:.82rem;color:var(--muted);margin:0 0 8px}
+.req{color:var(--red);font-size:.78rem;margin-left:4px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+input[type=text],input[type=tel],input[type=email],textarea{font:inherit;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+textarea{min-height:70px}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}
+.chip{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;min-height:48px;cursor:pointer;font-size:.95rem}
+.chip:has(input:checked){border-color:var(--blue);background:var(--blue-soft);font-weight:700}
+.chip input{width:20px;height:20px;flex:none;margin:0}
+.agree{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.agree:first-of-type{border-top:0}
+.agree input{width:22px;height:22px;flex:none;margin:2px 0 0}
+.privacy{font-size:.85rem;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px}
+.privacy ul{margin:4px 0 0;padding-left:1.2em}
+.btn{font:inherit;font-weight:700;padding:13px 18px;border-radius:12px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer;width:100%}
+.btn.sub{background:#fff;color:var(--blue);width:auto;padding:8px 14px;font-size:.9rem}
+.btn:disabled{opacity:.45;cursor:default}
+.err{color:var(--red);font-size:.9rem;margin:8px 0}
+.done{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.kv{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:4px 10px;font-size:.95rem;margin:8px 0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.link{font-size:.85rem;word-break:break-all;background:var(--bg);border-radius:8px;padding:8px;margin:6px 0}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #c9d3dd;border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+[hidden]{display:none!important}
+@media (max-width:380px){.chips{grid-template-columns:minmax(0,1fr)}.chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><b>見積もり代行 ミツカルAI</b><span>協力工場の登録</span></header>
+<main>
+<section id="reg">
+  <h1>お客様の見積もり依頼を、<br>AIが電話でお届けします</h1>
+  <p class="free">登録無料・解除はいつでも可</p>
+  <p class="lead">登録とお電話は無料です。</p>
+  <p class="lead">近くで車の不調に困っている方の問診と診断の結果をもとに、AIが貴社へ見積もりのお電話をします。入力は2〜3分です。</p>
+  <form id="f" novalidate>
+    <div class="q"><label class="t" for="name">工場名<span class="req">必須</span></label>
+      <input type="text" id="name" name="name" autocomplete="organization" maxlength="60" required></div>
+    <div class="q"><label class="t" for="address">所在地<span class="req">必須</span></label>
+      <input type="text" id="address" name="address" autocomplete="street-address" maxlength="120" placeholder="例：鹿児島県奄美市名瀬〇〇町1-2" required></div>
+    <div class="q"><label class="t" for="phone">AIがかける電話番号<span class="req">必須</span></label>
+      <p class="hint" id="phoneHint">見積もりの電話はこの番号にかけます。市外局番から</p>
+      <input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="例：0997-12-3456" aria-describedby="phoneHint" required></div>
+    <div class="q"><label class="t" for="person">ご担当者のお名前<span class="req">必須</span></label>
+      <input type="text" id="person" name="person" autocomplete="name" maxlength="40" required></div>
+    <div class="q"><label class="t" for="contact">連絡先（メールまたは携帯番号）<span class="req">必須</span></label>
+      <p class="hint" id="contactHint">登録内容の確認や、困ったときのご連絡に使います</p>
+      <input type="text" id="contact" name="contact" autocomplete="email" maxlength="100" aria-describedby="contactHint" required></div>
+    <fieldset class="q"><legend>対応できる作業（いくつでも）<span class="req">必須</span></legend>
+      <div class="chips" id="works"></div>
+      <p class="hint" style="margin-top:8px">ほかにあれば</p>
+      <input type="text" id="worksOther" maxlength="200" aria-label="ほかに対応できる作業" placeholder="例：バイク、キャンピングカー"></fieldset>
+    <div class="q"><label class="t" for="hours">営業時間<span class="req">必須</span></label>
+      <input type="text" id="hours" name="hours" maxlength="60" placeholder="例：8:30〜18:00（昼休み12〜13時）" required></div>
+    <fieldset class="q"><legend>定休日</legend>
+      <div class="chips days" id="closed"></div>
+      <input type="text" id="closedOther" maxlength="60" aria-label="定休日のほかの決まり" placeholder="例：第2・第4土曜" style="margin-top:8px"></fieldset>
+    <fieldset class="q"><legend>ご承諾（4つすべて）<span class="req">必須</span></legend>
+      <label class="agree"><input type="checkbox" name="c" value="call"><span>AI（自動音声）からの見積もりのお電話を受けることに同意します</span></label>
+      <label class="agree"><input type="checkbox" name="c" value="record"><span>通話を録音し、内容をお客様への見積もりのご案内に使うことに同意します</span></label>
+      <label class="agree"><input type="checkbox" name="c" value="hours"><span>お電話は営業時間内に限り、1回3分以内とします</span></label>
+      <label class="agree"><input type="checkbox" name="c" value="cancel"><span>登録はいつでも解除でき、解除したあとはお電話しないことを確認しました</span></label></fieldset>
+    <div class="privacy"><b>個人情報の扱い</b>
+      <ul>
+        <li>入力いただいた内容は、見積もり代行のご依頼の取り次ぎと、登録についてのご連絡だけに使います。</li>
+        <li>工場名・所在地・電話番号・対応できる作業は、お客様への見積もりのご案内に表示することがあります。ご担当者のお名前と連絡先は表示しません。</li>
+        <li>法令に基づく場合を除き、ほかの目的で使ったり、第三者に渡したりしません。</li>
+        <li>登録日時と、どのご承諾にチェックいただいたかを記録として残します。解除すると、その日時を記録し、お電話の対象から外します。</li>
+      </ul></div>
+    <p class="err" id="err" role="alert" hidden></p>
+    <button class="btn" id="send" type="submit" disabled>登録する（無料）</button>
+    <p class="hint" id="sendHint" style="text-align:center;margin-top:6px">4つのご承諾にチェックすると押せます</p>
+  </form>
+</section>
+
+<section id="ok" hidden aria-live="polite">
+  <div class="done">
+    <h1>ご登録を受け付けました</h1>
+    <p>ありがとうございます。見積もりのご依頼があったときに、AIからお電話します。</p>
+    <dl class="kv"><dt>受付番号</dt><dd id="okId"></dd><dt>受付日時</dt><dd id="okAt"></dd><dt>工場名</dt><dd id="okName"></dd></dl>
+    <p><b>解除するときは、次のリンクを開いてください。</b>この画面を閉じると表示されないので、ブックマークか、写真（スクリーンショット）で残してください。</p>
+    <p class="link" id="okLink"></p>
+    <button class="btn sub" type="button" id="copy">リンクをコピー</button>
+  </div>
+</section>
+
+<section id="cx" hidden aria-live="polite">
+  <div class="done">
+    <h1>登録の解除</h1>
+    <p id="cxMsg">解除すると、AIからのお電話は止まります。また登録したいときは、もう一度ご登録ください。</p>
+    <p class="err" id="cxErr" role="alert" hidden></p>
+    <button class="btn" id="cxBtn" type="button">登録を解除する</button>
+  </div>
+</section>
+</main>
+<script>
+(function(){
+  var API = 'https://asia-northeast1-mecanoai.cloudfunctions.net/mitsumori';
+  var WORKS = ['車検','一般整備・点検','故障診断','電装','板金・塗装','タイヤ','エアコン','ハイブリッド車','輸入車','トラック・大型','ロードサービス・レッカー'];   // サーバーの SHOP_WORKS と同じ
+  var DAYS = ['月','火','水','木','金','土','日','祝'];
+  var $ = function(id){ return document.getElementById(id); };
+  function chips(box, list, name){ list.forEach(function(w){
+    var l = document.createElement('label'); l.className = 'chip';
+    var i = document.createElement('input'); i.type = 'checkbox'; i.name = name; i.value = w;
+    l.appendChild(i); l.appendChild(document.createTextNode(w)); box.appendChild(l); }); }
+  chips($('works'), WORKS, 'w'); chips($('closed'), DAYS, 'd');
+  var picked = function(n){ return [].slice.call(document.querySelectorAll('input[name="' + n + '"]:checked')).map(function(i){ return i.value; }); };
+  function post(action, data){
+    return fetch(API, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ action:action, data:data }) })
+      .then(function(r){ return r.json().catch(function(){ return { ok:false }; }); })
+      .then(function(res){ if (!res || !res.ok) throw new Error((res && res.error) || 'うまくいきませんでした。少し時間をおいて、もう一度お試しください。'); return res; });
+  }
+  var jst = function(iso){ return new Date(iso).toLocaleString('ja-JP', { timeZone:'Asia/Tokyo' }); };
+
+  /* 解除のリンク（kojo.html#cancel=鍵）。鍵はサーバーの記録に残らないよう # の後ろに置く */
+  var m = location.hash.match(/cancel=([A-Za-z0-9_-]{20,64})/);
+  if (m){
+    $('reg').hidden = true; $('cx').hidden = false;
+    $('cxBtn').onclick = function(){
+      var b = this; b.disabled = true; $('cxErr').hidden = true;
+      post('shopCancel', { token:m[1] }).then(function(res){
+        b.hidden = true;
+        $('cxMsg').textContent = (res.name ? res.name + ' さまの' : '') + '登録を' + (res.already ? 'すでに' : '') + '解除しました（' + jst(res.cancelledAt) + '）。今後、AIからのお電話はしません。';
+      }).catch(function(e){ b.disabled = false; $('cxErr').textContent = e.message; $('cxErr').hidden = false; });
+    };
+    return;
+  }
+
+  var f = $('f'), send = $('send');
+  function agreed(){ return picked('c').length === 4; }
+  f.addEventListener('change', function(){ send.disabled = !agreed(); $('sendHint').hidden = agreed(); });
+  f.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var err = $('err'); err.hidden = true;
+    var d = { name:$('name').value, address:$('address').value, phone:$('phone').value, person:$('person').value, contact:$('contact').value,
+              works:picked('w'), worksOther:$('worksOther').value, hours:$('hours').value, closed:picked('d'), closedOther:$('closedOther').value, consents:{} };
+    picked('c').forEach(function(k){ d.consents[k] = true; });
+    var miss = ['name','address','phone','person','contact','hours'].filter(function(k){ return !d[k].trim(); });
+    var msg = miss.length ? '「' + miss.map(function(k){ return document.querySelector('label[for="' + k + '"]').firstChild.textContent; }).join('」「') + '」を入れてください。'
+      : (!/^0\d{9,10}$/.test(d.phone.replace(/[^0-9]/g, '')) ? '電話番号を、市外局番から入れてください。'
+      : (!d.works.length && !d.worksOther.trim() ? '対応できる作業を1つ以上選んでください。' : (!agreed() ? '4つのご承諾すべてにチェックしてください。' : '')));
+    if (msg){ err.textContent = msg; err.hidden = false; if (miss.length) $(miss[0]).focus(); return; }
+    send.disabled = true; send.textContent = ''; var sp = document.createElement('span'); sp.className = 'spin'; send.appendChild(sp); send.appendChild(document.createTextNode('送っています'));
+    post('shopRegister', d).then(function(res){
+      var link = location.href.split('#')[0] + '#cancel=' + res.token;
+      $('okId').textContent = res.id.slice(0, 8).toUpperCase(); $('okAt').textContent = jst(res.registeredAt); $('okName').textContent = d.name.trim();
+      $('okLink').textContent = link;
+      $('copy').onclick = function(){ var b = this; navigator.clipboard.writeText(link).then(function(){ b.textContent = 'コピーしました'; }, function(){ b.textContent = 'コピーできませんでした。長押しで選んでください'; }); };
+      $('reg').hidden = true; $('ok').hidden = false; window.scrollTo(0, 0);
+    }).catch(function(e){ send.disabled = false; send.textContent = '登録する（無料）'; err.textContent = e.message; err.hidden = false; });
+  });
+})();
+</script>
+<p style="text-align:center;font-size:.75rem;color:#666;margin:24px 0 16px">見積もり代行 ミツカルAI（運営：Cablueie）</p>
+</body>
+</html>
