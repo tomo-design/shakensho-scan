@@ -2186,10 +2186,15 @@ exports.recruitDaily = functions.region(REGION).runWith({ timeoutSeconds: 120, m
     let totalSent = -1, totalClicked = -1;
     try { totalSent = (await db.collection("salesOutbound").where("subject", "==", RECRUIT_SUBJECT).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計送信", e.message); }
     try { totalClicked = (await db.collection("salesLeads").where("recruitClicks", ">", 0).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計クリック", e.message); }
+    // 登録の数（mitsumori 関数が mitsumoriShops に書く。registeredAt は ISO の文字列）。2026-12-01 社長「送った数・登録の数を毎朝」
+    let regDay = -1, regTotal = -1;
+    try { regDay = (await db.collection("mitsumoriShops").where("registeredAt", ">=", new Date(since).toISOString()).count().get()).data().count; } catch (e) { console.warn("recruitDaily 登録", e.message); }
+    try { regTotal = (await db.collection("mitsumoriShops").where("cancelled", "==", false).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計登録", e.message); }
     const day = pure.jstDay(Date.now());
     const text = [
       "協力工場の募集の数字（" + day + " 4:55 時点・過去24時間）",
       "送信：" + sent + "通",
+      "登録：" + (regDay < 0 ? "不明" : regDay + "社") + "（累計" + (regTotal < 0 ? "不明" : regTotal + "社") + "・解除をのぞく）",
       "登録ページへのクリック：" + clSnap.size + "回・" + names.length + "社",
       "クリックした工場：" + (names.length ? names.slice(0, 30).join("、") : "なし"),
       "メールを送った工場：" + (sentNames.length ? sentNames.slice(0, 400).join("、") : "なし"),
