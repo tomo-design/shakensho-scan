@@ -4465,24 +4465,27 @@ function dedupeHistory(list) {
     const key = (h.vin && ("V:" + String(h.vin).toUpperCase())) || (h.plate && ("P:" + normPlate(h.plate))) || null;
     if (key == null) { out.push(h); continue; }
     if (idx[key] == null) { idx[key] = out.length; out.push(h); continue; }
-    // 既存とマージ(各フィールドは値がある方/新しい方を採用)
+    /* 既存とマージ(各フィールドは値がある方/新しい方を採用)。
+       ★項目を名指しで組み立て直してはいけない。名簿から漏れた項目は統合のたびに消える。
+         実際、進捗(intakeStatus/statusAt)とコメント(comments)と所属店舗(_tid)が漏れていて、
+         クラウド受信のたび(cloud.jsのrecords購読が統合を呼ぶ)に進捗が「入庫」へ戻り、
+         進め直しても次の受信でまた消えるので直せない、という状態になっていた。
+         両方の項目を全部引き継いでから、特別扱いが要るものだけ上書きする。 */
     const a = out[idx[key]];
     const newer = (h.updatedAt || 0) >= (a.updatedAt || 0) ? h : a;
     const older = newer === h ? a : h;
-    const pick = k => newer[k] != null ? newer[k] : older[k];
-    out[idx[key]] = {
-      id: a.id || h.id, rid: newer.rid || older.rid || a.rid || h.rid,
-      vin: pick("vin"), plate: pick("plate"), type: pick("type"), engine: pick("engine"),
-      name: newer.name != null ? newer.name : older.name,
-      model: pick("model"), kataShitei: pick("kataShitei"), firstReg: pick("firstReg"), expiry: pick("expiry"),
-      specs: pick("specs"), faults: pick("faults"), recalls: pick("recalls"), maker: pick("maker"),
-      karte: mergeKarte(a.karte, h.karte),
-      intakeKind: pick("intakeKind"), intakeAt: pick("intakeAt"), intakeOut: pick("intakeOut"),
-      inspDone: pick("inspDone"), inspAt: pick("inspAt"),
-      feePaid: pick("feePaid"), feeStatus: pick("feeStatus"), officeMemo: pick("officeMemo"), staff: pick("staff"),
-      confirms: mergeConfirms(a.confirms, h.confirms),
-      at: (newer.at || older.at), updatedAt: Math.max(a.updatedAt || 0, h.updatedAt || 0),
-    };
+    const m = {};
+    Object.keys(older).forEach(k => { if (older[k] != null) m[k] = older[k]; });
+    Object.keys(newer).forEach(k => { if (newer[k] != null) m[k] = newer[k]; });
+    // 追記しかしないもの(カルテ・レ点・コメント)は、どちらの端末の分も失わないようunionで統合
+    m.karte = mergeKarte(a.karte, h.karte);
+    m.confirms = mergeConfirms(a.confirms, h.confirms);
+    if (typeof mergeComments === "function") m.comments = mergeComments(a.comments, h.comments);
+    m.id = a.id || h.id;
+    m.rid = newer.rid || older.rid || a.rid || h.rid;
+    m.at = newer.at || older.at;
+    m.updatedAt = Math.max(a.updatedAt || 0, h.updatedAt || 0);
+    out[idx[key]] = m;
   }
   return out;
 }
