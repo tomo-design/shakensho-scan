@@ -866,6 +866,33 @@
       <button class="btn btn-ghost" id="btnOpenKnow" type="button">🧠 登録した知見をひらく<span id="knowAllCnt"></span></button>
     </div>
   </section>
+  <section id="secFaines" class="corpOnly">
+    <details id="secFainesFold">
+      <summary class="secSummary">FAINES連携</summary>
+      <div class="sec-body">
+        <p class="hint"><b>配線図・整備要領書・トルクの確認に、メカノAIからFAINESへ繋ぎます。</b></p>
+        <p class="hint">FAINES（日整連の整備情報システム）のログイン情報を登録してください。登録できるのは代表管理者だけです。</p>
+        <label class="fld">ユーザーID</label>
+        <input type="text" id="fainesId" placeholder="FAINESのユーザーID" autocomplete="off" spellcheck="false">
+        <label class="fld" style="margin-top:10px">パスワード</label>
+        <div class="inputRow">
+          <input type="password" id="fainesPass" placeholder="FAINESのパスワード" autocomplete="new-password">
+          <button class="btn btn-amber" id="btnFainesSave" type="button">保存</button>
+        </div>
+        <div id="fainesStat" class="hint" style="margin-top:8px"></div>
+        <div class="btnRow" style="margin-top:10px">
+          <button class="btn btn-ghost btn-sm" id="btnFainesTest" type="button">接続を試す</button>
+          <button class="btn btn-ghost btn-sm" id="btnFainesClear" type="button">登録を消す</button>
+        </div>
+        <div class="hint" style="margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:10px">
+          <b>預かり方</b><br>
+          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。メンバーにも他店にも見えません。</span><br>
+          <span style="color:var(--alert)">※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。</span><br>
+          <span style="color:var(--dim)">ご契約のFAINES利用規約をご確認のうえでご利用ください。</span>
+        </div>
+      </div>
+    </details>
+  </section>
   <h2 class="setGrp">AI・キー</h2>
   <section id="secAiKey">
     <details id="secAiKeyFold">

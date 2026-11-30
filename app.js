@@ -6918,6 +6918,78 @@ $("btnGeminiSave").addEventListener("click", () => {
   renderGeminiStat();
 });
 
+/* ---- FAINES(日整連 整備情報システム)連携 ----
+   配線図・整備要領書・トルクの確認に使う。
+   ★ID・パスワードはここから送るだけ。localStorageには一切持たせない。
+     保存先はサーバーで暗号化され、戻ってくるのは「登録済みか」と伏せ字のIDだけ。
+     失敗が続くとFAINES側(Drupalのflood制御)で一時的に入れなくなるので、
+     試す操作は連打させない(サーバー側でも20秒の間隔を強制している)。 */
+let fainesSt = null;
+function fainesReady() { const c = window.Cloud || {}; return !!(c.isLoggedIn && c.isLoggedIn() && c.tenantId && c.tenantId()); }
+async function fainesCall(name, payload) {
+  const c = window.Cloud || {};
+  if (!fainesReady()) throw new Error("会社のクラウド同期にログインしてください。");
+  return await c.callFn(name, Object.assign({ tid: c.tenantId() }, payload || {}));
+}
+function renderFainesStat() {
+  const el = $("fainesStat"); if (!el) return;
+  if (!fainesReady()) { el.textContent = "会社のクラウド同期にログインすると登録できます。"; return; }
+  const s = fainesSt;
+  if (!s) { el.textContent = "確認中…"; return; }
+  if (!s.registered) { el.textContent = "未登録 — ユーザーIDとパスワードを入れて保存してください。"; return; }
+  let t = "✓ 登録済み（ID: " + (s.idMask || "****") + "）";
+  if (s.lastOk === true) t += " — 接続OK";
+  else if (s.lastOk === false) t += " — 接続できませんでした" + (s.lastWhy ? "（" + s.lastWhy + "）" : "");
+  if (s.lastAt) { try { t += " / 最終確認 " + new Date(s.lastAt).toLocaleString("ja-JP"); } catch (e) {} }
+  el.textContent = t;
+}
+async function loadFainesSt() {
+  if (!fainesReady()) { renderFainesStat(); return; }
+  try { const r = await fainesCall("fainesStatus"); fainesSt = (r && r.status) || { registered: false }; renderFainesStat(); }
+  catch (e) { const el = $("fainesStat"); if (el) el.textContent = "状態を確認できませんでした: " + (e.message || e); }
+}
+/* 進行中のボタン表示をまとめて面倒を見る */
+async function fainesBusy(btn, label, fn) {
+  const b = typeof btn === "string" ? $(btn) : btn;
+  const old = b ? b.textContent : "";
+  if (b) { b.disabled = true; b.textContent = label; }
+  try { return await fn(); } finally { if (b) { b.disabled = false; b.textContent = old; } }
+}
+$("btnFainesSave") && $("btnFainesSave").addEventListener("click", () => fainesBusy("btnFainesSave", "確認中…", async () => {
+  const id = ($("fainesId").value || "").trim();
+  const pw = $("fainesPass").value || "";
+  if (!id || !pw) { uiAlert("ユーザーIDとパスワードを入力してください。"); return; }
+  const el = $("fainesStat"); if (el) el.textContent = "FAINESに接続して確かめています…";
+  try {
+    const r = await fainesCall("fainesSave", { loginId: id, password: pw });
+    $("fainesPass").value = "";   // 画面に残さない
+    fainesSt = (r && r.status) || null;
+    renderFainesStat();
+    if (r && r.tested && r.tested.ok) uiAlert("FAINESに接続できました。");
+    else uiAlert("保存しましたが、ログインできませんでした。\n" + ((r && r.tested && r.tested.why) || "") + "\n\nIDとパスワードを確かめてください。");
+  } catch (e) { renderFainesStat(); uiAlert("保存に失敗しました: " + (e.message || e)); }
+}));
+$("btnFainesTest") && $("btnFainesTest").addEventListener("click", () => fainesBusy("btnFainesTest", "試しています…", async () => {
+  try {
+    const r = await fainesCall("fainesTest");
+    fainesSt = (r && r.status) || fainesSt;
+    renderFainesStat();
+    uiAlert(r && r.ok ? "FAINESに接続できました。" : ("ログインできませんでした。\n" + ((r && r.why) || "")));
+  } catch (e) { uiAlert((e.message || e)); }
+}));
+$("btnFainesClear") && $("btnFainesClear").addEventListener("click", async () => {
+  if (!await uiConfirm("FAINESのログイン情報を消します。よろしいですか？")) return;
+  await fainesBusy("btnFainesClear", "消しています…", async () => {
+    try { const r = await fainesCall("fainesClear"); fainesSt = (r && r.status) || { registered: false }; renderFainesStat(); }
+    catch (e) { uiAlert("削除に失敗しました: " + (e.message || e)); }
+  });
+});
+/* セクションを開いたときに初めて状態を取る(起動毎に問い合わせない) */
+(function () {
+  const d = $("secFainesFold"); if (!d) return;
+  d.addEventListener("toggle", () => { if (d.open) loadFainesSt(); });
+})();
+
 /* ---- Cloud Vision(高精度OCR)設定 ---- */
 function renderVisionStat() {
   const has = !!localStorage.getItem("ss_visionkey");
@@ -10306,6 +10378,8 @@ const SET_ROWS = {
   secCse:       { ico: "🖼", tint: "purple", desc: "部品の実物画像を表示するのに使います" },
   secKnowAdmin: { ico: "🧠", tint: "blue",   desc: "気づき・経験として覚えさせた内容の確認・修正",
                   val: () => { try { const n = getKnowAll().filter(k => k && !k.deleted).length; return n ? n + "件" : "未登録"; } catch (e) { return ""; } }, go: "know" },
+  secFaines:    { ico: "📘", tint: "purple", desc: "配線図・整備要領書・トルクをFAINESで調べる",
+                  val: () => (fainesSt && fainesSt.registered) ? "登録済み" : "" },
   secDataMgmt:  { ico: "💾", tint: "green",  desc: "履歴・カスタム車種の書き出し／削除" },
   secAccExport: { ico: "📊", tint: "amber",  desc: "AIの原因候補と実際の作業を突き合わせる記録を書き出す" },
   secContact:   { ico: "💬", tint: "grey",   desc: "使い方の質問・不具合の報告・フィードバック" },
@@ -10343,6 +10417,8 @@ function syncSettingAccess() {
   const corpUser = loggedIn && !personal;   // 会社に参加していて法人版で使っている
   toggle("secVehDb", !corpUser || manager);
   toggle("secAiKey", !corpUser);
+  // FAINES連携: パスワードを預かるので、会社で使っている代表管理者にだけ見せる
+  toggle("secFaines", corpUser && manager);
 }
 function syncSettingGroups() {
   const v = document.getElementById("view-settings"); if (!v) return;

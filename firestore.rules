@@ -80,5 +80,14 @@ service cloud.firestore {
     match /usage/{tid} {
       allow read: if isSuper() || (isAdmin() && tid == myTenant());
     }
+
+    // FAINES(日整連 整備情報システム)の各店舗のログイン情報。
+    //   ★クライアントからは読み書き一切不可。触れるのはサーバー(Admin SDK)だけ。
+    //     同じ店舗のメンバーにも見せない(パスワードそのものを預かっているため)。
+    //   ※上の tenants/{tid}/{coll} の包括ルールに巻き込まれないよう、
+    //     あえてテナント配下ではなくトップレベルに置いている。
+    match /fainesCreds/{tid} {
+      allow read, write: if false;
+    }
   }
 }

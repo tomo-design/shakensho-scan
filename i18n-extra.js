@@ -10,6 +10,38 @@ Object.assign(window.I18N_EXTRA.exact, {
   "メカノAI": "MECHANO-AI",
   "車両整備サポート": "Vehicle maintenance support",
   "エディション": "Edition",
+  // ===== FAINES連携(設定) =====
+  "配線図・整備要領書・トルクの確認に、メカノAIからFAINESへ繋ぎます。":
+    "Connect MECHANO-AI to FAINES to check wiring diagrams, service manuals and torque values.",
+  "FAINES（日整連の整備情報システム）のログイン情報を登録してください。登録できるのは代表管理者だけです。":
+    "Register the sign-in details for FAINES (JASPA's maintenance information system). Only the main administrator can do this.",
+  "パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。メンバーにも他店にも見えません。":
+    "The password is encrypted and kept where only the server can read it. It is never stored on this device or shown on screen, and no staff member or other shop can see it.",
+  "※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。":
+    "Note: repeated failed sign-ins will temporarily lock you out on the FAINES side. Do not retry in quick succession.",
+  "ご契約のFAINES利用規約をご確認のうえでご利用ください。":
+    "Please check the FAINES terms of your subscription before using this.",
+  "FAINES連携": "FAINES",
+  "配線図・整備要領書・トルクをFAINESで調べる": "Look up wiring diagrams, service manuals and torque values on FAINES",
+  "ユーザーID": "User ID",
+  "FAINESのユーザーID": "FAINES user ID",
+  "FAINESのパスワード": "FAINES password",
+  "接続を試す": "Test connection",
+  "登録を消す": "Remove",
+  "預かり方": "How it is stored",
+  "登録済み": "Registered",
+  "確認中…": "Checking…",
+  "試しています…": "Testing…",
+  "消しています…": "Removing…",
+  "FAINESに接続して確かめています…": "Connecting to FAINES to verify…",
+  "FAINESに接続できました。": "Connected to FAINES.",
+  "未登録 — ユーザーIDとパスワードを入れて保存してください。": "Not registered — enter the user ID and password, then save.",
+  "ユーザーIDとパスワードを入力してください。": "Enter the user ID and password.",
+  "会社のクラウド同期にログインすると登録できます。": "Sign in to the company cloud sync to register this.",
+  "会社のクラウド同期にログインしてください。": "Please sign in to the company cloud sync.",
+  "FAINESのログイン情報を消します。よろしいですか？": "The FAINES sign-in details will be deleted. Continue?",
+  "FAINESのログイン情報が未登録です。": "No FAINES sign-in details have been registered.",
+  "代表管理者のみ操作できます。": "Only the main administrator can do this.",
   // ===== 登録・変更の手続き(必要書類) =====
   "📑 登録・変更の手続き": "📑 Registration & change procedures",
   "名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定":
