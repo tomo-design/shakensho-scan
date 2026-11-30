@@ -3133,6 +3133,10 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
         faxEnabled: !!c.faxEnabled, faxPerDay: c.faxPerDay || 3, faxToAddr: c.faxToAddr || "",
         faxLastRun: c.faxLastRun || 0, faxLastSent: typeof c.faxLastSent === "number" ? c.faxLastSent : null,
         trialMailEnabled: !!c.trialMailEnabled, trialMailDryRun: c.trialMailDryRun !== false, trialMailPerRun: c.trialMailPerRun || 50,
+        // 2026-11-30 画面が読む募集・段階・ブレーキの値も返す。返さないと画面が「アプリの案内」「1日3地域」に戻って見え、そのまま保存すると上書きされる
+        arAreasPerDay: c.arAreasPerDay || 3, campaign: c.campaign === "recruit" ? "recruit" : "app", recruitUrl: c.recruitUrl || "",
+        rampStart: c.rampStart || 0, brakeTripped: !!c.brakeTripped, brakeReason: c.brakeReason || "", brakeLastCheck: c.brakeLastCheck || 0,
+        brakeSent7: c.brakeSent7 || 0, brakeBounced7: c.brakeBounced7 || 0, brakeSpam7: c.brakeSpam7 || 0, brakeSgOk: c.brakeSgOk !== false,
       },
       sgReady: sgReady,
     });
