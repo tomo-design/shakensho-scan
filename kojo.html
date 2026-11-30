@@ -2,117 +2,276 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light dark">
 <title>協力工場の登録｜見積もり代行 ミツカルAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F5F4F1;--panel:#fff;--line:#E5E3DD;--ink:#1f2a33;--muted:#5d6670;--blue:#3D6184;--blue-soft:#E8EEF4;--green:#4A7A6B;--green-soft:#E6F0EC;--red:#8A3A2E;--red-soft:#F5E4E1}
+:root{--bg:#faf6ec;--surface:#fffdf6;--surface-2:#f3ecdb;--field:#fffefa;--ink:#3e3a33;--ink-2:#7d7668;--line:#e6dcc6;--line-soft:#efe7d3;--accent:#5d7f79;--accent-deep:#47665f;--accent-soft:#e7efea;--accent-warm:#f7f0dd;--on-accent:#fff;--req:#9c5b40;--req-bg:#f9ece2;--radius:16px;--radius-s:12px}
+@media (prefers-color-scheme: dark){:root{--bg:#23201b;--surface:#2c2822;--surface-2:#363129;--field:#2c2822;--ink:#ece5d5;--ink-2:#b3a893;--line:#4d463a;--line-soft:#403a30;--accent:#a9c4bb;--accent-deep:#c2d8d0;--accent-soft:#33413c;--accent-warm:#383225;--on-accent:#23201b;--req:#e0b294;--req-bg:#46352a}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:16px;line-height:1.6}
-header{background:var(--blue);color:#fff;padding:10px 16px}
-header b{font-size:1rem}header span{font-size:.78rem;opacity:.85;margin-left:6px}
-main{max-width:560px;margin:0 auto;padding:18px 16px 40px}
-h1{font-size:1.25rem;line-height:1.45;margin:4px 0 6px}
-.free{background:var(--green-soft);border:1px solid #bcd6cc;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-weight:700;text-align:center}
-.lead{color:var(--muted);font-size:.92rem;margin:0 0 14px}
-.q{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
-.q label.t,.q legend{display:block;font-weight:700;margin:0 0 4px;padding:0}
-.q .hint{font-size:.82rem;color:var(--muted);margin:0 0 8px}
-.req{color:var(--red);font-size:.78rem;margin-left:4px}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.9;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.maru{font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif}
+.wrap{max-width:740px;margin:0 auto;padding:0 18px 72px}
+.hero{padding:40px 0 8px;margin-bottom:30px}
+.hero .wrap{padding-bottom:0}
+.service{display:block;font-size:13.5px;font-weight:700;color:var(--accent-deep);margin-bottom:14px}
+.service::before{content:"― "}
+.hero h1{font-size:clamp(25px,6vw,33px);line-height:1.55;font-weight:700;margin:0 0 16px}
+.lead{font-size:16px;line-height:1.95;margin:0 0 28px;color:var(--ink-2);max-width:34em}
+.badges{display:grid;gap:12px}
+@media(min-width:620px){.badges{grid-template-columns:repeat(3,1fr)}}
+.badge{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:18px 18px 16px}
+.badge b{display:block;font-size:15.5px;line-height:1.55;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;color:var(--accent-deep)}
+.badge small{display:block;font-size:12.5px;color:var(--ink-2);line-height:1.7;margin-top:4px}
+section{margin-bottom:38px}
+.sec-head{margin:0 2px 16px}
+.sec-head h2{font-size:21px;font-weight:700;margin:0;line-height:1.5;padding-bottom:8px;border-bottom:2px dotted var(--line)}
+.card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:26px 22px}
+@media(min-width:620px){.card{padding:32px 34px}}
+.steps{display:grid;gap:14px}
+@media(min-width:620px){.steps{grid-template-columns:repeat(3,1fr)}}
+.step{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:24px 20px}
+.step .num{width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--accent-deep);display:grid;place-items:center;font-weight:700;font-size:15px;margin-bottom:12px;font-family:"Zen Maru Gothic",sans-serif}
+.step h3{font-size:16.5px;font-weight:700;margin:0 0 8px;line-height:1.55}
+.step p{font-size:14px;color:var(--ink-2);margin:0;line-height:1.85}
+.step .min{display:block;margin-top:12px;font-size:12.5px;font-weight:700;color:var(--accent-deep)}
+.step .min::before{content:"※ "}
+.phone-note{font-size:14px;color:var(--ink-2);margin:0 0 20px}
+.chat{display:grid;gap:14px}
+.bubble{max-width:92%;border-radius:18px;padding:16px 18px;font-size:15px;line-height:1.9;border:1px solid var(--line-soft)}
+.bubble.ai{background:var(--accent-warm);justify-self:start;border-bottom-left-radius:6px}
+.bubble.shop{background:var(--accent-soft);justify-self:end;border-bottom-right-radius:6px}
+.bubble .who{font-size:12px;font-weight:700;color:var(--accent-deep);display:block;margin-bottom:5px}
+.bubble.shop .who{color:var(--ink-2)}
+.bubble p{margin:0}.bubble p+p{margin-top:10px}
+.phone-foot{margin-top:20px;background:var(--surface-2);border-radius:var(--radius-s);padding:14px 16px;font-size:13.5px;color:var(--ink-2);line-height:1.8;border-left:3px solid var(--accent)}
+.phone-foot b,.card p b{color:var(--ink)}
+.op h3{margin:0 0 6px;font-size:17px;font-weight:700;line-height:1.55}
+.op p{margin:0 0 10px;font-size:14.5px;color:var(--ink-2)}
+.op p:last-child{margin-bottom:0}
+a{color:var(--accent-deep)}
+.faq{display:grid;gap:12px}
+.faq details{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden}
+.faq summary{cursor:pointer;list-style:none;padding:19px 20px;min-height:44px;font-weight:700;font-size:15.5px;line-height:1.6;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;display:flex;gap:12px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary .q{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent-deep);display:grid;place-items:center;font-size:13px}
+.faq summary .t{flex:1}
+.faq summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:rotate(45deg);transition:transform .2s;margin-right:4px}
+.faq details[open] summary::after{transform:rotate(225deg)}
+.faq .a{padding:0 20px 22px;font-size:15px;color:var(--ink-2)}
+.faq .a b{color:var(--ink)}
+@media (prefers-reduced-motion: reduce){.faq summary::after{transition:none}html{scroll-behavior:auto}}
+.form-intro{font-size:15px;color:var(--ink-2);margin:0 2px 18px}
+.form-intro b{color:var(--ink)}
+.fcard{margin-bottom:18px}
+.fcard-head{display:flex;align-items:baseline;gap:10px;margin-bottom:20px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.fcard-head .sc{font-size:12.5px;font-weight:700;color:var(--accent-deep);white-space:nowrap;font-family:"Zen Maru Gothic",sans-serif}
+.fcard-head h3{margin:0;font-size:17px;font-weight:700;line-height:1.5}
+.field{margin-bottom:20px}.field:last-child{margin-bottom:0}
 fieldset{border:0;margin:0;padding:0;min-width:0}
-input[type=text],input[type=tel],input[type=email],textarea{font:inherit;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
-textarea{min-height:70px}
-.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+label.t,legend{display:block;font-weight:700;font-size:15px;margin-bottom:8px;line-height:1.5;padding:0}
+.req,.opt{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 8px;margin-left:8px;vertical-align:2px}
+.req{color:var(--req);background:var(--req-bg)}
+.opt{color:var(--ink-2);background:var(--surface-2)}
+.hint{font-size:13px;color:var(--ink-2);margin:7px 0 0;line-height:1.7}
+input[type=text],input[type=tel],input[type=email]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:var(--radius-s);padding:14px 16px;min-height:54px;appearance:none}
+input:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
+input::placeholder{color:#b3aa97}
+@media (prefers-color-scheme: dark){input::placeholder{color:#7d7668}}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}
-.chip{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;min-height:48px;cursor:pointer;font-size:.95rem}
-.chip:has(input:checked){border-color:var(--blue);background:var(--blue-soft);font-weight:700}
-.chip input{width:20px;height:20px;flex:none;margin:0}
-.agree{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
-.agree:first-of-type{border-top:0}
-.agree input{width:22px;height:22px;flex:none;margin:2px 0 0}
-.privacy{font-size:.85rem;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px}
-.privacy ul{margin:4px 0 0;padding-left:1.2em}
-.btn{font:inherit;font-weight:700;padding:13px 18px;border-radius:12px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer;width:100%}
-.btn.sub{background:#fff;color:var(--blue);width:auto;padding:8px 14px;font-size:.9rem}
-.btn:disabled{opacity:.45;cursor:default}
-.err{color:var(--red);font-size:.9rem;margin:8px 0}
-.done{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
-.kv{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:4px 10px;font-size:.95rem;margin:8px 0}
-.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:700;overflow-wrap:anywhere}
-.link{font-size:.85rem;word-break:break-all;background:var(--bg);border-radius:8px;padding:8px;margin:6px 0}
-.spin{display:inline-block;width:18px;height:18px;border:3px solid #c9d3dd;border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:8px}
+.chip,.agree{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--radius-s);padding:15px 16px;background:var(--field);cursor:pointer;font-size:15px;line-height:1.65;min-height:54px}
+.chips.days .chip{padding:15px 10px;justify-content:center;align-items:center;gap:8px}
+.chip input,.agree input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer}
+.agree input{margin-top:2px}
+.chip:has(input:checked),.agree:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.agrees{display:grid;gap:10px}
+.privacy{background:var(--accent-warm);border-radius:var(--radius-s);padding:18px 20px;font-size:13.5px;color:var(--ink-2);line-height:1.9}
+.privacy h4{margin:0 0 8px;font-size:14px;color:var(--ink)}
+.privacy ul{margin:0;padding-left:1.2em}
+.privacy li{margin-bottom:6px}.privacy li:last-child{margin-bottom:0}
+.submit-area{margin-top:22px}
+.btn{width:100%;font:inherit;font-size:17px;font-weight:700;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;color:var(--on-accent);background:var(--accent);border:none;border-radius:var(--radius);padding:18px 20px;min-height:62px;cursor:pointer;text-decoration:none;display:block;text-align:center}
+.btn:not(:disabled):hover{background:var(--accent-deep)}
+.btn:disabled{background:#c9c2ae;color:#fff;cursor:not-allowed}
+@media (prefers-color-scheme: dark){.btn:disabled{background:#4d463a;color:#a89d86}}
+.btn.sub{width:auto;display:inline-block;min-height:44px;padding:10px 18px;font-size:15px;background:var(--surface);color:var(--accent-deep);border:1px solid var(--accent)}
+.cta{margin-bottom:34px}
+.err{color:var(--req);font-size:14.5px;margin:12px 0;font-weight:700}
+.done h1{font-size:22px;margin:0 0 10px}
+.kv{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:4px 10px;font-size:15px;margin:12px 0}
+.kv dt{color:var(--ink-2)}.kv dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.link{font-size:14px;word-break:break-all;background:var(--surface-2);border-radius:var(--radius-s);padding:10px 12px;margin:8px 0 12px}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.45);border-top-color:var(--on-accent);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:8px}
 @keyframes sp{to{transform:rotate(360deg)}}
+footer{margin-top:40px;text-align:center;color:var(--ink-2);font-size:13.5px;border-top:1px dashed var(--line);padding-top:26px}
+footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 [hidden]{display:none!important}
 @media (max-width:380px){.chips{grid-template-columns:minmax(0,1fr)}.chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>
-<header><b>見積もり代行 ミツカルAI</b><span>協力工場の登録</span></header>
-<main>
-<section id="reg">
-  <h1>お客様の見積もり依頼を、<br>AIが電話でお届けします</h1>
-  <p class="free">登録無料・解除はいつでも可</p>
-  <p class="lead">登録とお電話は無料です。</p>
-  <p class="lead">近くで車の不調に困っている方の問診と診断の結果をもとに、AIが貴社へ見積もりのお電話をします。入力は2〜3分です。</p>
-  <form id="f" novalidate>
-    <div class="q"><label class="t" for="name">工場名<span class="req">必須</span></label>
-      <input type="text" id="name" name="name" autocomplete="organization" maxlength="60" required></div>
-    <div class="q"><label class="t" for="address">所在地<span class="req">必須</span></label>
-      <input type="text" id="address" name="address" autocomplete="street-address" maxlength="120" placeholder="例：鹿児島県奄美市名瀬〇〇町1-2" required></div>
-    <div class="q"><label class="t" for="phone">AIがかける電話番号<span class="req">必須</span></label>
-      <p class="hint" id="phoneHint">見積もりの電話はこの番号にかけます。市外局番から</p>
-      <input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="例：0997-12-3456" aria-describedby="phoneHint" required></div>
-    <div class="q"><label class="t" for="person">ご担当者のお名前<span class="req">必須</span></label>
-      <input type="text" id="person" name="person" autocomplete="name" maxlength="40" required></div>
-    <div class="q"><label class="t" for="contact">連絡先（メールまたは携帯番号）<span class="req">必須</span></label>
-      <p class="hint" id="contactHint">登録内容の確認や、困ったときのご連絡に使います</p>
-      <input type="text" id="contact" name="contact" autocomplete="email" maxlength="100" aria-describedby="contactHint" required></div>
-    <fieldset class="q"><legend>対応できる作業（いくつでも）<span class="req">必須</span></legend>
-      <div class="chips" id="works"></div>
-      <p class="hint" style="margin-top:8px">ほかにあれば</p>
-      <input type="text" id="worksOther" maxlength="200" aria-label="ほかに対応できる作業" placeholder="例：バイク、キャンピングカー"></fieldset>
-    <div class="q"><label class="t" for="hours">営業時間<span class="req">必須</span></label>
-      <input type="text" id="hours" name="hours" maxlength="60" placeholder="例：8:30〜18:00（昼休み12〜13時）" required></div>
-    <fieldset class="q"><legend>定休日</legend>
-      <div class="chips days" id="closed"></div>
-      <input type="text" id="closedOther" maxlength="60" aria-label="定休日のほかの決まり" placeholder="例：第2・第4土曜" style="margin-top:8px"></fieldset>
-    <fieldset class="q"><legend>ご承諾（4つすべて）<span class="req">必須</span></legend>
-      <label class="agree"><input type="checkbox" name="c" value="call"><span>AI（自動音声）からの見積もりのお電話を受けることに同意します</span></label>
-      <label class="agree"><input type="checkbox" name="c" value="record"><span>通話を録音し、内容をお客様への見積もりのご案内に使うことに同意します</span></label>
-      <label class="agree"><input type="checkbox" name="c" value="hours"><span>お電話は営業時間内に限り、1回3分以内とします</span></label>
-      <label class="agree"><input type="checkbox" name="c" value="cancel"><span>登録はいつでも解除でき、解除したあとはお電話しないことを確認しました</span></label></fieldset>
-    <div class="privacy"><b>個人情報の扱い</b>
-      <ul>
-        <li>入力いただいた内容は、見積もり代行のご依頼の取り次ぎと、登録についてのご連絡だけに使います。</li>
-        <li>工場名・所在地・電話番号・対応できる作業は、お客様への見積もりのご案内に表示することがあります。ご担当者のお名前と連絡先は表示しません。</li>
-        <li>法令に基づく場合を除き、ほかの目的で使ったり、第三者に渡したりしません。</li>
-        <li>登録日時と、どのご承諾にチェックいただいたかを記録として残します。解除すると、その日時を記録し、お電話の対象から外します。</li>
-      </ul></div>
-    <p class="err" id="err" role="alert" hidden></p>
-    <button class="btn" id="send" type="submit" disabled>登録する（無料）</button>
-    <p class="hint" id="sendHint" style="text-align:center;margin-top:6px">4つのご承諾にチェックすると押せます</p>
-  </form>
-</section>
+<header class="hero" id="top">
+  <div class="wrap">
+    <span class="service">見積もり代行 ミツカルAI ・ 協力工場の登録</span>
+    <h1>お客様の見積もり依頼を、<br>AIが電話でお届けします</h1>
+    <p class="lead">近くで車の不調に困っている方の問診と診断の結果をもとに、AIが貴社へ見積もりのお電話をします。登録は2〜3分で終わります。</p>
+    <div class="badges">
+      <div class="badge"><b>登録とお電話は無料です</b><small>工場さまに費用はかかりません</small></div>
+      <div class="badge"><b>電話は営業時間内・1回3分まで</b><small>お客様の依頼があったときだけおかけします</small></div>
+      <div class="badge"><b>解除はいつでもできます</b><small>解除したあとはお電話しません</small></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+<div id="reg">
+  <a class="btn cta" href="#form">協力工場に登録する（無料）</a>
+
+  <section aria-labelledby="flow-h">
+    <div class="sec-head"><h2 id="flow-h">登録からご紹介までの流れ</h2></div>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><h3>登録する</h3><p>このページのフォームから、工場の情報と対応できる作業を登録します。</p><span class="min">入力は2〜3分</span></div>
+      <div class="step"><div class="num">2</div><h3>AIが電話でお届け</h3><p>近くのお客様から見積もりの依頼が届いたら、AIが営業時間内にお電話で内容をお伝えします。</p><span class="min">1回3分以内</span></div>
+      <div class="step"><div class="num">3</div><h3>見積もりをお客様へご案内</h3><p>貴社の見積もりを、ミツカルAIがお客様へご案内します。ご依頼するかは、お客様が決めます。</p><span class="min">お客様から貴社へご連絡</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="phone-h">
+    <div class="sec-head"><h2 id="phone-h">お電話はこんな感じです</h2></div>
+    <div class="card">
+      <p class="phone-note">AIは最初に名乗り、録音することをお伝えしてから用件に入ります。会話の例です。</p>
+      <div class="chat">
+        <div class="bubble ai"><span class="who">ミツカルAI（自動音声）</span>
+          <p>お忙しいところ失礼いたします。見積もり代行ミツカルAIの、AIによる自動音声です。内容の確認のため、このお電話は録音させていただきます。</p>
+          <p>近くのお客様から、修理の見積もりのご依頼が届いています。車は軽自動車、症状は走っているときの異音です。おおよその金額を教えていただけますか。</p></div>
+        <div class="bubble shop"><span class="who">工場さま</span><p>点検込みで、だいたい○○円くらいですね。車を見れば確定できます。</p></div>
+        <div class="bubble ai"><span class="who">ミツカルAI（自動音声）</span><p>ありがとうございます。その内容でお客様へご案内します。失礼いたします。</p></div>
+      </div>
+      <p class="phone-foot"><b>お電話は1回3分以内で終わります。</b>営業時間外にはかけません。見積もりを出すかどうかは、内容を聞いてから決めていただいて構いません。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="op-h">
+    <div class="sec-head"><h2 id="op-h">運営者について</h2></div>
+    <div class="card op">
+      <h3>中江智広（運営：Cablueie）</h3>
+      <p><b>現役の整備士が運営しています。</b>「車を見ないと見積もりは出せない」という現場の事情をふまえ、お客様には先に問診と診断を行い、原因の候補をしぼってから工場へお電話する仕組みにしました。</p>
+      <p>登録の解除やお問い合わせは、メール <a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a> へどうぞ。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="faq-h">
+    <div class="sec-head"><h2 id="faq-h">よくあるご質問</h2></div>
+    <div class="faq">
+      <details><summary><span class="q">Q</span><span class="t">費用はかかりますか？</span></summary>
+        <div class="a"><b>登録とお電話は無料です。</b>ミツカルAIの料金は、見積もりを依頼するお客様の側でいただく仕組みです。</div></details>
+      <details><summary><span class="q">Q</span><span class="t">電話はどのくらい来ますか？</span></summary>
+        <div class="a"><b>お客様の依頼があったときだけ</b>おかけします。営業時間内のみ、1回3分以内です。</div></details>
+      <details><summary><span class="q">Q</span><span class="t">AIの電話で、何を答えればいいですか？</span></summary>
+        <div class="a">症状と車の内容をお伝えするので、<b>おおよその金額</b>を教えてください。車を見ないと分からないときは、そうお答えいただいて構いません。</div></details>
+      <details><summary><span class="q">Q</span><span class="t">やめたくなったらどうすればいいですか？</span></summary>
+        <div class="a"><b>いつでも解除できます。</b>登録のあとに出る解除のリンクを開くか、<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a> へご連絡ください。解除したあとはお電話しません。</div></details>
+      <details><summary><span class="q">Q</span><span class="t">営業の電話はありませんか？</span></summary>
+        <div class="a"><b>ありません。</b>登録のあとにおかけするのは、お客様の見積もりの依頼をお届けするお電話だけです。</div></details>
+    </div>
+  </section>
+
+  <section id="form" aria-labelledby="form-h">
+    <div class="sec-head"><h2 id="form-h">協力工場の登録フォーム</h2></div>
+    <p class="form-intro">入力は<b>2〜3分</b>です。<b>登録とお電話は無料です。</b>最後の「ご承諾」4つすべてにチェックすると送れます。</p>
+    <form id="f" novalidate>
+      <div class="card fcard">
+        <div class="fcard-head"><span class="sc">STEP 1</span><h3>工場の情報</h3></div>
+        <div class="field"><label class="t" for="name">工場名<span class="req">必須</span></label>
+          <input type="text" id="name" name="name" autocomplete="organization" maxlength="60" placeholder="例：○○自動車整備工場" required></div>
+        <div class="field"><label class="t" for="address">所在地<span class="req">必須</span></label>
+          <input type="text" id="address" name="address" autocomplete="street-address" maxlength="120" placeholder="例：鹿児島県奄美市名瀬〇〇町1-2" required></div>
+        <div class="field"><label class="t" for="phone">AIがかける電話番号<span class="req">必須</span></label>
+          <input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="例：0997-12-3456" aria-describedby="phoneHint" required>
+          <p class="hint" id="phoneHint">見積もりの電話はこの番号にかけます。市外局番から入れてください。</p></div>
+        <div class="field"><label class="t" for="person">ご担当者のお名前<span class="req">必須</span></label>
+          <input type="text" id="person" name="person" autocomplete="name" maxlength="40" placeholder="例：山田 太郎" required></div>
+        <div class="field"><label class="t" for="contact">連絡先（メールまたは携帯番号）<span class="req">必須</span></label>
+          <input type="text" id="contact" name="contact" autocomplete="email" maxlength="100" aria-describedby="contactHint" required>
+          <p class="hint" id="contactHint">登録内容の確認や、困ったときのご連絡に使います。</p></div>
+      </div>
+
+      <div class="card fcard">
+        <div class="fcard-head"><span class="sc">STEP 2</span><h3>対応できる作業</h3></div>
+        <fieldset class="field"><legend>対応できる作業（いくつでも）<span class="req">必須</span></legend>
+          <div class="chips" id="works"></div></fieldset>
+        <div class="field"><label class="t" for="worksOther">ほかにあれば<span class="opt">任意</span></label>
+          <input type="text" id="worksOther" maxlength="200" placeholder="例：バイク、キャンピングカー"></div>
+      </div>
+
+      <div class="card fcard">
+        <div class="fcard-head"><span class="sc">STEP 3</span><h3>営業時間・定休日</h3></div>
+        <div class="field"><label class="t" for="hours">営業時間<span class="req">必須</span></label>
+          <input type="text" id="hours" name="hours" maxlength="60" placeholder="例：8:30〜18:00（昼休み12〜13時）" required>
+          <p class="hint">お電話はこの時間内だけにかけます。</p></div>
+        <fieldset class="field"><legend>定休日<span class="opt">任意</span></legend>
+          <div class="chips days" id="closed"></div>
+          <input type="text" id="closedOther" maxlength="60" aria-label="定休日のほかの決まり" placeholder="例：第2・第4土曜" style="margin-top:10px"></fieldset>
+      </div>
+
+      <div class="card fcard">
+        <div class="fcard-head"><span class="sc">STEP 4</span><h3>ご承諾の確認</h3></div>
+        <fieldset class="field"><legend>ご承諾（4つすべて）<span class="req">必須</span></legend>
+          <div class="agrees">
+            <label class="agree"><input type="checkbox" name="c" value="call"><span>AI（自動音声）からの見積もりのお電話を受けることに同意します</span></label>
+            <label class="agree"><input type="checkbox" name="c" value="record"><span>通話を録音し、内容をお客様への見積もりのご案内に使うことに同意します</span></label>
+            <label class="agree"><input type="checkbox" name="c" value="hours"><span>お電話は営業時間内に限り、1回3分以内とします</span></label>
+            <label class="agree"><input type="checkbox" name="c" value="cancel"><span>登録はいつでも解除でき、解除したあとはお電話しないことを確認しました</span></label>
+          </div></fieldset>
+        <div class="field privacy"><h4>個人情報の扱い</h4>
+          <ul>
+            <li>入力いただいた内容は、見積もり代行のご依頼の取り次ぎと、登録についてのご連絡だけに使います。</li>
+            <li>工場名・所在地・電話番号・対応できる作業は、お客様への見積もりのご案内に表示することがあります。ご担当者のお名前と連絡先は表示しません。</li>
+            <li>法令に基づく場合を除き、ほかの目的で使ったり、第三者に渡したりしません。</li>
+            <li>登録日時と、どのご承諾にチェックいただいたかを記録として残します。解除すると、その日時を記録し、お電話の対象から外します。</li>
+            <li>お問い合わせ・解除のご連絡：<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a></li>
+          </ul></div>
+        <div class="submit-area">
+          <p class="err" id="err" role="alert" hidden></p>
+          <p class="hint" id="sendHint" style="text-align:center;margin:0 0 12px">4つのご承諾にチェックすると押せます</p>
+          <button class="btn" id="send" type="submit" disabled>登録する（無料）</button>
+        </div>
+      </div>
+    </form>
+  </section>
+</div>
 
 <section id="ok" hidden aria-live="polite">
-  <div class="done">
+  <div class="card done">
     <h1>ご登録を受け付けました</h1>
     <p>ありがとうございます。見積もりのご依頼があったときに、AIからお電話します。</p>
     <dl class="kv"><dt>受付番号</dt><dd id="okId"></dd><dt>受付日時</dt><dd id="okAt"></dd><dt>工場名</dt><dd id="okName"></dd></dl>
-    <p><b>解除するときは、次のリンクを開いてください。</b>この画面を閉じると表示されないので、ブックマークか、写真（スクリーンショット）で残してください。</p>
+    <p><b>解除するときは、次のリンクを開いてください。</b>この画面を閉じると表示されないので、ブックマークか、写真（スクリーンショット）で残してください。メール <a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a> でも解除できます。</p>
     <p class="link" id="okLink"></p>
     <button class="btn sub" type="button" id="copy">リンクをコピー</button>
   </div>
 </section>
 
 <section id="cx" hidden aria-live="polite">
-  <div class="done">
+  <div class="card done">
     <h1>登録の解除</h1>
     <p id="cxMsg">解除すると、AIからのお電話は止まります。また登録したいときは、もう一度ご登録ください。</p>
     <p class="err" id="cxErr" role="alert" hidden></p>
     <button class="btn" id="cxBtn" type="button">登録を解除する</button>
   </div>
 </section>
+
+<footer>
+  <div class="sign maru">見積もり代行 ミツカルAI／運営：Cablueie</div>
+  <div>登録とお電話は無料です。解除はいつでもできます。</div>
+  <div>お問い合わせ：<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a></div>
+</footer>
 </main>
 <script>
 (function(){
@@ -172,6 +331,5 @@ textarea{min-height:70px}
   });
 })();
 </script>
-<p style="text-align:center;font-size:.75rem;color:#666;margin:24px 0 16px">見積もり代行 ミツカルAI（運営：Cablueie）</p>
 </body>
 </html>
