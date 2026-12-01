@@ -10792,33 +10792,82 @@ async function renderFainesGo(boxId, use) {
   if (!(await fgReady())) { toggle(boxId, false); return; }
   const key = use + "|" + vehicleKey(d);
   box.innerHTML =
-    '<div class="fgHead">📘 <b>FAINES（正式な整備情報）</b></div>' +
+    '<div class="fgHead">📘 <b>FAINES（正式な整備情報）</b><span class="fgTools"></span></div>' +
     '<div class="fgBody"><button type="button" class="fgGo">この車の該当ページを探す</button></div>';
   toggle(boxId, true);
   const body = box.querySelector(".fgBody");
+  const tools = box.querySelector(".fgTools");
+
   const draw = (res) => {
     body.innerHTML = fgHtml(res, use);
-    // メーカーを選んだら覚えて、そのまま探し直す
+    // 行き止まりにしない: いつでも探し直せる / メーカーを選び直せる
+    tools.innerHTML = '<button type="button" class="fgTool fgAgain">探し直す</button>' +
+      (fgMakerName(vehicleKey(current || {})) ? '<button type="button" class="fgTool fgReMk">メーカーを選び直す</button>' : "");
+    tools.querySelector(".fgAgain").addEventListener("click", () => { fgForget(key); go(); });
+    const re = tools.querySelector(".fgReMk");
+    if (re) re.addEventListener("click", () => {
+      fgMakerName(vehicleKey(current || {}), "");
+      fgForget(key); go();
+    });
     body.querySelectorAll(".fgMk").forEach(b => b.addEventListener("click", () => {
       fgMakerName(vehicleKey(current || {}), b.dataset.mk || "");
-      delete fgCache[key]; go();
+      fgForget(key); go();
     }));
   };
   async function go() {
+    tools.innerHTML = "";
     body.innerHTML = '<div class="fgNone">FAINESの一覧から探しています…</div>';
     try {
       const r = await fainesCall("fainesFind", Object.assign(fgVehQ(), { kinds: FG_KINDS[use] || FG_KINDS.parts }));
-      fgCache[key] = r; draw(r);
+      fgKeep(key, r); draw(r);
     } catch (e) {
-      body.innerHTML = '<div class="fgNone">' + esc((e && e.message) || "探せませんでした。") + '</div>';
+      body.innerHTML = '<div class="fgNone">' + esc((e && e.message) || "探せませんでした。") + '</div>' +
+        '<button type="button" class="fgGo" style="margin-top:8px">もう一度ためす</button>';
+      const again = body.querySelector(".fgGo"); if (again) again.addEventListener("click", go);
     }
   }
-  if (fgCache[key]) { draw(fgCache[key]); return; }
+  const had = fgTake(key);
+  if (had) { draw(had); return; }
   box.querySelector(".fgGo").addEventListener("click", go);
 }
+/* 探した結果(標題とURLだけ)をこの端末に一時保存する。
+   FAINESを開いて戻ってきたときに、もう一度探さなくて済むように。 */
+function fgKeep(key, res) {
+  fgCache[key] = res;
+  try { sessionStorage.setItem("ss_fgRes_" + key, JSON.stringify(res)); } catch (e) {}
+}
+function fgTake(key) {
+  if (fgCache[key]) return fgCache[key];
+  try {
+    const t = sessionStorage.getItem("ss_fgRes_" + key);
+    if (t) { fgCache[key] = JSON.parse(t); return fgCache[key]; }
+  } catch (e) {}
+  return null;
+}
+function fgForget(key) {
+  delete fgCache[key];
+  try { sessionStorage.removeItem("ss_fgRes_" + key); } catch (e) {}
+}
+/* FAINESは必ず別の窓で開く。
+   ホーム画面に追加したアプリでは target= だとアプリ自体が置き換わってしまい、
+   戻ったときに車両が消えてしまうため、リンクは乗っ取って window.open で開く。 */
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest(".fgHit, .fgPart");
+  if (!a || !a.getAttribute("href")) return;
+  e.preventDefault();
+  const url = a.getAttribute("href");
+  let w = null;
+  try { w = window.open(url, "fainesWin", "noopener"); } catch (err) {}
+  if (!w) { try { w = window.open(url, "_blank", "noopener"); } catch (err) {} }
+  if (w && w.focus) { try { w.focus(); } catch (err) {} }
+  a.classList.add("fgSeen");   // 開いたものに印(どれを見たか分かるように)
+});
 /* 受け取った標題とURLを並べる。開くのはFAINESの画面。 */
 function fgHtml(res, use) {
   const rows = (res && res.results) || [];
+  const link = (cls, url, main, sub) =>
+    '<a class="' + cls + '" href="' + esc(url) + '" rel="noopener external"><span>' + esc(main) +
+    (sub ? '<em>' + esc(sub) + '</em>' : "") + '</span><span class="arr">↗</span></a>';
   let h = "";
   let any = false;
   rows.forEach(r => {
@@ -10827,31 +10876,31 @@ function fgHtml(res, use) {
     if (r.hits && r.hits.length) {
       any = true;
       r.hits.forEach((x, i) => {
-        h += '<a class="fgHit' + (i === 0 ? " best" : "") + '" href="' + esc(x.url) +
-             '" target="fainesWin" rel="noopener external"><span>' + esc(x.title) +
-             (i === 0 ? '<em>この車にいちばん近い候補</em>' : "") + '</span><span class="arr">↗</span></a>';
+        h += link("fgHit" + (i === 0 ? " best" : ""), x.url, x.title, i === 0 ? "この車にいちばん近い候補" : "");
+        // 整備マニュアルの中の「編」。サービス・データに無い締付トルク等はここから辿る。
+        if (x.parts && x.parts.length) {
+          h += '<div class="fgParts"><div class="fgPartsLbl">この整備マニュアルの中身</div>' +
+               x.parts.map(p => '<a class="fgPart" href="' + esc(p.u) + '" rel="noopener external">' +
+                 esc(p.t) + '</a>').join("") + '</div>';
+        }
       });
+      if (r.notice) h += '<div class="fgNone">' + esc(r.notice) + '</div>';
     } else if (r.listUrl) {
-      h += '<a class="fgHit" href="' + esc(r.listUrl) + '" target="fainesWin" rel="noopener external"><span>' +
-           '一覧から選ぶ<em>この車に合う標題が見つかりませんでした</em></span><span class="arr">↗</span></a>';
+      h += link("fgHit", r.listUrl, "一覧から選ぶ", "この車に合う標題が見つかりませんでした");
     } else if (r.makers && r.makers.length) {
       h += '<div class="fgNone">この車のメーカーを選んでください（次からは覚えます）</div>' +
            '<div class="fgMks">' + r.makers.map(n =>
              '<button type="button" class="fgMk" data-mk="' + esc(n) + '">' + esc(n) + '</button>').join("") + '</div>';
     } else if (r.topUrl) {
-      h += '<a class="fgHit" href="' + esc(r.topUrl) + '" target="fainesWin" rel="noopener external"><span>' +
-           'メーカーを選んで開く<em>この車のメーカーが特定できませんでした</em></span><span class="arr">↗</span></a>';
+      h += link("fgHit", r.topUrl, "メーカーを選んで開く", "この車のメーカーが特定できませんでした");
     }
     h += '</div>';
   });
   if (!h) h = '<div class="fgNone">該当する情報が見つかりませんでした。</div>';
-  h += '<div class="fgNone" style="margin-top:10px">';
-  h += any ? '標題はFAINESの目次です。手順・トルク・図はFAINESの画面で確認してください。' : '';
-  h += '</div>';
+  if (any) h += '<div class="fgNone" style="margin-top:10px">標題はFAINESの目次です。手順・トルク・図はFAINESの画面で確認してください。</div>';
   if (use === "parts") h += '<div class="fgNone">手順書の印刷はFAINESの画面から行ってください。</div>';
   return h;
 }
-
 /* 最近表示した車両を記録(表示のたびに更新。前回=最後に表示していた車両) */
 function vehId(v) { return [(v && v.type) || "", (v && v.vin) || "", (v && v.kataShitei) || "", (v && v.plate) || ""].join("|"); }
 function pushRecentVehicle(d) {

@@ -69,7 +69,7 @@ body.personalMode #secAiKey{border:1.5px solid var(--cyan);border-radius:12px;pa
 /* FAINESで車両を選ぶときの手がかり(車種・型式・年式・原動機)。タップでコピー */
 /* FAINESの該当ページへ連れて行く欄(中身は取り込まず、URLだけ) */
 .fainesGo{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
-.fgHead{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:12.5px;font-weight:700;color:var(--dim);border-bottom:1px solid var(--line)}
+.fgHead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 12px;font-size:12.5px;font-weight:700;color:var(--dim);border-bottom:1px solid var(--line)}
 .fgHead b{color:var(--txt);font-size:13px}
 .fgBody{padding:10px 12px}
 .fgGo{display:block;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);
@@ -87,6 +87,16 @@ body.personalMode #secAiKey{border:1.5px solid var(--cyan);border-radius:12px;pa
 .fgHit .arr{color:var(--amber);font-family:'Chakra Petch';flex:none}
 .fgHit em{display:block;font-style:normal;font-size:10.5px;color:var(--dim);margin-top:2px}
 .fgNone{font-size:12px;color:var(--dim);line-height:1.7}
+.fgHead .fgTools{margin-left:auto;display:flex;gap:6px}
+.fgTool{padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);
+  color:var(--dim);font-size:11px;font-weight:700;cursor:pointer}
+.fgTool:active{border-color:var(--amber)}
+.fgHit.fgSeen,.fgPart.fgSeen{opacity:.62}
+.fgParts{margin:-2px 0 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;background:var(--panel)}
+.fgPartsLbl{font-size:11px;font-weight:700;color:var(--dim);margin-bottom:5px}
+.fgPart{display:inline-block;margin:0 5px 5px 0;padding:6px 11px;border:1px solid var(--line);border-radius:999px;
+  background:var(--panel2);color:var(--txt);text-decoration:none;font-size:12px}
+.fgPart:active{border-color:var(--amber)}
 .fgMks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .fgMk{padding:6px 12px;min-height:32px;border:1px solid var(--line);border-radius:999px;
   background:var(--panel2);color:var(--txt);font-size:12.5px;cursor:pointer}

@@ -135,6 +135,63 @@ async function items(tenant, kind, makerId) {
   });
 }
 
+/* ---------- ページを文字で取る(行き先を調べるため) ---------- */
+async function htmlOf(tenant, path) {
+  const r = await core.fetchPath(tenant, path, null);
+  const ct = r.res.headers.get("content-type") || "";
+  if (!/text\/html|text\/plain/i.test(ct)) return { path: r.path, ct: ct, html: "" };
+  const t = await core.readText(r.res);
+  return { path: r.path, ct: ct, html: t.text };
+}
+/* 相対リンクを絶対に直す */
+function absUrl(href, basePath) {
+  try { return new URL(href, "https://faines.jaspa.or.jp" + basePath).toString(); }
+  catch (e) { return ""; }
+}
+
+/* ---------- 整備マニュアル: 確認画面の先にある「その型式の書目ページ」 ----------
+   FAINESの整備マニュアルは manual_confirm_box(閲覧前の確認画面)を挟む作りで、
+   その画面のボタンの行き先が、その型式の書目(目次)ページ。
+   確認画面で止まると現場で使えないので、行き先まで調べて直接そこへ連れて行く。
+   ※確認画面に書かれている約束(転載・改変・商業的利用は不可)は、アプリ側に文言として出す。 */
+async function manualTarget(tenant, itemPath) {
+  const rid = (String(itemPath).match(/manual_confirm_box\/(\d+)/) || [, ""])[1];
+  if (!rid) return "";
+  const rows = await cached("manualTo__" + rid, async () => {
+    const g = await htmlOf(tenant, itemPath);
+    const m = g.html.match(/window\.open\(\s*['"]([^'"]+)['"]/i);
+    return m ? [m[1]] : [];
+  });
+  return (rows && rows[0]) || "";
+}
+
+/* ---------- 書目ページの中の「編」(新型車解説書・総説・シャシ・エンジン等) ----------
+   リアアクスルの締付トルクのように、サービス・データに無くて整備マニュアルを
+   辿らないと出てこないものがある。1タップ減らすため、編の一覧も渡す。
+   渡すのはFAINESが付けている見出しとURLだけ。 */
+async function bookParts(tenant, targetPath) {
+  const id = (String(targetPath).match(/contents\/(\d+)/) || [, ""])[1];
+  const rid = (String(targetPath).match(/[?&]rid=(\d+)/) || [, "0"])[1];
+  if (!id) return [];
+  return cached("book__" + id + "__" + rid, async () => {
+    const g = await htmlOf(tenant, targetPath);
+    if (!g.html) return [];
+    const out = [], seen = {};
+    const re = /<a\b[^>]*\shref=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    let m;
+    while ((m = re.exec(g.html)) && out.length < 40) {
+      const href = m[1];
+      if (/^(javascript:|#|mailto:)/i.test(href)) continue;
+      const u = absUrl(href, g.path);
+      if (!u || u.indexOf("https://faines.jaspa.or.jp/enduser/contents/") !== 0) continue;
+      const t = m[2].replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+      if (!t || t.length > 60 || seen[u]) continue;
+      seen[u] = 1; out.push({ t: t, u: u });
+    }
+    return out;
+  });
+}
+
 /* ---------- 標題がこの車にどれだけ合うか ---------- */
 function scoreOf(title, v) {
   const t = han(title);
@@ -206,8 +263,25 @@ async function find(tenant, q) {
       row.total = list.length;
       const ranked = list.map((it) => {
         const r = scoreOf(it.t, q);
-        return { title: it.t, url: "https://faines.jaspa.or.jp" + it.u, score: r.s, why: r.why };
+        return { title: it.t, path: it.u, url: "https://faines.jaspa.or.jp" + it.u, score: r.s, why: r.why };
       }).filter((x) => x.score >= 30).sort((a, b) => b.score - a.score).slice(0, 5);
+      if (kind === "manual" && ranked.length) {
+        // 確認画面で止めず、その型式の書目ページまで行き先を調べる(上位3件ぶん)
+        await Promise.all(ranked.slice(0, 3).map(async (x) => {
+          try {
+            const to = await manualTarget(tenant, x.path);
+            if (to) { x.confirmUrl = x.url; x.url = absUrl(to, x.path) || x.url; }
+          } catch (e) { /* 調べられなければ確認画面のまま */ }
+        }));
+        // いちばん近い候補は、中の「編」も並べる(シャシ→リアアクスル等へ1タップで入れる)
+        try {
+          if (ranked[0].confirmUrl) {
+            const pp = ranked[0].url.replace("https://faines.jaspa.or.jp", "");
+            ranked[0].parts = await bookParts(tenant, pp);
+          }
+        } catch (e) { /* 無くても困らない */ }
+        row.notice = "FAINESの整備マニュアルは各メーカーの著作物です。転載・改変・商業的な利用はできません。";
+      }
       row.hits = ranked;
     } catch (e) {
       row.error = (e && e.message) || String(e);

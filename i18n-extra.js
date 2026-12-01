@@ -13,6 +13,12 @@ Object.assign(window.I18N_EXTRA.exact, {
   // ===== FAINES連携(該当ページへ連れて行く) =====
   "FAINES（正式な整備情報）": "FAINES (official maintenance information)",
   "この車の該当ページを探す": "Find the pages for this vehicle",
+  "探し直す": "Search again",
+  "メーカーを選び直す": "Change manufacturer",
+  "もう一度ためす": "Try again",
+  "この整備マニュアルの中身": "Contents of this service manual",
+  "FAINESの整備マニュアルは各メーカーの著作物です。転載・改変・商業的な利用はできません。":
+    "FAINES service manuals are copyrighted by each manufacturer. They may not be reproduced, altered or used commercially.",
   "この車のメーカーを選んでください（次からは覚えます）": "Choose this vehicle's manufacturer (it will be remembered next time)",
   "FAINESの一覧から探しています…": "Searching the FAINES index…",
   "探せませんでした。": "Could not search.",

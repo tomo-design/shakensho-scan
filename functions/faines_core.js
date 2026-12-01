@@ -338,4 +338,4 @@ async function lookAt(tid, path, post, textLimit, opt) {
   return out;
 }
 
-module.exports = { BASE, UA, maskId, saveCred, readCred, statusOf, clearCred, noteResult, login, loginForTenant, cookieHeader, addCookies, sessionFor, safePath, fetchPath, lookAt };
+module.exports = { BASE, UA, maskId, saveCred, readCred, statusOf, clearCred, noteResult, login, loginForTenant, cookieHeader, addCookies, sessionFor, safePath, fetchPath, readText, lookAt };
