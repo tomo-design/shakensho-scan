@@ -277,7 +277,8 @@ async function lookAt(tid, path, post, textLimit, opt) {
   const links = [];
   const re = /<a\b[^>]*\shref=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   let m;
-  while ((m = re.exec(html)) && links.length < 200) {
+  // 一覧ページは1ページに200件近く並ぶ(例 サービス・データ いすゞ=186件)ので上限は広めに取る
+  while ((m = re.exec(html)) && links.length < 800) {
     const hf = m[1];
     if (/^(javascript:|#|mailto:)/i.test(hf)) continue;
     if (hf.indexOf("://") >= 0 && hf.indexOf("https://faines.jaspa.or.jp") !== 0) continue;
