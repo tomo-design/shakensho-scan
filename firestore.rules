@@ -89,5 +89,10 @@ service cloud.firestore {
     match /fainesCreds/{tid} {
       allow read, write: if false;
     }
+    // FAINESの「登録情報内容一覧」をためておく場所(標題とURLだけ)。
+    //   サーバーが組み立てて使うだけなので、クライアントからは触らせない。
+    match /fainesIndex/{doc} {
+      allow read, write: if false;
+    }
   }
 }

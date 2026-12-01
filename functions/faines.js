@@ -9,6 +9,7 @@ const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const core = require("./faines_core");
+const find = require("./faines_find");
 
 const REGION = "asia-northeast1";
 
@@ -148,12 +149,44 @@ exports.fainesProbe = functions.region(REGION).runWith({ timeoutSeconds: 120, me
       if (ids.length === 1) tid = ids[0];
       else return res.json({ ok: false, needTid: true, tenants: ids });
     }
+    if (b.find) return res.json(await find.find(tid, b.find));
     if (!b.path) return res.json({ ok: true, tid: tid, status: await core.statusOf(tid) });
     const out = await core.lookAt(tid, b.path, b.post || null, b.textLimit, b.opt);
     out.tid = tid;
     return res.json(out);
   } catch (e) {
     return res.status(500).json({ error: (e && e.message) || String(e) });
+  }
+});
+
+/* この車に合うFAINESのページを言い当てて、標題とURLだけを返す。
+   ★FAINESの中身(手順書・諸元・図)はアプリに取り込まない。連れて行くだけ。
+     返すのはFAINESが付けている標題と、そのページのURLのみ。
+   店舗のメンバー全員が使う(整備士が現場で開くもの)。 */
+exports.fainesFind = functions.region(REGION).runWith({ timeoutSeconds: 120, memory: "512MB" }).https.onRequest(async (req, res) => {
+  setCors(res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  const b = req.body || {};
+  const tid = String(b.tid || "").trim();
+  const g = await gate(req, tid, false);
+  if (g.err) return res.status(g.code).json({ error: g.err });
+  const cut = (x, n) => String(x == null ? "" : x).trim().slice(0, n);
+  try {
+    const st = await core.statusOf(tid);
+    if (!st.registered) return res.status(400).json({ error: "\u672a\u767b\u9332", needSetup: true });
+    const out = await find.find(tid, {
+      makerName: cut(b.makerName, 30),
+      makerKey: cut(b.makerKey, 20),
+      model: cut(b.model, 40),
+      kata: cut(b.kata, 30),
+      stamp: cut(b.stamp, 20),
+      gas: cut(b.gas, 10),
+      year: Number(b.year) || 0,
+      kinds: Array.isArray(b.kinds) ? b.kinds.slice(0, 6).map((k) => cut(k, 12)) : null,
+    });
+    return res.json(out);
+  } catch (e) {
+    return res.status(e && e.faines ? 400 : 500).json({ error: (e && e.message) || String(e) });
   }
 });
 

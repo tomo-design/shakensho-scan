@@ -67,6 +67,30 @@ body.personalMode #secAiKey{border:1.5px solid var(--cyan);border-radius:12px;pa
 .copyKata b{color:var(--cyan);font-family:'Chakra Petch','Noto Sans JP',monospace;letter-spacing:.03em}
 .copyKata:active{transform:scale(.97)}
 /* FAINESで車両を選ぶときの手がかり(車種・型式・年式・原動機)。タップでコピー */
+/* FAINESの該当ページへ連れて行く欄(中身は取り込まず、URLだけ) */
+.fainesGo{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.fgHead{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:12.5px;font-weight:700;color:var(--dim);border-bottom:1px solid var(--line)}
+.fgHead b{color:var(--txt);font-size:13px}
+.fgBody{padding:10px 12px}
+.fgGo{display:block;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);
+  color:var(--txt);font-size:13.5px;font-weight:700;cursor:pointer;text-align:left}
+.fgGo:active{transform:scale(.99)}
+.fgKind{margin-top:10px}
+.fgKind:first-child{margin-top:0}
+.fgKindLbl{font-size:11.5px;font-weight:700;color:var(--cyan);margin-bottom:5px}
+.fgKindLbl span{color:var(--dim);font-weight:400}
+.fgHit{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px 11px;margin-bottom:6px;
+  border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--txt);
+  text-decoration:none;font-size:12.5px;line-height:1.6;text-align:left}
+.fgHit:active{border-color:var(--amber)}
+.fgHit.best{border-color:var(--cyan)}
+.fgHit .arr{color:var(--amber);font-family:'Chakra Petch';flex:none}
+.fgHit em{display:block;font-style:normal;font-size:10.5px;color:var(--dim);margin-top:2px}
+.fgNone{font-size:12px;color:var(--dim);line-height:1.7}
+.fgMks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.fgMk{padding:6px 12px;min-height:32px;border:1px solid var(--line);border-radius:999px;
+  background:var(--panel2);color:var(--txt);font-size:12.5px;cursor:pointer}
+.fgMk:active{border-color:var(--amber)}
 .fainesHints{margin-top:10px}
 .fHintLbl{font-size:11.5px;color:var(--dim);font-weight:700;margin-bottom:5px}
 .fHintRow{display:flex;flex-wrap:wrap;gap:6px}

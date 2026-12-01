@@ -10511,6 +10511,10 @@ function switchView(name) {
   if (name === "know") { try { renderKnowAdmin(); } catch (e) {} }
   if (name === "diag") updateDiagVehicleHint();
   if (name === "parts") renderCopyKata();
+  // FAINESの該当ページへの導線(登録済みの店舗だけ出る)
+  if (name === "maint" || name === "diag" || name === "parts") {
+    try { renderFainesGo("fainesGo" + name.charAt(0).toUpperCase() + name.slice(1), name); } catch (e) {}
+  }
   if (name === "scan") renderLastVehicle();
   if (name === "admin" && window.CloudAdmin) window.CloudAdmin.open();
   // 表示に切り替わった時、内容のある自動拡大欄の高さを再計算(タブ移動で縮むのを防ぐ)
@@ -10725,6 +10729,129 @@ function renderFainesHints() {
   });
   toggle("fainesHints", true);
 }
+/* ================= FAINESの該当ページへ連れて行く =================
+   FAINESの中身(手順書・諸元・図)はメーカーの著作物なので、アプリに取り込まない。
+   サーバーが店舗の資格で「登録情報内容一覧」を見て、この車に合うページの
+   標題とURLだけを返す。開くのはFAINESの画面。印刷もFAINESの画面から行う。
+   未ログインの端末で開いても、FAINESはログイン後にそのページへ進んでくれる。 */
+const FG_KINDS = {
+  maint: ["data", "manual", "tech"],      // メンテ(諸元): サービス・データが主役
+  parts: ["manual", "data"],              // 修理: 手順書と締付トルク
+  diag:  ["tech", "manual", "fuel"],      // 診断: 技術情報(不具合対策)が主役
+};
+let fgStatus;            // 登録されているか(1回だけ確かめて覚える)
+const fgCache = {};      // 車両+用途ごとの結果(同じ車で何度も取りに行かない)
+const FG_MK = "ss_fainesMaker";   // この車のFAINESメーカー名(選んでもらったら覚える)
+function fgMakerName(k, v) {
+  try {
+    const o = JSON.parse(localStorage.getItem(FG_MK) || "{}");
+    if (v === undefined) return o[k] || "";
+    o[k] = v; localStorage.setItem(FG_MK, JSON.stringify(o));
+  } catch (e) {}
+  return v || "";
+}
+
+/* この車のメーカー記号。リコールリンクと同じ決め方。 */
+function fgMakerKey() {
+  const d = current || {};
+  const code2 = d.type && d.type.includes("-") ? d.type.split("-")[1] : d.type;
+  const v = code2 ? findVehicle(code2) : null;
+  const he = findHistEntry(getHistory(), d) || {};
+  const learned = getLearned(vehicleKey(d)) || {};
+  return String((v && v.maker) || he.maker || learned.maker || d.maker || "").toLowerCase();
+}
+/* サーバーに渡す車両の手がかり(個人情報は渡さない。車台番号は記号部だけ) */
+function fgVehQ() {
+  const d = current || {};
+  const fr = d.firstReg || {};
+  const t = String(d.type || "");
+  return {
+    makerName: fgMakerName(vehicleKey(d)),
+    makerKey: fgMakerKey(),
+    model: (currentVehicleFacts().model || ""),
+    kata: t,
+    stamp: vinPrefix(d.vin) || "",
+    gas: t.includes("-") ? t.split("-")[0] : "",
+    year: Number(fr.year) || 0,
+  };
+}
+async function fgReady() {
+  if (!fainesReady()) return false;
+  if (fgStatus === undefined) {
+    try { const r = await fainesCall("fainesStatus"); fgStatus = !!(r && r.status && r.status.registered); }
+    catch (e) { fgStatus = false; }
+    fainesSt = fainesSt || (fgStatus ? { registered: true } : null);
+  }
+  return !!fgStatus;
+}
+/* 欄を出す(たたんだ状態)。タップされたら取りに行く。 */
+async function renderFainesGo(boxId, use) {
+  const box = $(boxId); if (!box) return;
+  const d = current || {};
+  if (!d.type && !d.vin) { toggle(boxId, false); return; }
+  if (!(await fgReady())) { toggle(boxId, false); return; }
+  const key = use + "|" + vehicleKey(d);
+  box.innerHTML =
+    '<div class="fgHead">📘 <b>FAINES（正式な整備情報）</b></div>' +
+    '<div class="fgBody"><button type="button" class="fgGo">この車の該当ページを探す</button></div>';
+  toggle(boxId, true);
+  const body = box.querySelector(".fgBody");
+  const draw = (res) => {
+    body.innerHTML = fgHtml(res, use);
+    // メーカーを選んだら覚えて、そのまま探し直す
+    body.querySelectorAll(".fgMk").forEach(b => b.addEventListener("click", () => {
+      fgMakerName(vehicleKey(current || {}), b.dataset.mk || "");
+      delete fgCache[key]; go();
+    }));
+  };
+  async function go() {
+    body.innerHTML = '<div class="fgNone">FAINESの一覧から探しています…</div>';
+    try {
+      const r = await fainesCall("fainesFind", Object.assign(fgVehQ(), { kinds: FG_KINDS[use] || FG_KINDS.parts }));
+      fgCache[key] = r; draw(r);
+    } catch (e) {
+      body.innerHTML = '<div class="fgNone">' + esc((e && e.message) || "探せませんでした。") + '</div>';
+    }
+  }
+  if (fgCache[key]) { draw(fgCache[key]); return; }
+  box.querySelector(".fgGo").addEventListener("click", go);
+}
+/* 受け取った標題とURLを並べる。開くのはFAINESの画面。 */
+function fgHtml(res, use) {
+  const rows = (res && res.results) || [];
+  let h = "";
+  let any = false;
+  rows.forEach(r => {
+    h += '<div class="fgKind"><div class="fgKindLbl">' + esc(r.label) +
+         (r.note ? ' <span>' + esc(r.note) + '</span>' : "") + '</div>';
+    if (r.hits && r.hits.length) {
+      any = true;
+      r.hits.forEach((x, i) => {
+        h += '<a class="fgHit' + (i === 0 ? " best" : "") + '" href="' + esc(x.url) +
+             '" target="fainesWin" rel="noopener external"><span>' + esc(x.title) +
+             (i === 0 ? '<em>この車にいちばん近い候補</em>' : "") + '</span><span class="arr">↗</span></a>';
+      });
+    } else if (r.listUrl) {
+      h += '<a class="fgHit" href="' + esc(r.listUrl) + '" target="fainesWin" rel="noopener external"><span>' +
+           '一覧から選ぶ<em>この車に合う標題が見つかりませんでした</em></span><span class="arr">↗</span></a>';
+    } else if (r.makers && r.makers.length) {
+      h += '<div class="fgNone">この車のメーカーを選んでください（次からは覚えます）</div>' +
+           '<div class="fgMks">' + r.makers.map(n =>
+             '<button type="button" class="fgMk" data-mk="' + esc(n) + '">' + esc(n) + '</button>').join("") + '</div>';
+    } else if (r.topUrl) {
+      h += '<a class="fgHit" href="' + esc(r.topUrl) + '" target="fainesWin" rel="noopener external"><span>' +
+           'メーカーを選んで開く<em>この車のメーカーが特定できませんでした</em></span><span class="arr">↗</span></a>';
+    }
+    h += '</div>';
+  });
+  if (!h) h = '<div class="fgNone">該当する情報が見つかりませんでした。</div>';
+  h += '<div class="fgNone" style="margin-top:10px">';
+  h += any ? '標題はFAINESの目次です。手順・トルク・図はFAINESの画面で確認してください。' : '';
+  h += '</div>';
+  if (use === "parts") h += '<div class="fgNone">手順書の印刷はFAINESの画面から行ってください。</div>';
+  return h;
+}
+
 /* 最近表示した車両を記録(表示のたびに更新。前回=最後に表示していた車両) */
 function vehId(v) { return [(v && v.type) || "", (v && v.vin) || "", (v && v.kataShitei) || "", (v && v.plate) || ""].join("|"); }
 function pushRecentVehicle(d) {
@@ -11040,6 +11167,7 @@ const SUPPORT_KB = [
   "【はじめの3つ(初回の案内)】初めて使う人には、ホーム上部に『はじめの3つ』が出る。①車検証を1台スキャンする ②整備カルテを1件残す ③違っている諸元を訂正して保存する。各項目の『やる』でその画面へ移動する。チェックは自己申告ではなく実際のデータで自動的に付く(カルテの実績量から自動反映された諸元は③に数えない)。3つとも終わると一度だけ完了が出て、以後は表示されない。『閉じる』でいつでも消せる。すでに3つとも済んでいる利用者には最初から表示されない。デモ中は出ない(デモは『体験ガイド』が案内する)。",
   "【ログインできない時】◆ID・パスワードは合っているのに、何も出ずにログイン画面へ戻る: そのIDの版(Works=法人版／Pocket=個人版)と、いま開いている側が違う可能性が高い。IDは版ごとに分かれていて、Pocket用IDでWorks側からは入れない(逆も同じ)。ログイン画面の Works ⇄ Pocket の切り替えを、そのIDの側に合わせてからログインする。新しいブラウザで開くと既定はWorksなので、Pocket用IDだとこれに当たりやすい。◆「ログイン中…」のまま進まない: 通信がこのアプリのデータベースへ届いていない。アプリ内ブラウザ(LINE等のアプリの中で開いた画面)では繋がらないことがあるので、Chrome / Safari で開き直すか、ホーム画面に追加したメカノAIから開く。ログインIDではなくメールアドレスでも試す。20秒たつと画面にも同じ案内が出る。◆ログインは通ったのに社内のデータが出ない: 登録端末の枠(無料2台)を超えている。設定→クラウド同期→登録端末 で使っていない端末を「解除」する。端末はブラウザごとに数えるので、同じスマホでもChromeとFirefoxは別の端末になる。",
   "【リコール・改善対策】車両を読み込むと、メンテタブの『リコール・改善対策の確認』で国土交通省の届出を型式で自動照合する(利用者の入力は不要)。届出ごとに車台番号が対象範囲かをこの端末の中だけで判定し『範囲内/範囲外/要確認』を表示(車台番号をサーバーへ送らない)。型式・車台番号はタップでコピーでき、メーカーのリコール検索ページに貼って『この車が対象か・実施済みか』まで確認できる。国土交通省サイトへの手動検索リンクは、自動照合ができなかった時だけ出る(照合済みなら二度手間なので出さない)。",
+  "【FAINES連携(正式な整備情報)】設定→『FAINES連携』(代表管理者のみ)に会員番号とパスワードを登録すると、メンテ・診断・修理の各タブに『📘 FAINES（正式な整備情報）』が出る。『この車の該当ページを探す』を押すと、その車の 整備マニュアル／サービス・データ／技術情報 などの該当ページを探して、標題を一覧で出す。タップでFAINESのそのページが開く。★FAINESの中身(手順書・諸元・図)はメカノAIに取り込まない。著作権がメーカーにあるため、開くのも印刷もFAINESの画面で行う(手順書の印刷はFAINESの印刷機能から)。メーカーが特定できない車(トラックなど内蔵DBに無い車)は、最初の1回だけメーカーを選ぶと以後その車では覚える。標準作業点数表は意図的に扱っていない。FAINESにログインしていない端末で開いても、ログイン後にそのページへ進む。登録していない店舗にはこの欄自体が出ない。",
   "【FAINESへの受け渡し】修理タブの下に『📗FAINESで正式な整備手順・品番・トルクを確認』。FAINESは メーカー→車種→型式→年式 と辿るため、そのすぐ上に『FAINESで車両を選ぶときの手がかり』として 車種・型式・年式・原動機型式 をタップでコピーできる形で並べている(車検証を見直さなくてよい)。『打刻』はFAINESの車台番号キーワード検索に使う記号部(例 NKR85)。車両情報はこの1列にまとめてあり、以前あった大きなコピーボタンは型式と二重になるため廃止した。",
   "【診断】DTC(ダイアグコード)を入力、または写真・動画(約30秒まで自動圧縮)を添付。故障診断の内容と結果（考えられる原因の上位）は整備カルテに自動記録される。診断で『追加で相談』して原因候補が組み直されたら、カルテの同じ記録を最新の結果（と追加相談の内容）に更新する（記録は増えない）。修理タブの質問はカルテには自動記録されない（カルテは診断結果と、車検・修理入庫の内容/交換部品を残すためのもの）。複数のDTC・症状は『1つの故障像』に統合し最有力の根本原因を特定。各原因候補には『改善の見込み(高い/中程度/要フォロー)』を色分け表示(実データの統計ではなく一般的な傾向の目安。ターボ/ツインターボ契約はWeb検索で実際の整備事例・技術情報も裏取り)。",
   "【修理】作業名を入れると 取り付け位置/所要時間/部品注文リスト/別途必要な工具(SST・あると便利)/特殊作業/交換手順/締付トルク を表示。各項目はタップで開く折り畳み式。部品名や工具をタップすると楽天/Yahoo!/Amazonの購入リンクがポップアップ。写真・動画添付可。",
