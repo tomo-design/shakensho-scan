@@ -68,6 +68,10 @@ function han(s) {
   return String(s || "").replace(/[Ａ-Ｚａ-ｚ０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
     .replace(/[　\s]+/g, " ").trim();
 }
+/* 括弧も含めてそのまま比べる(「ホンダ（四輪）」と「ホンダ（二輪）」を混ぜないため) */
+function full(s) {
+  return han(s).split(" ").join("").toUpperCase();
+}
 function bare(s) {
   return han(s).replace(/[（(][^）)]*[）)]/g, "").replace(/[［\[][^］\]]*[］\]]/g, "")
     .replace(/[^0-9A-Za-z぀-ヿ一-鿿]/g, "").toUpperCase();
@@ -186,6 +190,22 @@ function linksIn(html, basePath) {
   return out;
 }
 
+/* ---------- FAINESが並べているメーカー名から、この車のメーカーを選ぶ ----------
+   bare()は括弧の中を落とすので「ホンダ（四輪）」と「ホンダ（二輪）」が同じになる。
+   それでFAINESの並びで先に来た方が当たり、四輪の車にバイクの整備情報が出ていた。
+   括弧ごとそのまま一致を最優先にし、二輪は二輪を選んだときだけ当てる。 */
+const BIKE = /二輪|バイク|モーターサイクル|発動機/;
+function pickMaker(mk, jaWant) {
+  const target = bare(jaWant);
+  if (!target) return null;
+  const ok = (x) => BIKE.test(jaWant) || !BIKE.test(x.name);
+  return mk.find((x) => full(x.name) === full(jaWant))
+    || mk.find((x) => ok(x) && bare(x.name) === target)
+    || mk.find((x) => ok(x) && bare(x.name).indexOf(target) === 0)
+    || mk.find((x) => ok(x) && target.indexOf(bare(x.name)) === 0)
+    || null;
+}
+
 /* ---------- 書目(編)の一覧、または「中を探せる目次」の在り処 ----------
    表紙に書目が並んでいればそれを返す。表紙が1本だけなら、その先が目次。 */
 async function bookParts(tenant, targetPath) {
@@ -263,7 +283,7 @@ async function searchInManual(tenant, targetPath, q) {
 function scoreOf(title, v) {
   const t = han(title);
   const tU = t.toUpperCase().replace(/\s/g, "");
-  let s = 0, why = [];
+  let s = 0, why = [], id = 0;   // id = 車種か型式で「この車だ」と言える当たりの数
 
   // 標題は「メーカー　車種：…」または「メーカー　車種［…］」
   const m = t.match(/^\s*\S+[\s]+([^：:［\[]+)/);
@@ -271,18 +291,18 @@ function scoreOf(title, v) {
   const carB = bare(carPart);
   const modelB = bare(v.model);
   if (modelB && carB) {
-    if (carB === modelB) { s += 50; why.push("車種一致"); }
-    else if (carB.indexOf(modelB) === 0 || modelB.indexOf(carB) === 0) { s += 28; why.push("車種がほぼ一致"); }
-    else if (carB.indexOf(modelB) >= 0) { s += 14; }
+    if (carB === modelB) { s += 50; why.push("車種一致"); id++; }
+    else if (carB.indexOf(modelB) === 0 || modelB.indexOf(carB) === 0) { s += 28; why.push("車種がほぼ一致"); id++; }
+    else if (carB.indexOf(modelB) >= 0) { s += 14; id++; }
   }
 
   // 打刻の記号(例 NKR85)と型式(例 TKG-NKR85AN)
   const stamp = String(v.stamp || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
   const alpha = (stamp.match(/^[A-Z]+/) || [""])[0];
   const kata = String(v.kata || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-  if (stamp && tU.indexOf(stamp) >= 0) { s += 45; why.push("型式記号一致"); }
-  else if (alpha && alpha.length >= 2 && new RegExp("(^|[^A-Z])" + alpha + "([^A-Z]|$|\\*)").test(tU)) { s += 22; why.push("型式系統一致"); }
-  if (kata && kata.length >= 4 && tU.indexOf(kata) >= 0) s += 10;
+  if (stamp && tU.indexOf(stamp) >= 0) { s += 45; why.push("型式記号一致"); id++; }
+  else if (alpha && alpha.length >= 2 && new RegExp("(^|[^A-Z])" + alpha + "([^A-Z]|$|\\*)").test(tU)) { s += 22; why.push("型式系統一致"); id++; }
+  if (kata && kata.length >= 4 && tU.indexOf(kata) >= 0) { s += 10; id++; }
   if (v.gas && tU.indexOf(String(v.gas).toUpperCase()) >= 0) { s += 10; why.push("排ガス記号一致"); }
 
   // 年式。標題に入っている年の中で「車より新しくない一番近いもの」を上に。
@@ -293,7 +313,7 @@ function scoreOf(title, v) {
     else if (from <= v.year) { s += Math.max(0, 24 - (v.year - from) * 2); }
     else { s -= Math.min(40, (from - v.year) * 6); why.push("車より新しい年式"); }
   }
-  return { s: s, why: why };
+  return { s: s, why: why, id: id };
 }
 
 /* ---------- 本体 ----------
@@ -311,12 +331,7 @@ async function find(tenant, q) {
     try {
       const mk = await makers(tenant, kind);
       let hit = null;
-      if (jaWant) {
-        const target = bare(jaWant);
-        hit = mk.find((x) => bare(x.name) === target)
-          || mk.find((x) => bare(x.name).indexOf(target) === 0)
-          || mk.find((x) => target.indexOf(bare(x.name)) === 0);
-      }
+      if (jaWant) hit = pickMaker(mk, jaWant);
       if (!hit) {
         // 推測せず、FAINESが並べているメーカー名をそのまま候補として返す
         row.needMaker = true;
@@ -330,8 +345,9 @@ async function find(tenant, q) {
       row.total = list.length;
       const ranked = list.map((it) => {
         const r = scoreOf(it.t, q);
-        return { title: it.t, path: it.u, url: "https://faines.jaspa.or.jp" + it.u, score: r.s, why: r.why };
-      }).filter((x) => x.score >= 30).sort((a, b) => b.score - a.score).slice(0, 5);
+        return { title: it.t, path: it.u, url: "https://faines.jaspa.or.jp" + it.u, score: r.s, why: r.why, id: r.id };
+        // 年式が合うだけの標題は「この車にいちばん近い候補」にしない(車種か型式で当たっていること)
+      }).filter((x) => x.score >= 30 && x.id > 0).sort((a, b) => b.score - a.score).slice(0, 5);
       if (kind === "manual" && ranked.length) {
         // 確認画面で止めず、その型式の書目ページまで行き先を調べる(上位3件ぶん)
         await Promise.all(ranked.slice(0, 3).map(async (x) => {
@@ -361,4 +377,4 @@ async function find(tenant, q) {
   return { ok: true, results: out };
 }
 
-module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, searchInManual: searchInManual };
+module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, searchInManual: searchInManual, pickMaker: pickMaker };
