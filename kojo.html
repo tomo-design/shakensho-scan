@@ -137,23 +137,24 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
     <div class="sec-head"><h2 id="flow-h">登録からご紹介までの流れ</h2></div>
     <div class="steps">
       <div class="step"><div class="num">1</div><h3>登録する</h3><p>このページのフォームから、工場の情報と対応できる作業を登録します。</p><span class="min">入力は2〜3分</span></div>
-      <div class="step"><div class="num">2</div><h3>AIが電話でお届け</h3><p>近くのお客様から見積もりの依頼が届いたら、AIが営業時間内にお電話で内容をお伝えします。</p><span class="min">1回3分以内</span></div>
+      <div class="step"><div class="num">2</div><h3>メールでお届け</h3><p>近くのお客様から見積もりの依頼が届いたら、メールで内容をお伝えします。返信はお手すきの時で構いません。</p><span class="min">返信はお手すきの時でOK</span></div>
       <div class="step"><div class="num">3</div><h3>見積もりをお客様へご案内</h3><p>貴社の見積もりを、ミツカルAIがお客様へご案内します。ご依頼するかは、お客様が決めます。</p><span class="min">お客様から貴社へご連絡</span></div>
     </div>
   </section>
 
   <section aria-labelledby="phone-h">
-    <div class="sec-head"><h2 id="phone-h">お電話はこんな感じです</h2></div>
+    <div class="sec-head"><h2 id="phone-h">メールはこんな感じです</h2></div>
     <div class="card">
-      <p class="phone-note">AIは最初に名乗り、録音することをお伝えしてから用件に入ります。会話の例です。</p>
+      <p class="phone-note">メールは、AIであることを明記してお送りします。内容の例です。</p>
       <div class="chat">
-        <div class="bubble ai"><span class="who">ミツカルAI（自動音声）</span>
-          <p>お忙しいところ失礼いたします。見積もり代行ミツカルAIの、AIによる自動音声です。内容の確認のため、このお電話は録音させていただきます。</p>
-          <p>近くのお客様から、修理の見積もりのご依頼が届いています。車は軽自動車、症状は走っているときの異音です。おおよその金額を教えていただけますか。</p></div>
-        <div class="bubble shop"><span class="who">工場さま</span><p>点検込みで、だいたい○○円くらいですね。車を見れば確定できます。</p></div>
-        <div class="bubble ai"><span class="who">ミツカルAI（自動音声）</span><p>ありがとうございます。その内容でお客様へご案内します。失礼いたします。</p></div>
+        <div class="bubble ai"><span class="who">メールの例</span>
+          <p>件名：修理の見積もり依頼（[車種・年式]）</p>
+          <p>[工場名] ご担当者様</p>
+          <p>見積もり代行「ミツカルAI」の中江智広です。<br>お客様の車（[車種・年式・症状]）について、整備士が診断した原因の候補は次のとおりです。<br>・[原因候補1]（[確率]％）… [作業内容]<br>・[原因候補2]（[確率]％）… [作業内容]<br>・[原因候補3]（[確率]％）… [作業内容]</p>
+          <p>各候補の作業について、おおよその金額を教えていただけますか。<br>車を見ないと分からないときは、そうお答えいただいて構いません。<br>返信はお手すきの時で構いません。</p>
+          <p>ミツカルAI／中江智広（運営：Cablueie）</p></div>
       </div>
-      <p class="phone-foot"><b>お電話は1回3分以内で終わります。</b>営業時間外にはかけません。見積もりを出すかどうかは、内容を聞いてから決めていただいて構いません。</p>
+      <p class="phone-foot"><b>メールはお客様の依頼があったときだけお送りします。</b>お電話は、メールで連絡が取れない場合に限ります。</p>
     </div>
   </section>
 
@@ -161,7 +162,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
     <div class="sec-head"><h2 id="op-h">運営者について</h2></div>
     <div class="card op">
       <h3>中江智広（運営：Cablueie）</h3>
-      <p><b>現役の整備士が運営しています。</b>「車を見ないと見積もりは出せない」という現場の事情をふまえ、お客様には先に問診と診断を行い、原因の候補をしぼってから工場へお電話する仕組みにしました。</p>
+      <p><b>現役の整備士が運営しています。</b>「車を見ないと見積もりは出せない」という現場の事情をふまえ、お客様には先に問診と診断を行い、原因の候補をしぼってから工場へメールでお伝えする仕組みにしました。</p>
       <p>登録の解除やお問い合わせは、メール <a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a> へどうぞ。</p>
     </div>
   </section>
@@ -170,21 +171,21 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
     <div class="sec-head"><h2 id="faq-h">よくあるご質問</h2></div>
     <div class="faq">
       <details><summary><span class="q">Q</span><span class="t">費用はかかりますか？</span></summary>
-        <div class="a"><b>登録とお電話は無料です。</b>ミツカルAIの料金は、見積もりを依頼するお客様の側でいただく仕組みです。</div></details>
-      <details><summary><span class="q">Q</span><span class="t">電話はどのくらい来ますか？</span></summary>
-        <div class="a"><b>お客様の依頼があったときだけ</b>おかけします。営業時間内のみ、1回3分以内です。</div></details>
-      <details><summary><span class="q">Q</span><span class="t">AIの電話で、何を答えればいいですか？</span></summary>
+        <div class="a"><b>登録とメールでのお届けは無料です。</b>ミツカルAIの料金は、見積もりを依頼するお客様の側でいただく仕組みです。</div></details>
+      <details><summary><span class="q">Q</span><span class="t">メールはどのくらい届きますか？</span></summary>
+        <div class="a"><b>お客様の依頼があったときだけ</b>お送りします。返信はお手すきの時で構いません。</div></details>
+      <details><summary><span class="q">Q</span><span class="t">メールに何を答えればいいですか？</span></summary>
         <div class="a">症状と車の内容をお伝えするので、<b>おおよその金額</b>を教えてください。車を見ないと分からないときは、そうお答えいただいて構いません。</div></details>
       <details><summary><span class="q">Q</span><span class="t">やめたくなったらどうすればいいですか？</span></summary>
         <div class="a"><b>いつでも解除できます。</b>登録のあとに出る解除のリンクを開くか、<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a> へご連絡ください。解除したあとはお電話しません。</div></details>
       <details><summary><span class="q">Q</span><span class="t">営業の電話はありませんか？</span></summary>
-        <div class="a"><b>ありません。</b>登録のあとにおかけするのは、お客様の見積もりの依頼をお届けするお電話だけです。</div></details>
+        <div class="a"><b>ありません。</b>登録のあとにご連絡するのは、お客様の見積もりの依頼をお届けするメールだけです。お電話は、メールで連絡が取れない場合に限ります。</div></details>
     </div>
   </section>
 
   <section id="form" aria-labelledby="form-h">
     <div class="sec-head"><h2 id="form-h">協力工場の登録フォーム</h2></div>
-    <p class="form-intro">入力は<b>2〜3分</b>です。<b>登録とお電話は無料です。</b>最後の「ご承諾」4つすべてにチェックすると送れます。</p>
+    <p class="form-intro">入力は<b>2〜3分</b>です。<b>登録とメールでのお届けは無料です。</b>最後の「ご承諾」4つすべてにチェックすると送れます。</p>
     <form id="f" novalidate>
       <div class="card fcard">
         <div class="fcard-head"><span class="sc">STEP 1</span><h3>工場の情報</h3></div>
