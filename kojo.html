@@ -119,12 +119,12 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 <header class="hero" id="top">
   <div class="wrap">
     <span class="service">見積もり代行 ミツカルAI ・ 協力工場の登録</span>
-    <h1>お客様の見積もり依頼を、<br>AIが電話でお届けします</h1>
-    <p class="lead">近くで車の不調に困っている方の問診と診断の結果をもとに、AIが貴社へ見積もりのお電話をします。登録は2〜3分で終わります。</p>
+    <h1>お客様の見積もり依頼を、<br>AIがメールでお届けします</h1>
+    <p class="lead">近くで車の不調に困っている方の問診と診断の結果をもとに、AIが貴社へ見積もりのご依頼をメールでお送りします。登録は2〜3分で終わります。</p>
     <div class="badges">
-      <div class="badge"><b>登録とお電話は無料です</b><small>工場さまに費用はかかりません</small></div>
-      <div class="badge"><b>電話は営業時間内・1回3分まで</b><small>お客様の依頼があったときだけおかけします</small></div>
-      <div class="badge"><b>解除はいつでもできます</b><small>解除したあとはお電話しません</small></div>
+      <div class="badge"><b>登録とお届けは無料です</b><small>工場さまに費用はかかりません</small></div>
+      <div class="badge"><b>お客様の依頼があったときだけ</b><small>お電話はメールで連絡が取れないときだけ（営業時間内・1回3分まで）</small></div>
+      <div class="badge"><b>解除はいつでもできます</b><small>解除したあとはメールもお電話もしません</small></div>
     </div>
   </div>
 </header>
@@ -177,7 +177,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
       <details><summary><span class="q">Q</span><span class="t">メールに何を答えればいいですか？</span></summary>
         <div class="a">症状と車の内容をお伝えするので、<b>おおよその金額</b>を教えてください。車を見ないと分からないときは、そうお答えいただいて構いません。</div></details>
       <details><summary><span class="q">Q</span><span class="t">やめたくなったらどうすればいいですか？</span></summary>
-        <div class="a"><b>いつでも解除できます。</b>登録のあとに出る解除のリンクを開くか、<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a> へご連絡ください。解除したあとはお電話しません。</div></details>
+        <div class="a"><b>いつでも解除できます。</b>登録のあとに出る解除のリンクを開くか、<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a> へご連絡ください。解除したあとはメールもお電話もしません。</div></details>
       <details><summary><span class="q">Q</span><span class="t">営業の電話はありませんか？</span></summary>
         <div class="a"><b>ありません。</b>登録のあとにご連絡するのは、お客様の見積もりの依頼をお届けするメールだけです。お電話は、メールで連絡が取れない場合に限ります。</div></details>
     </div>
@@ -193,14 +193,14 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
           <input type="text" id="name" name="name" autocomplete="organization" maxlength="60" placeholder="例：○○自動車整備工場" required></div>
         <div class="field"><label class="t" for="address">所在地<span class="req">必須</span></label>
           <input type="text" id="address" name="address" autocomplete="street-address" maxlength="120" placeholder="例：鹿児島県奄美市名瀬〇〇町1-2" required></div>
-        <div class="field"><label class="t" for="phone">AIがかける電話番号<span class="req">必須</span></label>
+        <div class="field"><label class="t" for="phone">工場の電話番号<span class="req">必須</span></label>
           <input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="例：0997-12-3456" aria-describedby="phoneHint" required>
-          <p class="hint" id="phoneHint">見積もりの電話はこの番号にかけます。市外局番から入れてください。</p></div>
+          <p class="hint" id="phoneHint">メールで連絡が取れないときだけ、この番号にお電話します。市外局番から入れてください。</p></div>
         <div class="field"><label class="t" for="person">ご担当者のお名前<span class="req">必須</span></label>
           <input type="text" id="person" name="person" autocomplete="name" maxlength="40" placeholder="例：山田 太郎" required></div>
-        <div class="field"><label class="t" for="contact">連絡先（メールまたは携帯番号）<span class="req">必須</span></label>
+        <div class="field"><label class="t" for="contact">メールアドレス（見積もりのご依頼のお届け先）<span class="req">必須</span></label>
           <input type="text" id="contact" name="contact" autocomplete="email" maxlength="100" aria-describedby="contactHint" required>
-          <p class="hint" id="contactHint">登録内容の確認や、困ったときのご連絡に使います。</p></div>
+          <p class="hint" id="contactHint">見積もりのご依頼と、登録内容の確認をこのアドレスにお送りします。メールがない場合は携帯番号を入れてください（そのときはお電話でお届けします）。</p></div>
       </div>
 
       <div class="card fcard">
@@ -225,17 +225,17 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
         <div class="fcard-head"><span class="sc">STEP 4</span><h3>ご承諾の確認</h3></div>
         <fieldset class="field"><legend>ご承諾（4つすべて）<span class="req">必須</span></legend>
           <div class="agrees">
-            <label class="agree"><input type="checkbox" name="c" value="call"><span>AI（自動音声）からの見積もりのお電話を受けることに同意します</span></label>
-            <label class="agree"><input type="checkbox" name="c" value="record"><span>通話を録音し、内容をお客様への見積もりのご案内に使うことに同意します</span></label>
+            <label class="agree"><input type="checkbox" name="c" value="call"><span>見積もりのご依頼をメールで受け取ること、メールで連絡が取れないときはAI（自動音声）からのお電話を受けることに同意します</span></label>
+            <label class="agree"><input type="checkbox" name="c" value="record"><span>お電話のときは通話を録音し、内容をお客様への見積もりのご案内に使うことに同意します</span></label>
             <label class="agree"><input type="checkbox" name="c" value="hours"><span>お電話は営業時間内に限り、1回3分以内とします</span></label>
-            <label class="agree"><input type="checkbox" name="c" value="cancel"><span>登録はいつでも解除でき、解除したあとはお電話しないことを確認しました</span></label>
+            <label class="agree"><input type="checkbox" name="c" value="cancel"><span>登録はいつでも解除でき、解除したあとはメールもお電話もしないことを確認しました</span></label>
           </div></fieldset>
         <div class="field privacy"><h4>個人情報の扱い</h4>
           <ul>
             <li>入力いただいた内容は、見積もり代行のご依頼の取り次ぎと、登録についてのご連絡だけに使います。</li>
             <li>工場名・所在地・電話番号・対応できる作業は、お客様への見積もりのご案内に表示することがあります。ご担当者のお名前と連絡先は表示しません。</li>
             <li>法令に基づく場合を除き、ほかの目的で使ったり、第三者に渡したりしません。</li>
-            <li>登録日時と、どのご承諾にチェックいただいたかを記録として残します。解除すると、その日時を記録し、お電話の対象から外します。</li>
+            <li>登録日時と、どのご承諾にチェックいただいたかを記録として残します。解除すると、その日時を記録し、メールとお電話の対象から外します。</li>
             <li>お問い合わせ・解除のご連絡：<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a></li>
           </ul></div>
         <div class="submit-area">
@@ -251,7 +251,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 <section id="ok" hidden aria-live="polite">
   <div class="card done">
     <h1>ご登録を受け付けました</h1>
-    <p>ありがとうございます。見積もりのご依頼があったときに、AIからお電話します。</p>
+    <p>ありがとうございます。見積もりのご依頼があったときに、AIからメールでお届けします。</p>
     <dl class="kv"><dt>受付番号</dt><dd id="okId"></dd><dt>受付日時</dt><dd id="okAt"></dd><dt>工場名</dt><dd id="okName"></dd></dl>
     <p><b>解除するときは、次のリンクを開いてください。</b>この画面を閉じると表示されないので、ブックマークか、写真（スクリーンショット）で残してください。メール <a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a> でも解除できます。</p>
     <p class="link" id="okLink"></p>
@@ -262,7 +262,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 <section id="cx" hidden aria-live="polite">
   <div class="card done">
     <h1>登録の解除</h1>
-    <p id="cxMsg">解除すると、AIからのお電話は止まります。また登録したいときは、もう一度ご登録ください。</p>
+    <p id="cxMsg">解除すると、AIからのメールとお電話は止まります。また登録したいときは、もう一度ご登録ください。</p>
     <p class="err" id="cxErr" role="alert" hidden></p>
     <button class="btn" id="cxBtn" type="button">登録を解除する</button>
   </div>
@@ -270,7 +270,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 
 <footer>
   <div class="sign maru">見積もり代行 ミツカルAI／運営：Cablueie</div>
-  <div>登録とお電話は無料です。解除はいつでもできます。</div>
+  <div>登録とお届けは無料です。解除はいつでもできます。</div>
   <div>お問い合わせ：<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a></div>
 </footer>
 </main>
@@ -301,7 +301,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
       var b = this; b.disabled = true; $('cxErr').hidden = true;
       post('shopCancel', { token:m[1] }).then(function(res){
         b.hidden = true;
-        $('cxMsg').textContent = (res.name ? res.name + ' さまの' : '') + '登録を' + (res.already ? 'すでに' : '') + '解除しました（' + jst(res.cancelledAt) + '）。今後、AIからのお電話はしません。';
+        $('cxMsg').textContent = (res.name ? res.name + ' さまの' : '') + '登録を' + (res.already ? 'すでに' : '') + '解除しました（' + jst(res.cancelledAt) + '）。今後、AIからのメールもお電話もしません。';
       }).catch(function(e){ b.disabled = false; $('cxErr').textContent = e.message; $('cxErr').hidden = false; });
     };
     return;
