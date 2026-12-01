@@ -7,6 +7,7 @@
 "use strict";
 const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
+const crypto = require("crypto");
 const core = require("./faines_core");
 
 const REGION = "asia-northeast1";
@@ -119,78 +120,40 @@ exports.fainesFetch = functions.region(REGION).runWith({ timeoutSeconds: 120, me
   const g = await gate(req, tid, true);
   if (g.err) return res.status(g.code).json({ error: g.err });
   try {
-    const r = await core.fetchPath(tid, b.path, b.post || null);
-    const ct = r.res.headers.get("content-type") || "";
-    const out = { ok: true, status: r.res.status, path: r.path, contentType: ct };
-    if (!/text\/html|text\/plain|json/i.test(ct)) {
-      // PDFや画像は中身を返さない(大きいだけで形は分からない)。種類と大きさだけ。
-      const buf = Buffer.from(await r.res.arrayBuffer());
-      out.bytes = buf.length;
-      out.head = buf.subarray(0, 8).toString("hex");   // %PDF など先頭の目印
-      return res.json(out);
-    }
-    const html = await r.res.text();
-    const pick = (re) => { const m = html.match(re); return m ? m[1].trim() : ""; };
-    out.title = pick(/<title>([\s\S]*?)<\/title>/i);
-    // 本文(タグを外してつめる)
-    const body = (html.match(/<body[\s\S]*?>([\s\S]*)<\/body>/i) || [, html])[1] || "";
-    out.text = body
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<[^>]*>/g, " ")
-      .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-      .replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").replace(/\n{3,}/g, "\n\n").trim()
-      .slice(0, Number(b.textLimit) || 9000);
-    // リンク(/enduser/ 配下だけ)
-    const links = [];
-    const re = /<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-    let m;
-    while ((m = re.exec(html)) && links.length < 200) {
-      const href = m[1];
-      if (href.indexOf("/enduser/") !== 0) continue;
-      const tx = m[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-      links.push({ href: href, text: tx.slice(0, 80) });
-    }
-    out.links = links;
-    // フォーム(検索の項目を知るため)
-    const forms = [];
-    const fre = /<form\b([^>]*)>([\s\S]*?)<\/form>/gi;
-    while ((m = fre.exec(html)) && forms.length < 10) {
-      const attr = m[1], inner = m[2];
-      const at = (n) => { const x = attr.match(new RegExp(n + '="([^"]*)"', "i")); return x ? x[1] : ""; };
-      const fields = [];
-      const ire = /<(input|select|textarea)\b([^>]*)>/gi;
-      let im;
-      while ((im = ire.exec(inner)) && fields.length < 60) {
-        const a2 = im[2];
-        const nm = (a2.match(/name="([^"]*)"/i) || [, ""])[1];
-        if (!nm) continue;
-        const ty = (a2.match(/type="([^"]*)"/i) || [, im[1]])[1];
-        const f = { name: nm, type: ty };
-        if (/password/i.test(ty)) f.value = "(省略)";
-        else { const v = (a2.match(/value="([^"]*)"/i) || [, ""])[1]; if (v) f.value = v.slice(0, 60); }
-        fields.push(f);
-      }
-      forms.push({ action: at("action"), method: (at("method") || "get").toLowerCase(), id: at("id"), fields: fields });
-    }
-    out.forms = forms;
-    // 選択肢(メーカー・車種などの絞り込みに使う)
-    const sels = [];
-    const sre = /<select\b([^>]*)>([\s\S]*?)<\/select>/gi;
-    while ((m = sre.exec(html)) && sels.length < 12) {
-      const nm = (m[1].match(/name="([^"]*)"/i) || [, ""])[1];
-      const opts = [];
-      const ore = /<option\b[^>]*value="([^"]*)"[^>]*>([\s\S]*?)<\/option>/gi;
-      let om;
-      while ((om = ore.exec(m[2])) && opts.length < 40) {
-        opts.push({ v: om[1], t: om[2].replace(/<[^>]*>/g, "").trim().slice(0, 40) });
-      }
-      sels.push({ name: nm, options: opts });
-    }
-    out.selects = sels;
-    return res.json(out);
+    return res.json(await core.lookAt(tid, b.path, b.post || null, b.textLimit, b.opt));
   } catch (e) {
     return res.status(e && e.faines ? 400 : 500).json({ error: (e && e.message) || String(e) });
+  }
+});
+
+/* ★調査用(一時). FAINESの画面の作りを調べるためだけの口。
+   代表管理者として呼べない相手(開発中の調査)のために、.env の長い合い言葉
+   (FAINES_PROBE_KEY)を知っているときだけ通す。調べ終わったら必ず消すこと:
+     firebase functions:delete fainesProbe --region asia-northeast1 --force
+   tid を省くと、登録済みの店舗が1つだけならそれを使う(複数なら一覧を返す)。 */
+exports.fainesProbe = functions.region(REGION).runWith({ timeoutSeconds: 120, memory: "512MB" }).https.onRequest(async (req, res) => {
+  setCors(res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  const want = String(process.env.FAINES_PROBE_KEY || "");
+  const b = req.body || {};
+  const got = String(b.key || "");
+  // 長さの違いだけで分からないように、どちらもハッシュにしてから一定時間で比べる
+  const h = (x) => crypto.createHash("sha256").update(x).digest();
+  if (!want || !crypto.timingSafeEqual(h(got), h(want))) return res.status(403).json({ error: "forbidden" });
+  try {
+    let tid = String(b.tid || "").trim();
+    if (!tid) {
+      const snap = await admin.firestore().collection("fainesCreds").get();
+      const ids = snap.docs.map((d) => d.id);
+      if (ids.length === 1) tid = ids[0];
+      else return res.json({ ok: false, needTid: true, tenants: ids });
+    }
+    if (!b.path) return res.json({ ok: true, tid: tid, status: await core.statusOf(tid) });
+    const out = await core.lookAt(tid, b.path, b.post || null, b.textLimit, b.opt);
+    out.tid = tid;
+    return res.json(out);
+  } catch (e) {
+    return res.status(500).json({ error: (e && e.message) || String(e) });
   }
 });
 

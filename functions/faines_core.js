@@ -229,4 +229,112 @@ async function fetchPath(tid, path, post) {
   return { res: res, path: p };
 }
 
-module.exports = { BASE, UA, maskId, saveCred, readCred, statusOf, clearCred, noteResult, login, loginForTenant, cookieHeader, addCookies, sessionFor, safePath, fetchPath };
+/* 応答を文字として読む。FAINESの中身は Shift_JIS のページが多い。
+   Content-Type に charset が無いときは、先頭の meta から拾う。 */
+async function readText(res) {
+  const buf = Buffer.from(await res.arrayBuffer());
+  let cs = ((res.headers.get("content-type") || "").match(/charset=["']?([\w-]+)/i) || [, ""])[1].toLowerCase();
+  if (!cs) {
+    const head = buf.subarray(0, 4096).toString("latin1");
+    cs = (((head.match(/charset=["']?([\w-]+)/i) || [, ""])[1]) || "").toLowerCase();
+  }
+  if (!cs || cs === "utf8") cs = "utf-8";
+  if (cs === "sjis" || cs === "x-sjis" || cs === "ms_kanji") cs = "shift_jis";
+  try { return { text: new TextDecoder(cs).decode(buf), charset: cs }; }
+  catch (e) { return { text: buf.toString("utf8"), charset: "utf-8(" + cs + "は読めず)" }; }
+}
+
+/* ページを取って「形」にして返す。
+   FAINESは メーカー→車種→型式→年式 と選んでいく作りなので、
+   フォームの項目名と選択肢、リンクの行き先が分かれば、あとは組み立てられる。
+   PDFや画像は中身を返さない(大きいだけで形は分からない)。種類と大きさだけ。 */
+async function lookAt(tid, path, post, textLimit, opt) {
+  opt = opt || {};
+  const r = await fetchPath(tid, path, post);
+  const ct = r.res.headers.get("content-type") || "";
+  const out = { ok: true, status: r.res.status, path: r.path, contentType: ct };
+  if (!/text\/html|text\/plain|json/i.test(ct)) {
+    const buf = Buffer.from(await r.res.arrayBuffer());
+    out.bytes = buf.length;
+    out.head = buf.subarray(0, 8).toString("hex");   // %PDF などの先頭の目印
+    const cd = r.res.headers.get("content-disposition") || "";
+    if (cd) out.fileName = cd;
+    return out;
+  }
+  const rt = await readText(r.res);
+  const html = rt.text;
+  out.charset = rt.charset;
+  const m0 = html.match(/<title>([\s\S]*?)<\/title>/i);
+  out.title = m0 ? m0[1].trim() : "";
+  const body = (html.match(/<body[\s\S]*?>([\s\S]*)<\/body>/i) || [, html])[1] || "";
+  out.text = body
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").replace(/\n{3,}/g, "\n\n").trim()
+    .slice(0, Number(textLimit) || 9000);
+  const links = [];
+  const re = /<a\b[^>]*\shref=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html)) && links.length < 200) {
+    const hf = m[1];
+    if (/^(javascript:|#|mailto:)/i.test(hf)) continue;
+    if (hf.indexOf("://") >= 0 && hf.indexOf("https://faines.jaspa.or.jp") !== 0) continue;
+    links.push({ href: hf, text: m[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) });
+  }
+  out.links = links;
+  const forms = [];
+  const fre = /<form\b([^>]*)>([\s\S]*?)<\/form>/gi;
+  while ((m = fre.exec(html)) && forms.length < 10) {
+    const attr = m[1], inner = m[2];
+    const at = (n) => { const x = attr.match(new RegExp(n + '="([^"]*)"', "i")); return x ? x[1] : ""; };
+    const fields = [];
+    const ire = /<(input|select|textarea|button)\b([^>]*)>/gi;
+    let im;
+    while ((im = ire.exec(inner)) && fields.length < 60) {
+      const a2 = im[2];
+      const nm = (a2.match(/(?:^|\s)name=["']([^"']*)["']/i) || [, ""])[1];   // list_name= に当てないよう前に空白
+      if (!nm) continue;
+      const ty = (a2.match(/(?:^|\s)type=["']([^"']*)["']/i) || [, im[1]])[1];
+      const f = { name: nm, type: ty };
+      if (/password/i.test(ty)) f.value = "(省略)";
+      else { const v = (a2.match(/(?:^|\s)value=["']([^"']*)["']/i) || [, ""])[1]; if (v) f.value = v.slice(0, 60); }
+      fields.push(f);
+    }
+    forms.push({ action: at("action"), method: (at("method") || "get").toLowerCase(), id: at("id"), fields: fields });
+  }
+  out.forms = forms;
+  const sels = [];
+  const sre = /<(?:select|datalist)\b([^>]*)>([\s\S]*?)<\/(?:select|datalist)>/gi;
+  while ((m = sre.exec(html)) && sels.length < 12) {
+    const nm = (m[1].match(/(?:^|\s)name=["']([^"']*)["']/i) || [, ""])[1] ||
+               ("#" + ((m[1].match(/(?:^|\s)id=["']([^"']*)["']/i) || [, ""])[1]));   // 一覧はidで引く(maker_list 等)
+    const opts = [];
+    const ore = /<option\b[^>]*\svalue=["']([^"']*)["'][^>]*>([\s\S]*?)<\/option>/gi;
+    let om;
+    while ((om = ore.exec(m[2])) && opts.length < 40) opts.push({ v: om[1], t: om[2].replace(/<[^>]*>/g, "").trim().slice(0, 40) });
+    sels.push({ name: nm, options: opts });
+  }
+  out.selects = sels;
+  /* 生のHTMLの一部。find(正規表現)を渡すと、当たった所の前後だけを切り出す。
+     画面の作りを調べるときにだけ使う。 */
+  if (opt.find) {
+    try {
+      const fre = new RegExp(opt.find, "gi");
+      const hits = [];
+      let fm;
+      while ((fm = fre.exec(html)) && hits.length < 12) {
+        const a0 = Math.max(0, fm.index - Number(opt.before || 200));
+        hits.push(html.slice(a0, fm.index + Number(opt.after || 500)));
+        if (fre.lastIndex === fm.index) fre.lastIndex++;
+      }
+      out.hits = hits;
+    } catch (e) { out.hits = ["正規表現が不正: " + e.message]; }
+  }
+  if (opt.raw) out.raw = html.slice(0, Number(opt.raw) || 4000);
+  out.htmlBytes = html.length;
+  return out;
+}
+
+module.exports = { BASE, UA, maskId, saveCred, readCred, statusOf, clearCred, noteResult, login, loginForTenant, cookieHeader, addCookies, sessionFor, safePath, fetchPath, lookAt };
