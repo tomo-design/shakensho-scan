@@ -155,4 +155,78 @@ async function loginForTenant(tid) {
   return r;
 }
 
-module.exports = { BASE, UA, maskId, saveCred, readCred, statusOf, clearCred, noteResult, login, loginForTenant, cookieHeader, addCookies };
+/* ---- ログイン状態の使い回し ----
+   取りに行くたびにログインし直すと、FAINES側のflood制御に触れるうえ遅い。
+   関数インスタンスのメモリにだけ短時間持つ(Firestoreには置かない=漏れる面を増やさない)。
+   インスタンスが入れ替われば消えるが、その時は入り直すだけなので困らない。 */
+const SESS = new Map();              // tid -> { jar, at }
+const SESS_TTL = 20 * 60 * 1000;     // 20分
+async function sessionFor(tid, force) {
+  const hit = SESS.get(tid);
+  if (!force && hit && Date.now() - hit.at < SESS_TTL) return hit.jar;
+  const r = await loginForTenant(tid);
+  if (!r.ok) { SESS.delete(tid); const e = new Error(r.why || "FAINESにログインできません。"); e.faines = true; throw e; }
+  SESS.set(tid, { jar: r.jar, at: Date.now() });
+  return r.jar;
+}
+
+/* 取りに行ってよいのは faines.jaspa.or.jp の /enduser/ 配下だけ。
+   外部のURLを渡されてサーバーから叩かせない(踏み台にさせない)ための制限。 */
+function safePath(path) {
+  let p = String(path || "").trim();
+  if (!p) throw new Error("パスがありません。");
+  if (p.indexOf("://") >= 0) {
+    if (p.indexOf("https://faines.jaspa.or.jp/") !== 0) throw new Error("FAINES以外は取得できません。");
+    p = p.slice("https://faines.jaspa.or.jp".length);
+  }
+  if (p[0] !== "/") p = "/" + p;
+  if (p.indexOf("..") >= 0) throw new Error("取得できないパスです。");
+  if (p.indexOf("/enduser/") !== 0) throw new Error("/enduser/ 配下のみ取得できます。");
+  return p;
+}
+
+/* FAINESのページを取る。postを渡せばフォーム送信。
+   セッション切れでログイン画面へ飛ばされたら、一度だけ入り直して取り直す。 */
+async function fetchPath(tid, path, post) {
+  let p = safePath(path);
+  const go = async (jar, path2) => {
+    const init = {
+      headers: { "User-Agent": UA, "Cookie": cookieHeader(jar), "Referer": "https://faines.jaspa.or.jp" + p },
+      redirect: "manual",
+    };
+    if (post) {
+      init.method = "POST";
+      init.headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8";
+      init.body = (typeof post === "string") ? post : new URLSearchParams(post).toString();
+    }
+    return fetch("https://faines.jaspa.or.jp" + path2, init);
+  };
+  let jar = await sessionFor(tid);
+  let res = await go(jar, p);
+  let redirected = false;
+  // 転送を自分でたどる(最大4回)。ログイン画面へ落ちたら入り直す。
+  for (let i = 0; i < 4; i++) {
+    if (res.status < 300 || res.status >= 400) break;
+    const loc = res.headers.get("location") || "";
+    if (!loc) break;
+    addCookies(jar, res);
+    let next = loc;
+    if (next.indexOf("://") >= 0) {
+      if (next.indexOf("https://faines.jaspa.or.jp") !== 0) break;
+      next = next.slice("https://faines.jaspa.or.jp".length);
+    }
+    if (/\/user\/login/.test(next)) {
+      if (redirected) break;              // 入り直しても落ちる → あきらめて結果を返す
+      redirected = true;
+      jar = await sessionFor(tid, true);
+      res = await go(jar, p);
+      continue;
+    }
+    p = next;
+    res = await go(jar, p);
+  }
+  addCookies(jar, res);
+  return { res: res, path: p };
+}
+
+module.exports = { BASE, UA, maskId, saveCred, readCred, statusOf, clearCred, noteResult, login, loginForTenant, cookieHeader, addCookies, sessionFor, safePath, fetchPath };
