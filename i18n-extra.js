@@ -17,6 +17,10 @@ Object.assign(window.I18N_EXTRA.exact, {
   "メーカーを選び直す": "Change manufacturer",
   "もう一度ためす": "Try again",
   "この整備マニュアルの中身": "Contents of this service manual",
+  "この整備マニュアルの中を探す": "Search inside this service manual",
+  "探す": "Search",
+  "マニュアルの中を探しています…": "Searching inside the manual…",
+  "見つかりませんでした。部品名の言い方を変えてみてください。": "Nothing found. Try wording the part name differently.",
   "FAINESの整備マニュアルは各メーカーの著作物です。転載・改変・商業的な利用はできません。":
     "FAINES service manuals are copyrighted by each manufacturer. They may not be reproduced, altered or used commercially.",
   "この車のメーカーを選んでください（次からは覚えます）": "Choose this vehicle's manufacturer (it will be remembered next time)",
@@ -57,6 +61,7 @@ Object.assign(window.I18N_EXTRA.exact, {
   "FAINES連携": "FAINES",
   "配線図・整備要領書・トルクをFAINESで調べる": "Look up wiring diagrams, service manuals and torque values on FAINES",
   "会員番号": "Member number",
+  "部品名で探す（例 リヤアクスルシャフト）": "Search by part name (e.g. rear axle shaft)",
   "FAINESの会員番号": "FAINES member number",
   "FAINESのパスワード": "FAINES password",
   "接続を試す": "Test connection",

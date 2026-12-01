@@ -97,6 +97,14 @@ body.personalMode #secAiKey{border:1.5px solid var(--cyan);border-radius:12px;pa
 .fgPart{display:inline-block;margin:0 5px 5px 0;padding:6px 11px;border:1px solid var(--line);border-radius:999px;
   background:var(--panel2);color:var(--txt);text-decoration:none;font-size:12px}
 .fgPart:active{border-color:var(--amber)}
+.fgQRow{display:flex;gap:6px;margin-bottom:6px}
+.fgQ{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;
+  background:var(--panel2);color:var(--txt);font-size:13px}
+.fgQGo{flex:none;padding:7px 14px;border:1px solid var(--line);border-radius:8px;
+  background:var(--panel2);color:var(--txt);font-size:12.5px;font-weight:700;cursor:pointer}
+.fgQGo:active{border-color:var(--amber)}
+.fgQGo:disabled{opacity:.5}
+.fgQRes{max-height:260px;overflow:auto}
 .fgMks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .fgMk{padding:6px 12px;min-height:32px;border:1px solid var(--line);border-radius:999px;
   background:var(--panel2);color:var(--txt);font-size:12.5px;cursor:pointer}

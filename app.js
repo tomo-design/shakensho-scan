@@ -10813,6 +10813,7 @@ async function renderFainesGo(boxId, use) {
       fgMakerName(vehicleKey(current || {}), b.dataset.mk || "");
       fgForget(key); go();
     }));
+    body.querySelectorAll(".fgParts[data-sp]").forEach(w => fgWireSearch(w));
   };
   async function go() {
     tools.innerHTML = "";
@@ -10862,6 +10863,33 @@ document.addEventListener("click", e => {
   if (w && w.focus) { try { w.focus(); } catch (err) {} }
   a.classList.add("fgSeen");   // 開いたものに印(どれを見たか分かるように)
 });
+/* 整備マニュアルの中を探す。見出しとURLだけ受け取り、節のページを開く。 */
+function fgWireSearch(wrap) {
+  const inp = wrap.querySelector(".fgQ"), btn = wrap.querySelector(".fgQGo"), out = wrap.querySelector(".fgQRes");
+  if (!inp || !btn || !out) return;
+  let busy = false;
+  const run = async () => {
+    const q = (inp.value || "").trim();
+    if (!q || busy) return;
+    busy = true; btn.disabled = true;
+    out.innerHTML = '<div class="fgNone">マニュアルの中を探しています…</div>';
+    try {
+      const r = await fainesCall("fainesInManual", { path: wrap.dataset.sp || "", q: q });
+      const hits = (r && r.hits) || [];
+      if (!hits.length) {
+        out.innerHTML = '<div class="fgNone">見つかりませんでした。部品名の言い方を変えてみてください。</div>';
+      } else {
+        out.innerHTML = hits.map(x => '<a class="fgPart" href="' + esc(x.url) + '" rel="noopener external">' +
+          esc(x.title) + '</a>').join("");
+      }
+    } catch (e) {
+      out.innerHTML = '<div class="fgNone">' + esc((e && e.message) || "探せませんでした。") + '</div>';
+    }
+    busy = false; btn.disabled = false;
+  };
+  btn.addEventListener("click", run);
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+}
 /* 受け取った標題とURLを並べる。開くのはFAINESの画面。 */
 function fgHtml(res, use) {
   const rows = (res && res.results) || [];
@@ -10882,6 +10910,14 @@ function fgHtml(res, use) {
           h += '<div class="fgParts"><div class="fgPartsLbl">この整備マニュアルの中身</div>' +
                x.parts.map(p => '<a class="fgPart" href="' + esc(p.u) + '" rel="noopener external">' +
                  esc(p.t) + '</a>').join("") + '</div>';
+        }
+        // 全章の目次がある作りなら、部品名で節まで探せる(締付トルクはここ)
+        if (x.canSearch) {
+          h += '<div class="fgParts" data-sp="' + esc(x.searchPath || "") + '">' +
+               '<div class="fgPartsLbl">この整備マニュアルの中を探す</div>' +
+               '<div class="fgQRow"><input type="search" class="fgQ" placeholder="部品名で探す（例 リヤアクスルシャフト）">' +
+               '<button type="button" class="fgQGo">探す</button></div>' +
+               '<div class="fgQRes"></div></div>';
         }
       });
       if (r.notice) h += '<div class="fgNone">' + esc(r.notice) + '</div>';

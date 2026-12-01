@@ -157,6 +157,26 @@ exports.fainesFind = functions.region(REGION).runWith({ timeoutSeconds: 120, mem
   }
 });
 
+/* 整備マニュアルの中を言葉で探す。
+   サービス・データに無い締付トルク(リアアクスルシャフト等)は、
+   マニュアルの節まで入らないと出てこないため。
+   ★返すのはFAINESが付けている見出しと、その節のURLだけ。 */
+exports.fainesInManual = functions.region(REGION).runWith({ timeoutSeconds: 300, memory: "1GB" }).https.onRequest(async (req, res) => {
+  setCors(res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  const b = req.body || {};
+  const tid = String(b.tid || "").trim();
+  const g = await gate(req, tid, false);
+  if (g.err) return res.status(g.code).json({ error: g.err });
+  try {
+    const st = await core.statusOf(tid);
+    if (!st.registered) return res.status(400).json({ error: "\u672a\u767b\u9332", needSetup: true });
+    return res.json(await find.searchInManual(tid, String(b.path || "").slice(0, 300), String(b.q || "").slice(0, 60)));
+  } catch (e) {
+    return res.status(e && e.faines ? 400 : 500).json({ error: (e && e.message) || String(e) });
+  }
+});
+
 /* 登録を消す。 */
 exports.fainesClear = functions.region(REGION).https.onRequest(async (req, res) => {
   setCors(res);

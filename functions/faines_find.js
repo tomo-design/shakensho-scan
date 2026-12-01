@@ -165,31 +165,98 @@ async function manualTarget(tenant, itemPath) {
   return (rows && rows[0]) || "";
 }
 
-/* ---------- 書目ページの中の「編」(新型車解説書・総説・シャシ・エンジン等) ----------
-   リアアクスルの締付トルクのように、サービス・データに無くて整備マニュアルを
-   辿らないと出てこないものがある。1タップ減らすため、編の一覧も渡す。
-   渡すのはFAINESが付けている見出しとURLだけ。 */
+/* ---------- ページの中のリンクを全部拾う(href と onclick の window.open の両方) ----------
+   FAINESのマニュアルは href="" にして onclick で開く作りの所がある。 */
+function linksIn(html, basePath) {
+  const out = [], seen = {};
+  const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html)) && out.length < 4000) {
+    const at = m[1];
+    let href = (at.match(/(?:^|\s)href=["']([^"']*)["']/i) || [, ""])[1];
+    const oc = at.match(/window\.open\(\s*['"]([^'"]+)['"]/i);
+    if (oc) href = oc[1];
+    if (!href || /^(javascript:|#|mailto:)/i.test(href)) continue;
+    const u = absUrl(href, basePath);
+    if (!u || u.indexOf("https://faines.jaspa.or.jp/enduser/") !== 0) continue;
+    const t = m[2].replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+    if (!t || seen[u]) continue;
+    seen[u] = 1; out.push({ t: t.slice(0, 70), u: u });
+  }
+  return out;
+}
+
+/* ---------- 書目(編)の一覧、または「中を探せる目次」の在り処 ----------
+   表紙に書目が並んでいればそれを返す。表紙が1本だけなら、その先が目次。 */
 async function bookParts(tenant, targetPath) {
   const id = (String(targetPath).match(/contents\/(\d+)/) || [, ""])[1];
   const rid = (String(targetPath).match(/[?&]rid=(\d+)/) || [, "0"])[1];
-  if (!id) return [];
-  return cached("book__" + id + "__" + rid, async () => {
+  if (!id) return { parts: [], toc: "" };
+  const rows = await cached("book2__" + id + "__" + rid, async () => {
     const g = await htmlOf(tenant, targetPath);
     if (!g.html) return [];
-    const out = [], seen = {};
-    const re = /<a\b[^>]*\shref=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    let ls = linksIn(g.html, g.path);
+    let toc = "";
+    if (ls.length === 1) {
+      // 表紙 → その先(目次)を見る
+      const nextPath = ls[0].u.replace("https://faines.jaspa.or.jp", "");
+      const g2 = await htmlOf(tenant, nextPath);
+      const ls2 = linksIn(g2.html, g2.path);
+      if (ls2.length > 60) { toc = g2.path; ls = []; }     // 全章の目次(いすゞ型)
+      else ls = ls2;
+    } else if (ls.length > 60) { toc = g.path; ls = []; }
+    return [{ parts: ls.slice(0, 60), toc: toc }];
+  });
+  return (rows && rows[0]) || { parts: [], toc: "" };
+}
+
+/* ---------- 目次を「見出し＋節へのリンク」に開く ----------
+   <h5>リヤアクスルシャフト</h5> の下に <h6><a onclick="window.open('./frame.html#si_452379')">取り外し</a></h6>
+   という作りなので、見出しを積み上げて「リヤアクスルシャフト 取り外し」の形にする。 */
+async function manualToc(tenant, tocPath) {
+  const kkey = "toc__" + tocPath.replace(/[^0-9A-Za-z]/g, "_").slice(-180);
+  return cached(kkey, async () => {
+    const g = await htmlOf(tenant, tocPath);
+    if (!g.html) return [];
+    const out = [], stack = [];
+    const re = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
     let m;
-    while ((m = re.exec(g.html)) && out.length < 40) {
-      const href = m[1];
-      if (/^(javascript:|#|mailto:)/i.test(href)) continue;
-      const u = absUrl(href, g.path);
-      if (!u || u.indexOf("https://faines.jaspa.or.jp/enduser/contents/") !== 0) continue;
-      const t = m[2].replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
-      if (!t || t.length > 60 || seen[u]) continue;
-      seen[u] = 1; out.push({ t: t, u: u });
+    while ((m = re.exec(g.html)) && out.length < 6000) {
+      const lv = Number(m[1]), inner = m[2];
+      const oc = inner.match(/window\.open\(\s*['"]([^'"]+)['"]/i);
+      const label = inner.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+      if (!label) continue;
+      if (oc) {
+        const u = absUrl(oc[1], g.path);
+        if (!u || u.indexOf("https://faines.jaspa.or.jp/enduser/") !== 0) continue;
+        const head = stack.filter(Boolean).slice(-2).join(" ");
+        out.push({ t: (head ? head + " " + label : label).slice(0, 70), u: u });
+      } else {
+        stack[lv] = label; for (let k = lv + 1; k < 7; k++) stack[k] = "";
+      }
     }
     return out;
   });
+}
+
+/* 探すときの言葉の揺れをならす(リヤ/リア、全角半角、中黒・長音) */
+function normQ(s) {
+  return han(s).replace(/[\s・ー－\-]/g, "").replace(/リヤ/g, "リア").toUpperCase();
+}
+/* 目次の中を言葉で探す。返すのは見出しとURLだけ。 */
+async function searchInManual(tenant, targetPath, q) {
+  const bp = await bookParts(tenant, targetPath);
+  if (!bp.toc) return { ok: true, searchable: false, hits: [] };
+  const toc = await manualToc(tenant, bp.toc);
+  const toks = String(q || "").split(/[\s　]+/).filter(Boolean).map(normQ).filter(Boolean);
+  if (!toks.length) return { ok: true, searchable: true, total: toc.length, hits: [] };
+  const all = toc.map((x) => ({ x: x, n: normQ(x.t) }));
+  let hit = all.filter((o) => toks.every((t) => o.n.indexOf(t) >= 0));
+  if (!hit.length) {
+    const longest = toks.slice().sort((a, b) => b.length - a.length)[0];
+    hit = all.filter((o) => o.n.indexOf(longest) >= 0);
+  }
+  return { ok: true, searchable: true, total: toc.length, hits: hit.slice(0, 25).map((o) => ({ title: o.x.t, url: o.x.u })) };
 }
 
 /* ---------- 標題がこの車にどれだけ合うか ---------- */
@@ -277,7 +344,10 @@ async function find(tenant, q) {
         try {
           if (ranked[0].confirmUrl) {
             const pp = ranked[0].url.replace("https://faines.jaspa.or.jp", "");
-            ranked[0].parts = await bookParts(tenant, pp);
+            const bp = await bookParts(tenant, pp);
+            ranked[0].parts = bp.parts || [];
+            // 全章の目次がある作り(いすゞ型)なら、中を言葉で探せる
+            if (bp.toc) { ranked[0].canSearch = true; ranked[0].searchPath = pp; }
           }
         } catch (e) { /* 無くても困らない */ }
         row.notice = "FAINESの整備マニュアルは各メーカーの著作物です。転載・改変・商業的な利用はできません。";
@@ -291,4 +361,4 @@ async function find(tenant, q) {
   return { ok: true, results: out };
 }
 
-module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf };
+module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, searchInManual: searchInManual };
