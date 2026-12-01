@@ -50,7 +50,7 @@ exports.fainesSave = functions.region(REGION).runWith({ timeoutSeconds: 60, memo
   if (g.err) return res.status(g.code).json({ error: g.err });
   const loginId = String(b.loginId || "").trim();
   const password = String(b.password || "");
-  if (!loginId || !password) return res.status(400).json({ error: "\u30e6\u30fc\u30b6\u30fcID\u3068\u30d1\u30b9\u30ef\u30fc\u30c9\u3092\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044\u3002" });
+  if (!loginId || !password) return res.status(400).json({ error: "\u4f1a\u54e1\u756a\u53f7\u3068\u30d1\u30b9\u30ef\u30fc\u30c9\u3092\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044\u3002" });
   if (loginId.length > 60 || password.length > 128) return res.status(400).json({ error: "\u5165\u529b\u304c\u9577\u3059\u304e\u307e\u3059\u3002" });
   try {
     await core.saveCred(tid, loginId, password, g.uid);

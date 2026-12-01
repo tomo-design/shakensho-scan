@@ -13,7 +13,7 @@ Object.assign(window.I18N_EXTRA.exact, {
   // ===== FAINES連携(設定) =====
   "配線図・整備要領書・トルクの確認に、メカノAIからFAINESへ繋ぎます。":
     "Connect MECHANO-AI to FAINES to check wiring diagrams, service manuals and torque values.",
-  "FAINES（日整連の整備情報システム）のログイン情報を登録してください。登録できるのは代表管理者だけです。":
+  "FAINES（日整連の整備情報システム）の会員番号とパスワードを登録してください。登録できるのは代表管理者だけです。":
     "Register the sign-in details for FAINES (JASPA's maintenance information system). Only the main administrator can do this.",
   "パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。メンバーにも他店にも見えません。":
     "The password is encrypted and kept where only the server can read it. It is never stored on this device or shown on screen, and no staff member or other shop can see it.",
@@ -23,8 +23,8 @@ Object.assign(window.I18N_EXTRA.exact, {
     "Please check the FAINES terms of your subscription before using this.",
   "FAINES連携": "FAINES",
   "配線図・整備要領書・トルクをFAINESで調べる": "Look up wiring diagrams, service manuals and torque values on FAINES",
-  "ユーザーID": "User ID",
-  "FAINESのユーザーID": "FAINES user ID",
+  "会員番号": "Member number",
+  "FAINESの会員番号": "FAINES member number",
   "FAINESのパスワード": "FAINES password",
   "接続を試す": "Test connection",
   "登録を消す": "Remove",
@@ -35,8 +35,8 @@ Object.assign(window.I18N_EXTRA.exact, {
   "消しています…": "Removing…",
   "FAINESに接続して確かめています…": "Connecting to FAINES to verify…",
   "FAINESに接続できました。": "Connected to FAINES.",
-  "未登録 — ユーザーIDとパスワードを入れて保存してください。": "Not registered — enter the user ID and password, then save.",
-  "ユーザーIDとパスワードを入力してください。": "Enter the user ID and password.",
+  "未登録 — 会員番号とパスワードを入れて保存してください。": "Not registered — enter the member number and password, then save.",
+  "会員番号とパスワードを入力してください。": "Enter the member number and password.",
   "会社のクラウド同期にログインすると登録できます。": "Sign in to the company cloud sync to register this.",
   "会社のクラウド同期にログインしてください。": "Please sign in to the company cloud sync.",
   "FAINESのログイン情報を消します。よろしいですか？": "The FAINES sign-in details will be deleted. Continue?",

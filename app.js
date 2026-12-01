@@ -6936,7 +6936,7 @@ function renderFainesStat() {
   if (!fainesReady()) { el.textContent = "会社のクラウド同期にログインすると登録できます。"; return; }
   const s = fainesSt;
   if (!s) { el.textContent = "確認中…"; return; }
-  if (!s.registered) { el.textContent = "未登録 — ユーザーIDとパスワードを入れて保存してください。"; return; }
+  if (!s.registered) { el.textContent = "未登録 — 会員番号とパスワードを入れて保存してください。"; return; }
   let t = "✓ 登録済み（ID: " + (s.idMask || "****") + "）";
   if (s.lastOk === true) t += " — 接続OK";
   else if (s.lastOk === false) t += " — 接続できませんでした" + (s.lastWhy ? "（" + s.lastWhy + "）" : "");
@@ -6958,7 +6958,7 @@ async function fainesBusy(btn, label, fn) {
 $("btnFainesSave") && $("btnFainesSave").addEventListener("click", () => fainesBusy("btnFainesSave", "確認中…", async () => {
   const id = ($("fainesId").value || "").trim();
   const pw = $("fainesPass").value || "";
-  if (!id || !pw) { uiAlert("ユーザーIDとパスワードを入力してください。"); return; }
+  if (!id || !pw) { uiAlert("会員番号とパスワードを入力してください。"); return; }
   const el = $("fainesStat"); if (el) el.textContent = "FAINESに接続して確かめています…";
   try {
     const r = await fainesCall("fainesSave", { loginId: id, password: pw });
