@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
-/* 2026-12-03 社長「見せ方や色見は変えた方がいい」：やわらかいベージュ→車・整備らしい紺と青、ボタンだけオレンジ */
-:root{--bg:#F4F6F9;--surface:#FFFFFF;--surface-2:#EEF2F7;--field:#FFFFFF;--ink:#16202E;--ink-2:#556274;--line:#D5DCE6;--line-soft:#E3E8EF;--accent:#1F4E8C;--accent-deep:#163C6E;--accent-soft:#E6EEF8;--accent-warm:#FFF4EA;--on-accent:#fff;--cta:#D9560B;--cta-deep:#B94709;--on-cta:#fff;--req:#C2410C;--req-bg:#FDEDE3;--hero-a:#0F2A4A;--hero-b:#1F4E8C;--radius:14px;--radius-s:10px}
-@media (prefers-color-scheme: dark){:root{--bg:#0E141C;--surface:#151E29;--surface-2:#1C2735;--field:#151E29;--ink:#E7EDF5;--ink-2:#9DABBD;--line:#2A3748;--line-soft:#223040;--accent:#7FB0EE;--accent-deep:#A8C9F4;--accent-soft:#1B2A3D;--accent-warm:#2A2118;--on-accent:#0E141C;--cta:#FF8A3D;--cta-deep:#FFA266;--on-cta:#0E141C;--req:#FFA07A;--req-bg:#3A2418;--hero-a:#0A1A2E;--hero-b:#163C6E}}
+/* 2026-12-03 社長「見せ方や色見は変えた方がいい」「メカノAIと同じ色味してるのが嫌だ」：メカノAIの青・紺をやめ、ジェミニーと決めたチャコールとテラコッタ（ボタンだけテラコッタ） */
+:root{--bg:#F7F6F2;--surface:#FFFFFF;--surface-2:#EFEDE8;--field:#FFFFFF;--ink:#1E1C1A;--ink-2:#5E5850;--line:#DAD6CF;--line-soft:#E7E4DE;--accent:#3A3631;--accent-deep:#8A3F2A;--accent-soft:#EEEBE6;--accent-warm:#FBF1EC;--on-accent:#fff;--cta:#B5573B;--cta-deep:#9A4730;--on-cta:#fff;--req:#A63F22;--req-bg:#FBE9E2;--hero-a:#24221F;--hero-b:#3D3833;--radius:14px;--radius-s:10px}
+@media (prefers-color-scheme: dark){:root{--bg:#151412;--surface:#1E1C1A;--surface-2:#26231F;--field:#1E1C1A;--ink:#EEEAE4;--ink-2:#B3ACA2;--line:#3A3631;--line-soft:#2E2B27;--accent:#D9CFC2;--accent-deep:#F0B49C;--accent-soft:#2E2A25;--accent-warm:#2B211C;--on-accent:#151412;--cta:#E07A58;--cta-deep:#EB9474;--on-cta:#151412;--req:#F0A080;--req-bg:#3A2418;--hero-a:#11100E;--hero-b:#262320}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.85;-webkit-font-smoothing:antialiased}
@@ -22,17 +22,17 @@ h1,h2,h3,.maru{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif
 .hero .wrap{padding-bottom:0}
 .service{display:inline-block;font-size:12.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:3px 12px;margin-bottom:16px}
 .hero h1{font-size:clamp(26px,6.4vw,36px);line-height:1.45;font-weight:900;margin:0 0 14px;letter-spacing:.01em}
-.hero h1 em{font-style:normal;color:#FFB27A}
+.hero h1 em{font-style:normal;color:#F2A98C}
 .lead{font-size:17px;line-height:1.9;margin:0 0 22px;color:#fff;max-width:34em}
 .hero-cta{display:grid;gap:8px;margin:0 0 24px}
-.hero-cta small{font-size:13px;color:#D6E2F2;text-align:center}
+.hero-cta small{font-size:13px;color:#E6E1DA;text-align:center}
 .badges{display:grid;gap:10px}
 @media(min-width:620px){.badges{grid-template-columns:repeat(3,1fr)}}
 .badge{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:var(--radius);padding:14px 16px 13px 46px;position:relative}
-.badge::before{content:"";position:absolute;left:15px;top:17px;width:20px;height:20px;border-radius:50%;background:#FFB27A}
+.badge::before{content:"";position:absolute;left:15px;top:17px;width:20px;height:20px;border-radius:50%;background:#F2A98C}
 .badge::after{content:"";position:absolute;left:22px;top:21px;width:5px;height:9px;border:solid var(--hero-a);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .badge b{display:block;font-size:15.5px;line-height:1.5;color:#fff}
-.badge small{display:block;font-size:13.5px;color:#C9D7EA;line-height:1.65;margin-top:3px}
+.badge small{display:block;font-size:13.5px;color:#DDD6CC;line-height:1.65;margin-top:3px}
 section{margin-bottom:38px}
 .sec-head{margin:0 2px 16px}
 .sec-head h2{font-size:22px;font-weight:900;margin:0;line-height:1.5;padding-left:12px;border-left:5px solid var(--accent)}
@@ -86,8 +86,8 @@ label.t,legend{display:block;font-weight:700;font-size:15px;margin-bottom:8px;li
 .hint{font-size:13px;color:var(--ink-2);margin:7px 0 0;line-height:1.7}
 input[type=text],input[type=tel],input[type=email]{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:var(--radius-s);padding:14px 16px;min-height:54px;appearance:none}
 input:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
-input::placeholder{color:#9AA6B5}
-@media (prefers-color-scheme: dark){input::placeholder{color:#5F6E80}}
+input::placeholder{color:#A39C92}
+@media (prefers-color-scheme: dark){input::placeholder{color:#7A736A}}
 .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}
 .chip,.agree{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--radius-s);padding:15px 16px;background:var(--field);cursor:pointer;font-size:15px;line-height:1.65;min-height:54px}
@@ -101,11 +101,11 @@ input::placeholder{color:#9AA6B5}
 .privacy ul{margin:0;padding-left:1.2em}
 .privacy li{margin-bottom:6px}.privacy li:last-child{margin-bottom:0}
 .submit-area{margin-top:22px}
-/* 申し込みのボタンはオレンジ1色（19px太字＝大きい文字。白地とのコントラスト3.97） */
-.btn{width:100%;font:inherit;font-size:19px;font-weight:700;color:var(--on-cta);background:var(--cta);border:none;border-radius:var(--radius);padding:17px 20px;min-height:62px;cursor:pointer;text-decoration:none;display:block;text-align:center;box-shadow:0 6px 18px rgba(217,86,11,.28)}
+/* 申し込みのボタンはテラコッタ1色（白い文字とのコントラスト4.8） */
+.btn{width:100%;font:inherit;font-size:19px;font-weight:700;color:var(--on-cta);background:var(--cta);border:none;border-radius:var(--radius);padding:17px 20px;min-height:62px;cursor:pointer;text-decoration:none;display:block;text-align:center;box-shadow:0 6px 18px rgba(181,87,59,.28)}
 .btn:not(:disabled):hover{background:var(--cta-deep)}
-.btn:disabled{background:#B9C2CE;color:#fff;cursor:not-allowed;box-shadow:none}
-@media (prefers-color-scheme: dark){.btn:disabled{background:#2A3748;color:#7F8DA0}}
+.btn:disabled{background:#C9C3BA;color:#fff;cursor:not-allowed;box-shadow:none}
+@media (prefers-color-scheme: dark){.btn:disabled{background:#3A3631;color:#8F877C}}
 .btn.sub{width:auto;display:inline-block;min-height:44px;padding:10px 18px;font-size:15px;background:var(--surface);color:var(--accent-deep);border:1px solid var(--accent);box-shadow:none}
 .cta{margin-bottom:34px}
 /* 2026-12-03 ジェミニーの案：メールの例を読んで納得した所から、そのままフォームへ（パソコンでは下のボタンが出ないため） */
