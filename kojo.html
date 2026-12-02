@@ -23,7 +23,7 @@ h1,h2,h3,.maru{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif
 .service{display:inline-block;font-size:12.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:3px 12px;margin-bottom:16px}
 .hero h1{font-size:clamp(26px,6.4vw,36px);line-height:1.45;font-weight:900;margin:0 0 14px;letter-spacing:.01em}
 .hero h1 em{font-style:normal;color:#FFB27A}
-.lead{font-size:16px;line-height:1.9;margin:0 0 22px;color:#D6E2F2;max-width:34em}
+.lead{font-size:17px;line-height:1.9;margin:0 0 22px;color:#fff;max-width:34em}
 .hero-cta{display:grid;gap:8px;margin:0 0 24px}
 .hero-cta small{font-size:13px;color:#D6E2F2;text-align:center}
 .badges{display:grid;gap:10px}
@@ -32,10 +32,10 @@ h1,h2,h3,.maru{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif
 .badge::before{content:"";position:absolute;left:15px;top:17px;width:20px;height:20px;border-radius:50%;background:#FFB27A}
 .badge::after{content:"";position:absolute;left:22px;top:21px;width:5px;height:9px;border:solid var(--hero-a);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .badge b{display:block;font-size:15.5px;line-height:1.5;color:#fff}
-.badge small{display:block;font-size:12.5px;color:#C9D7EA;line-height:1.65;margin-top:3px}
+.badge small{display:block;font-size:13.5px;color:#C9D7EA;line-height:1.65;margin-top:3px}
 section{margin-bottom:38px}
 .sec-head{margin:0 2px 16px}
-.sec-head h2{font-size:21px;font-weight:700;margin:0;line-height:1.5;padding-left:12px;border-left:5px solid var(--accent)}
+.sec-head h2{font-size:22px;font-weight:900;margin:0;line-height:1.5;padding-left:12px;border-left:5px solid var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:26px 22px}
 @media(min-width:620px){.card{padding:32px 34px}}
 .steps{display:grid;gap:14px}
@@ -43,7 +43,7 @@ section{margin-bottom:38px}
 .step{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:24px 20px}
 .step .num{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:700;font-size:16px;margin-bottom:12px}
 .step h3{font-size:16.5px;font-weight:700;margin:0 0 8px;line-height:1.55}
-.step p{font-size:14px;color:var(--ink-2);margin:0;line-height:1.85}
+.step p{font-size:15px;color:var(--ink-2);margin:0;line-height:1.85}
 .step .min{display:block;margin-top:12px;font-size:12.5px;font-weight:700;color:var(--accent-deep)}
 .step .min::before{content:"※ "}
 .phone-note{font-size:14px;color:var(--ink-2);margin:0 0 20px}
@@ -84,7 +84,7 @@ label.t,legend{display:block;font-weight:700;font-size:15px;margin-bottom:8px;li
 .req{color:var(--req);background:var(--req-bg)}
 .opt{color:var(--ink-2);background:var(--surface-2)}
 .hint{font-size:13px;color:var(--ink-2);margin:7px 0 0;line-height:1.7}
-input[type=text],input[type=tel],input[type=email]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:var(--radius-s);padding:14px 16px;min-height:54px;appearance:none}
+input[type=text],input[type=tel],input[type=email]{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:var(--radius-s);padding:14px 16px;min-height:54px;appearance:none}
 input:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
 input::placeholder{color:#9AA6B5}
 @media (prefers-color-scheme: dark){input::placeholder{color:#5F6E80}}
@@ -108,6 +108,9 @@ input::placeholder{color:#9AA6B5}
 @media (prefers-color-scheme: dark){.btn:disabled{background:#2A3748;color:#7F8DA0}}
 .btn.sub{width:auto;display:inline-block;min-height:44px;padding:10px 18px;font-size:15px;background:var(--surface);color:var(--accent-deep);border:1px solid var(--accent);box-shadow:none}
 .cta{margin-bottom:34px}
+/* 2026-12-03 ジェミニーの案：メールの例を読んで納得した所から、そのままフォームへ（パソコンでは下のボタンが出ないため） */
+.mid-cta{text-align:center;margin:18px 0 0;font-size:16px;font-weight:700}
+.mid-cta a{color:var(--cta-deep)}
 /* スマホで下に残る登録ボタン。最初のボタンとフォームが見えているあいだは隠す */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);transform:translateY(110%);visibility:hidden;transition:transform .25s,visibility .25s}
 .dock.on{transform:none;visibility:visible}
@@ -121,7 +124,7 @@ input::placeholder{color:#9AA6B5}
 .link{font-size:14px;word-break:break-all;background:var(--surface-2);border-radius:var(--radius-s);padding:10px 12px;margin:8px 0 12px}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.45);border-top-color:var(--on-accent);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:8px}
 @keyframes sp{to{transform:rotate(360deg)}}
-footer{margin-top:40px;text-align:center;color:var(--ink-2);font-size:13.5px;border-top:1px dashed var(--line);padding-top:26px}
+footer{margin-top:40px;text-align:center;color:var(--ink-2);font-size:14px;border-top:1px dashed var(--line);padding-top:26px}
 footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 [hidden]{display:none!important}
 @media (max-width:380px){.chips{grid-template-columns:minmax(0,1fr)}.chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -167,6 +170,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
       </div>
       <p class="phone-foot"><b>メールはお客様の依頼があったときだけお送りします。</b>お電話は、メールで連絡が取れない場合に限ります。</p>
     </div>
+    <p class="mid-cta"><a href="#form">この内容でよければ、無料で登録する</a></p>
   </section>
 
   <section aria-labelledby="op-h">
