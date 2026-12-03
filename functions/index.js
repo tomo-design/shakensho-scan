@@ -2295,17 +2295,32 @@ async function sgSuppressCount(kind, sinceSec) {
     return Array.isArray(j) ? j.length : null;
   } catch (e) { console.warn("SendGrid " + kind + " を読めません", e.message); return null; }
 }
+// Brevo の直近7日の「届かなかった」と「迷惑メールの報告」。Brevo 以外のメールも含む（多めに数える側）。読めなければ null
+async function brevoBrakeCounts() {
+  const key = cfg().sendgrid.brevoKey;
+  if (!key) return null;
+  try {
+    const r = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=7", { headers: { "api-key": key, "Accept": "application/json" } });
+    if (!r.ok) { console.warn("Brevo の集計を読めません: " + r.status); return null; }
+    const j = await r.json();
+    return { bounced: (j.hardBounces || 0) + (j.blocked || 0) + (j.invalid || 0), spam: j.spamReports || 0 };
+  } catch (e) { console.warn("Brevo の集計を読めません", e.message); return null; }
+}
 async function checkBrake(db) {
   const since = Date.now() - 7 * 86400000;
   const sentSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("email").get();
   const sent7 = sentSnap.docs.filter((d) => d.get("email")).length;
   const sinceSec = Math.floor(since / 1000);
-  const counts = await Promise.all(["bounces", "blocks", "invalid_emails", "spam_reports"].map((k) => sgSuppressCount(k, sinceSec)));
-  const bounced = (counts[0] || 0) + (counts[1] || 0) + (counts[2] || 0), spam = counts[3] || 0;
+  // 送信は Brevo に切り替えた（2026-12-03）。切り替え前の7日分は SendGrid に残るので、両方を足す
+  const [counts, bv] = await Promise.all([
+    Promise.all(["bounces", "blocks", "invalid_emails", "spam_reports"].map((k) => sgSuppressCount(k, sinceSec))),
+    brevoBrakeCounts(),
+  ]);
+  const bounced = (counts[0] || 0) + (counts[1] || 0) + (counts[2] || 0) + (bv ? bv.bounced : 0), spam = (counts[3] || 0) + (bv ? bv.spam : 0);
   let reason = "";
   if (sent7 >= 50 && bounced / sent7 > 0.05) reason = "届かなかったメールが" + Math.round(bounced / sent7 * 100) + "%（直近7日 " + bounced + "／" + sent7 + "通）";
   else if (spam >= 3 || (sent7 >= 200 && spam / sent7 > 0.003)) reason = "迷惑メールの報告が" + spam + "件（直近7日 " + sent7 + "通）";
-  return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: counts.some((x) => x != null) };
+  return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: counts.some((x) => x != null) || !!bv };
 }
 const RECRUIT_SUBJECT = "【協力工場の募集】修理の見積もり依頼をお届けします（登録無料）";
 const RECRUIT_SIGN = "――――――――――――\n" +
