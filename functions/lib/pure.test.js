@@ -87,3 +87,10 @@ describe("jstMonth", () => {
     expect(jstMonth(Date.UTC(2026, 5, 15, 3, 0, 0))).toBe("2026-06");
   });
 });
+
+test("brevoMailBody: Brevo の送信本文", () => {
+  const { brevoMailBody } = require("./pure");
+  expect(brevoMailBody("a@x.jp", "メカノAI", "b@y.jp", "件名", "本文", "r@z.jp")).toEqual({
+    sender: { email: "a@x.jp", name: "メカノAI" }, to: [{ email: "b@y.jp" }], subject: "件名", textContent: "本文", replyTo: { email: "r@z.jp" } });
+  expect(brevoMailBody("a@x.jp", "n", "b@y.jp", "s", "t").replyTo).toBeUndefined();
+});

@@ -259,6 +259,8 @@ const cfg = () => ({
     notify: process.env.INQUIRY_NOTIFY || "cablueie.123@gmail.com",
     // 返信の受け口(SendGrid Inbound Parse用サブドメインのアドレス)。未設定ならnotify(Gmail)へ返信が届く従来動作。
     reply: process.env.REPLY_INBOUND || "",
+    // あれば送信は Brevo で行う（SendGrid の無料枠切れ 2026-12-03）。受信(Inbound Parse)は SendGrid のまま
+    brevoKey: process.env.BREVO_API_KEY || "",
   },
 });
 // 送信メールの Reply-To。Inbound Parse用アドレスがあればそちら(=AI自動返信の受け口)、無ければ運営Gmail。
@@ -266,6 +268,17 @@ const replyAddr = () => cfg().sendgrid.reply || cfg().sendgrid.notify;
 /* SendGrid でメール送信(依存ライブラリ不要・HTTP API直叩き)。成功でtrue。 */
 async function sendMail(to, subject, text, replyTo) {
   const sg = cfg().sendgrid;
+  if (sg.brevoKey && sg.from) {
+    try {
+      const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": sg.brevoKey, "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(pure.brevoMailBody(sg.from, sg.fromName, to, subject, text, replyTo)),
+      });
+      if (!r.ok) { console.error("Brevo送信失敗", r.status, await r.text().catch(() => "")); return false; }
+      return true;
+    } catch (e) { console.error("Brevo例外", e); return false; }
+  }
   if (!sg.key || !sg.from) { console.error("SendGrid未設定のため送信スキップ"); return false; }
   try {
     const body = {
