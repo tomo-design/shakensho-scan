@@ -2247,7 +2247,7 @@ exports.autoResearch = functions.region(REGION).runWith({ timeoutSeconds: 540, m
     let added = 0;
     for (const area of areas) {
       let cands = [];
-      try { cands = await researchCandidates(area, kind, perRun, existNames); }
+      try { cands = await researchCandidates(area, kind, perRun, existNames, conf.arPaid === true); }
       catch (e) { console.error("autoResearch検索エラー", area, e.message); continue; }
       for (const c of cands) {
         if (existSet.has(norm(c.company))) continue;
@@ -3062,7 +3062,9 @@ async function genOmniVideo({ prompt, previousId, aspectRatio, resolution }) {
 
 // 店舗リサーチの中核(公開情報のみ・検索グラウンディング)。手動アクションと自動スケジュールで共用。
 // 返り値: {company,area,kind,phone,fax,email,formUrl,source,note} の配列(店名と出典URL必須・捏造は除外)。
-async function researchCandidates(area, kind, count, excludeNames) {
+/* allowPaid: 無料キーの検索が全部だめ(2026-12 時点、無料枠の検索グラウンディングは全キー 429)のときだけ、
+   有料キーで1回だけ検索する。salesConfig/main.arPaid === true のときだけ true にする(既定は使わない)。 */
+async function researchCandidates(area, kind, count, excludeNames, allowPaid) {
   area = String(area || "").trim().slice(0, 80);
   kind = String(kind || "整備工場").trim().slice(0, 40);
   count = Math.min(Math.max(parseInt(count, 10) || 10, 1), 20);
@@ -3098,7 +3100,9 @@ ${excludeBlock}
     const start = Math.floor(Math.random() * freeKeys.length);
     for (let i = 0; i < freeKeys.length; i++) { rout = await callGeminiModels(freeKeys[(start + i) % freeKeys.length], models, rparts, "flash", true, 8192); if (!rout.failed) break; }
   }
-  if (rout.failed) throw new Error("AIが混みあっています。");
+  const paidKey = cfg().geminiPaid && cfg().geminiPaid.key;
+  if (rout.failed && allowPaid && paidKey) rout = await callGeminiModels(paidKey, models, rparts, "flash", true, 8192);
+  if (rout.failed) throw new Error(rout.quota ? "無料の検索の枠がありません（有料の検索を使う設定が切）。" : "AIが混みあっています。");
   let rtext = String(rout.text || "").trim();
   let arr = [];
   try { const m = rtext.match(/\[[\s\S]*\]/); arr = JSON.parse(m ? m[0] : rtext); } catch (e) { arr = []; }
@@ -3312,7 +3316,8 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
   if (action === "research") {
     if (!String(data.area || "").trim()) return res.status(400).json({ error: "地域(都道府県・市区町村など)を入力してください。" });
     try {
-      const candidates = await researchCandidates(data.area, data.kind, data.count, data.exclude);
+      const sc = (await db.collection("salesConfig").doc("main").get()).data() || {};
+      const candidates = await researchCandidates(data.area, data.kind, data.count, data.exclude, sc.arPaid === true);
       return res.json({ candidates: candidates, found: candidates.length });
     } catch (e) { return res.status(503).json({ error: e.message || "リサーチに失敗しました。" }); }
   }
