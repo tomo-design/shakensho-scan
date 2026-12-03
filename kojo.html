@@ -128,14 +128,63 @@ footer{margin-top:40px;text-align:center;color:var(--ink-2);font-size:14px;borde
 footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 [hidden]{display:none!important}
 @media (max-width:380px){.chips{grid-template-columns:minmax(0,1fr)}.chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* 2026-12-03 社長「唯一無二のページを。キャラクターやエフェクトを」→ キャラは整備士ガエル「ゲコ吉」だけ（社長が決定）。
+   ジェミニーと決めた：上のシャッターが開く・ゲコ吉の一言・流れの3枚がふわっと出る。料金や「無料」の文字は動かさない。動きは止められる */
+.hero{position:relative;overflow:hidden;padding-top:56px}
+.shutter{position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;align-items:flex-start;justify-content:center;padding-top:clamp(150px,34vh,300px);background:linear-gradient(90deg,rgba(0,0,0,.10),transparent 18%,transparent 82%,rgba(0,0,0,.10)),repeating-linear-gradient(180deg,#EEF2EF 0,#D5DCD8 13px,#A9B4AE 16px,#7F8B85 17px,#EEF2EF 18px);border-bottom:8px solid #5E6A64;transform:translateY(-101%);animation:shutter 1s cubic-bezier(.6,0,.3,1) .5s both}
+.shutter span{background:var(--cta);color:var(--on-cta);font-weight:900;font-size:17px;line-height:1.5;padding:8px 20px;border-radius:8px;border:3px solid #15201A;box-shadow:0 4px 0 #15201A}
+@keyframes shutter{from{transform:none}to{transform:translateY(-101%)}}
+.still-btn{position:absolute;top:12px;right:12px;z-index:4;font:inherit;font-size:12.5px;font-weight:700;line-height:1.4;color:#fff;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 13px;min-height:34px;cursor:pointer}
+.gk{display:flex;align-items:flex-end;gap:8px;margin:0 0 18px}
+.gk svg{flex:none;width:78px;height:78px}
+.hero .gk svg{width:100px;height:100px}
+.say{position:relative;margin:0 0 16px 6px;background:#fff;color:#15201A;border:2px solid #15201A;border-radius:16px;padding:9px 14px;font-size:15px;font-weight:700;line-height:1.6;word-break:auto-phrase}
+.say::before{content:"";position:absolute;left:-9px;bottom:12px;width:14px;height:14px;background:#fff;border-left:2px solid #15201A;border-bottom:2px solid #15201A;transform:rotate(45deg)}
+.gk-eyes{transform-box:fill-box;transform-origin:center;animation:var(--gk-blink,gk-blink) 4.5s infinite}
+.gk-wrench{transform-box:view-box;transform-origin:103px 77px;animation:var(--gk-wag,gk-wag) 2.6s ease-in-out infinite}
+@keyframes gk-blink{0%,92%,100%{transform:none}95%{transform:scaleY(.12)}}
+@keyframes gk-wag{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+.gk-in{animation:gk-in .5s ease-out 1.4s both}
+@keyframes gk-in{from{opacity:0;transform:translateY(18px)}}
+.gk-static{--gk-blink:none;--gk-wag:none}
+.rv .step{opacity:0;transform:translateY(18px);transition:opacity .5s,transform .5s}
+.rv .step:nth-child(2){transition-delay:.12s}.rv .step:nth-child(3){transition-delay:.24s}
+.rv .step.in{opacity:1;transform:none}
+html.still{--gk-blink:none;--gk-wag:none}
+html.still .shutter,html.still .gk-in{animation:none}
+@media (prefers-reduced-motion: reduce){:root{--gk-blink:none;--gk-wag:none}.shutter,.gk-in{animation:none}.still-btn{display:none}}
 </style>
+<script>try{if(localStorage.getItem('geko-still')==='1')document.documentElement.classList.add('still')}catch(e){}</script>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+<g id="gk-shape"><circle cx="38" cy="34" r="16"/><circle cx="82" cy="34" r="16"/><ellipse cx="60" cy="58" rx="44" ry="28"/><ellipse cx="60" cy="92" rx="30" ry="22"/><ellipse cx="40" cy="112" rx="13" ry="5"/><ellipse cx="80" cy="112" rx="13" ry="5"/></g>
+<symbol id="geko" viewBox="0 0 124 124">
+<g class="gk-wrench"><path d="M103 77 109 46" stroke="#15201A" stroke-width="9" stroke-linecap="round"/><path d="M103 77 109 46" stroke="#C3CDD2" stroke-width="4.5" stroke-linecap="round"/><path d="M102 40a8.5 8.5 0 1 0 15 1.5" fill="none" stroke="#15201A" stroke-width="9" stroke-linecap="round"/><path d="M102 40a8.5 8.5 0 1 0 15 1.5" fill="none" stroke="#C3CDD2" stroke-width="4.5" stroke-linecap="round"/></g>
+<use href="#gk-shape" fill="#15201A" stroke="#15201A" stroke-width="6"/>
+<use href="#gk-shape" fill="#7CC864"/>
+<ellipse cx="60" cy="98" rx="18" ry="12" fill="#D8F0C2"/>
+<circle cx="26" cy="60" r="5.5" fill="#FF8E7A" opacity=".65"/><circle cx="94" cy="60" r="5.5" fill="#FF8E7A" opacity=".65"/>
+<g class="gk-eyes"><circle cx="38" cy="34" r="10.5" fill="#fff" stroke="#15201A" stroke-width="2.5"/><circle cx="82" cy="34" r="10.5" fill="#fff" stroke="#15201A" stroke-width="2.5"/><circle cx="40" cy="36" r="5" fill="#15201A"/><circle cx="80" cy="36" r="5" fill="#15201A"/><circle cx="41.8" cy="34" r="1.6" fill="#fff"/><circle cx="81.8" cy="34" r="1.6" fill="#fff"/></g>
+<path d="M42 61q18 15 36 0" fill="none" stroke="#15201A" stroke-width="3" stroke-linecap="round"/>
+<path d="M30 82l-4 17 11 1 3-14z" fill="#FFC400" stroke="#15201A" stroke-width="2.5" stroke-linejoin="round"/><path d="M28 99l1 3M32 99.5l.5 3M36 100l0 3" stroke="#15201A" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M24 75q36 17 72 0l-2 10q-34 16-68 0z" fill="#FFC400" stroke="#15201A" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M42 84q18 6 36 0" fill="none" stroke="#E0A800" stroke-width="1.5"/>
+<path d="M86 92 101 79" stroke="#15201A" stroke-width="9" stroke-linecap="round"/><path d="M86 92 101 79" stroke="#7CC864" stroke-width="4" stroke-linecap="round"/>
+<circle cx="103" cy="77" r="5.5" fill="#7CC864" stroke="#15201A" stroke-width="2.5"/>
+<path d="M33 92q-6 6-4 12" fill="none" stroke="#15201A" stroke-width="2.5" stroke-linecap="round"/>
+</symbol>
+</defs>
+</svg>
 <header class="hero" id="top">
+  <div class="shutter" aria-hidden="true"><span>ミツカルAI 協力工場 受付中</span></div>
+  <button type="button" class="still-btn" id="still" aria-pressed="false">動きを止める</button>
   <div class="wrap">
     <span class="service">見積もり代行 ミツカルAI ・ 協力工場の登録</span>
     <h1>近くのお客様の<br>見積もり依頼を<em>無料</em>で<br>貴社にお届けします</h1>
     <p class="lead">車の不調に困っている方の問診と、整備士の診断の結果をもとに、AIが貴社へ見積もりのご依頼をメールでお送りします。</p>
+    <div class="gk gk-in"><svg viewBox="0 0 124 124" aria-hidden="true" focusable="false"><use href="#geko"/></svg><p class="say">整備士のゲコ吉です。<br>まずは2分、見ていってください</p></div>
     <div class="hero-cta"><a class="btn" href="#form">協力工場に登録する（無料）</a><small>入力は2〜3分。費用は一切かかりません</small></div>
     <div class="badges">
       <div class="badge"><b>登録とお届けは無料です</b><small>工場さまに費用はかかりません</small></div>
@@ -158,6 +207,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 
   <section aria-labelledby="phone-h">
     <div class="sec-head"><h2 id="phone-h">メールはこんな感じです</h2></div>
+    <div class="gk"><svg viewBox="0 0 124 124" aria-hidden="true" focusable="false"><use href="#geko"/></svg><p class="say">届くのは、こんなメールです</p></div>
     <div class="card">
       <p class="phone-note">メールは、AIであることを明記してお送りします。内容の例です。</p>
       <div class="chat">
@@ -184,6 +234,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 
   <section aria-labelledby="faq-h">
     <div class="sec-head"><h2 id="faq-h">よくあるご質問</h2></div>
+    <div class="gk"><svg viewBox="0 0 124 124" aria-hidden="true" focusable="false"><use href="#geko"/></svg><p class="say">営業の電話はしません。<br>ご安心ください</p></div>
     <div class="faq">
       <details><summary><span class="q">Q</span><span class="t">費用はかかりますか？</span></summary>
         <div class="a"><b>登録とメールでのお届けは無料です。</b>ミツカルAIの料金は、見積もりを依頼するお客様の側でいただく仕組みです。</div></details>
@@ -200,6 +251,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 
   <section id="form" aria-labelledby="form-h">
     <div class="sec-head"><h2 id="form-h">協力工場の登録フォーム</h2></div>
+    <div class="gk"><svg viewBox="0 0 124 124" aria-hidden="true" focusable="false"><use href="#geko"/></svg><p class="say">ここから入力です。<br>任意の欄は空けたままでOK</p></div>
     <p class="form-intro">入力は<b>2〜3分</b>です。<b>登録とメールでのお届けは無料です。</b>最後の「ご承諾」4つすべてにチェックすると送れます。</p>
     <form id="f" novalidate>
       <div class="card fcard">
@@ -265,6 +317,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 
 <section id="ok" hidden aria-live="polite">
   <div class="card done">
+    <div class="gk gk-static"><svg viewBox="0 0 124 124" aria-hidden="true" focusable="false"><use href="#geko"/></svg><p class="say">お疲れさまでした！<br>解除のリンクは写真で残してください</p></div>
     <h1>ご登録を受け付けました</h1>
     <p>ありがとうございます。見積もりのご依頼があったときに、AIからメールでお届けします。</p>
     <dl class="kv"><dt>受付番号</dt><dd id="okId"></dd><dt>受付日時</dt><dd id="okAt"></dd><dt>工場名</dt><dd id="okName"></dd></dl>
@@ -317,6 +370,17 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
       dock.classList.toggle('on', !$('reg').hidden && !seen.top && !seen.form);
     });
     io.observe(document.querySelector('.hero-cta')); io.observe($('form'));
+  }
+
+  /* 動きを止めるボタン。押した人には次から動かさない（シャッターも開いた形で出す） */
+  var root = document.documentElement, sb = $('still');
+  function still(on){ root.classList.toggle('still', on); if (on) root.classList.remove('rv'); sb.setAttribute('aria-pressed', String(on)); sb.textContent = on ? '動きを戻す' : '動きを止める'; }
+  still(root.classList.contains('still'));
+  sb.onclick = function(){ var on = !root.classList.contains('still'); still(on); try{ localStorage.setItem('geko-still', on ? '1' : '0'); }catch(e){} };
+  if ('IntersectionObserver' in window && !root.classList.contains('still') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)){
+    root.classList.add('rv');
+    var ro = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting){ e.target.classList.add('in'); ro.unobserve(e.target); } }); }, { rootMargin:'0px 0px -10% 0px' });
+    [].forEach.call(document.querySelectorAll('.step'), function(el){ ro.observe(el); });
   }
 
   /* 解除のリンク（kojo.html#cancel=鍵）。鍵はサーバーの記録に残らないよう # の後ろに置く */
