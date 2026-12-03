@@ -265,15 +265,16 @@ const cfg = () => ({
 });
 // 送信メールの Reply-To。Inbound Parse用アドレスがあればそちら(=AI自動返信の受け口)、無ければ運営Gmail。
 const replyAddr = () => cfg().sendgrid.reply || cfg().sendgrid.notify;
-/* SendGrid でメール送信(依存ライブラリ不要・HTTP API直叩き)。成功でtrue。 */
-async function sendMail(to, subject, text, replyTo) {
+/* SendGrid でメール送信(依存ライブラリ不要・HTTP API直叩き)。成功でtrue。fromName を渡すと差出人名をそれにする */
+async function sendMail(to, subject, text, replyTo, fromName) {
   const sg = cfg().sendgrid;
+  const name = fromName || sg.fromName;
   if (sg.brevoKey && sg.from) {
     try {
       const r = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: { "api-key": sg.brevoKey, "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify(pure.brevoMailBody(sg.from, sg.fromName, to, subject, text, replyTo)),
+        body: JSON.stringify(pure.brevoMailBody(sg.from, name, to, subject, text, replyTo)),
       });
       if (!r.ok) { console.error("Brevo送信失敗", r.status, await r.text().catch(() => "")); return false; }
       return true;
@@ -283,7 +284,7 @@ async function sendMail(to, subject, text, replyTo) {
   try {
     const body = {
       personalizations: [{ to: [{ email: to }] }],
-      from: { email: sg.from, name: sg.fromName },
+      from: { email: sg.from, name: name },
       subject: subject,
       content: [{ type: "text/plain", value: text }],
     };
@@ -2323,6 +2324,8 @@ async function checkBrake(db) {
   return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: counts.some((x) => x != null) || !!bv };
 }
 const RECRUIT_SUBJECT = "【協力工場の募集】修理の見積もり依頼をお届けします（登録無料）";
+// 募集メールの差出人名。アプリ(メカノAI)の案内と分けて、運営元の名前で送る（社長 2026-12-03）
+const RECRUIT_FROM_NAME = "Cablueie";
 const RECRUIT_SIGN = "――――――――――――\n" +
   "ミツカルAI／中江智広\n" +
   "（運営：Cablueie）\n" +
@@ -2415,7 +2418,7 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
       const optout = "――――――――――――\n本メールは、貴社が公開されている連絡先へ" + (recruit ? "見積もり依頼をお届けする協力工場の募集" : "整備業向けツール") + "のご案内としてお送りしています。\n今後の配信を希望されない場合は本メールに「配信停止」とご返信いただくか、次のリンクからお手続きください（以後お送りしません）。\n配信停止：" + unsubUrl;
       const text = body + "\n\n" + optout + "\n\n" + (recruit ? RECRUIT_SIGN : MAIL_SIGN);
       const subject = recruit ? RECRUIT_SUBJECT : "整備現場の“調べ物”を減らすツールのご案内（メカノAI）";
-      const ok = await sendMail(email, subject, text, replyAddr());
+      const ok = await sendMail(email, subject, text, replyAddr(), recruit ? RECRUIT_FROM_NAME : "");
       if (ok) {
         await doc.ref.set({ status: "アプローチ中", approachedAt: Date.now(), updatedAt: Date.now() }, { merge: true });
         await db.collection("salesOutbound").add({ leadId: doc.id, company: l.company || "", email: email, subject: subject, body: text, ts: Date.now() });
@@ -4050,7 +4053,7 @@ exports.kojoReply = functions.region(REGION).firestore.document("mitsumoriShops/
     + "【対応できる作業】" + [...(d.works || []), d.worksOther].filter(Boolean).join("、") + "\n【営業時間】" + (d.hours || "") + "\n\n"
     + "登録とお届けは無料です。解除はいつでもできます（受付画面に出た解除リンクから、またはこのメールに「解除」と返信してください）。\n"
     + "お心当たりがない場合は、このメールに返信してお知らせください。\n\n見積もり代行 ミツカルAI（運営：Cablueie）";
-  const ok = await sendMail(to, "【ミツカルAI】協力工場の登録を受け付けました", text, replyAddr());
+  const ok = await sendMail(to, "【ミツカルAI】協力工場の登録を受け付けました", text, replyAddr(), RECRUIT_FROM_NAME);
   await snap.ref.update({ replyMail: ok ? "sent" : "failed", replyMailAt: new Date().toISOString() });
   return null;
 });
