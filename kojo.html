@@ -127,7 +127,7 @@ input::placeholder{color:#93A39A}
 footer{margin-top:40px;text-align:center;color:var(--ink-2);font-size:14px;border-top:1px dashed var(--line);padding-top:26px}
 footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 [hidden]{display:none!important}
-@media (max-width:380px){.chips{grid-template-columns:minmax(0,1fr)}.chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:440px){.chips{grid-template-columns:minmax(0,1fr)}.chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* 2026-12-03 社長「唯一無二のページを。キャラクターやエフェクトを」→ キャラは整備士ガエル「ゲコ吉」だけ（社長が決定）。
    ジェミニーと決めた：上のシャッターが開く・ゲコ吉の一言・流れの3枚がふわっと出る。料金や「無料」の文字は動かさない。動きは止められる */
 .hero{position:relative;overflow:hidden;padding-top:56px}
@@ -155,6 +155,8 @@ html.still .shutter,html.still .gk-in{animation:none}
 @media (prefers-reduced-motion: reduce){:root{--gk-blink:none;--gk-wag:none}.shutter,.gk-in{animation:none}.still-btn{display:none}}
 </style>
 <script>try{if(localStorage.getItem('geko-still')==='1')document.documentElement.classList.add('still')}catch(e){}</script>
+<style>/* 2026-12-03 社長「この2列を1列に」：スマホで最後の1〜3文字だけ次の行に落ちないように。日本語は文節で折り返し、段落の最後の行を短くしない（対応していないブラウザは今まで通り） */
+body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</style>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
