@@ -8,37 +8,42 @@
 <title>協力工場の登録｜見積もり代行 ミツカルAI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#faf6ec;--surface:#fffdf6;--surface-2:#f3ecdb;--field:#fffefa;--ink:#3e3a33;--ink-2:#7d7668;--line:#e6dcc6;--line-soft:#efe7d3;--accent:#5d7f79;--accent-deep:#47665f;--accent-soft:#e7efea;--accent-warm:#f7f0dd;--on-accent:#fff;--req:#9c5b40;--req-bg:#f9ece2;--radius:16px;--radius-s:12px}
-@media (prefers-color-scheme: dark){:root{--bg:#23201b;--surface:#2c2822;--surface-2:#363129;--field:#2c2822;--ink:#ece5d5;--ink-2:#b3a893;--line:#4d463a;--line-soft:#403a30;--accent:#a9c4bb;--accent-deep:#c2d8d0;--accent-soft:#33413c;--accent-warm:#383225;--on-accent:#23201b;--req:#e0b294;--req-bg:#46352a}}
+/* 2026-12-03 社長「見せ方や色見は変えた方がいい」「メカノAIと同じ色味してるのが嫌だ」→ 4つの色から社長が「緑がいいね」：深い緑の帯と黄色の登録ボタン（メカノAIの青は使わない） */
+:root{--bg:#F6F8F6;--surface:#FFFFFF;--surface-2:#ECF2EE;--field:#FFFFFF;--ink:#15201A;--ink-2:#4F5E55;--line:#D3DED7;--line-soft:#E4ECE7;--accent:#00804F;--accent-deep:#006B42;--accent-soft:#E2F3EA;--accent-warm:#F1FAF5;--on-accent:#fff;--cta:#FFC400;--cta-deep:#F0B400;--on-cta:#15201A;--req:#B42318;--req-bg:#FDECEA;--hero-a:#005C3A;--hero-b:#00804F;--hero-ink:#fff;--hero-ink-2:#EEF8F2;--hi:#FFD84D;--on-hi:#15201A;--glass:rgba(0,0,0,.14);--glass-line:rgba(255,255,255,.25);--radius:14px;--radius-s:10px}
+@media (prefers-color-scheme: dark){:root{--bg:#0E1512;--surface:#16201B;--surface-2:#1D2A23;--field:#16201B;--ink:#E6F0EA;--ink-2:#A3B5AA;--line:#2B3B32;--line-soft:#22302A;--accent:#4CC38A;--accent-deep:#7FD9AC;--accent-soft:#1A2E24;--accent-warm:#16261E;--on-accent:#0E1512;--cta:#FFC400;--cta-deep:#FFD24D;--on-cta:#15201A;--req:#FFA07A;--req-bg:#3A2418;--hero-a:#003D27;--hero-b:#005C3A}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.9;-webkit-font-smoothing:antialiased}
-h1,h2,h3,.maru{font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif}
-.wrap{max-width:740px;margin:0 auto;padding:0 18px 72px}
-.hero{padding:40px 0 8px;margin-bottom:30px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.85;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.maru{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px 72px}
+.hero{padding:34px 0 30px;margin-bottom:30px;background:linear-gradient(150deg,var(--hero-a) 0%,var(--hero-b) 100%);color:var(--hero-ink)}
 .hero .wrap{padding-bottom:0}
-.service{display:block;font-size:13.5px;font-weight:700;color:var(--accent-deep);margin-bottom:14px}
-.service::before{content:"― "}
-.hero h1{font-size:clamp(25px,6vw,33px);line-height:1.55;font-weight:700;margin:0 0 16px}
-.lead{font-size:16px;line-height:1.95;margin:0 0 28px;color:var(--ink-2);max-width:34em}
-.badges{display:grid;gap:12px}
+.service{display:inline-block;font-size:12.5px;font-weight:700;color:var(--hero-ink);background:var(--glass);border:1px solid var(--glass-line);border-radius:999px;padding:3px 12px;margin-bottom:16px}
+.hero h1{font-size:clamp(26px,6.4vw,36px);line-height:1.45;font-weight:900;margin:0 0 14px;letter-spacing:.01em}
+.hero h1 em{font-style:normal;color:var(--hi)}
+.lead{font-size:17px;line-height:1.9;margin:0 0 22px;color:var(--hero-ink);max-width:34em}
+.hero-cta{display:grid;gap:8px;margin:0 0 24px}
+.hero-cta small{font-size:13px;color:var(--hero-ink-2);text-align:center}
+.badges{display:grid;gap:10px}
 @media(min-width:620px){.badges{grid-template-columns:repeat(3,1fr)}}
-.badge{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:18px 18px 16px}
-.badge b{display:block;font-size:15.5px;line-height:1.55;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;color:var(--accent-deep)}
-.badge small{display:block;font-size:12.5px;color:var(--ink-2);line-height:1.7;margin-top:4px}
+.badge{background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--radius);padding:14px 16px 13px 46px;position:relative}
+.badge::before{content:"";position:absolute;left:15px;top:17px;width:20px;height:20px;border-radius:50%;background:var(--hi)}
+.badge::after{content:"";position:absolute;left:22px;top:21px;width:5px;height:9px;border:solid var(--on-hi);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.badge b{display:block;font-size:15.5px;line-height:1.5;color:var(--hero-ink)}
+.badge small{display:block;font-size:13.5px;color:var(--hero-ink-2);line-height:1.65;margin-top:3px}
 section{margin-bottom:38px}
 .sec-head{margin:0 2px 16px}
-.sec-head h2{font-size:21px;font-weight:700;margin:0;line-height:1.5;padding-bottom:8px;border-bottom:2px dotted var(--line)}
+.sec-head h2{font-size:22px;font-weight:900;margin:0;line-height:1.5;padding-left:12px;border-left:5px solid var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:26px 22px}
 @media(min-width:620px){.card{padding:32px 34px}}
 .steps{display:grid;gap:14px}
 @media(min-width:620px){.steps{grid-template-columns:repeat(3,1fr)}}
 .step{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:24px 20px}
-.step .num{width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--accent-deep);display:grid;place-items:center;font-weight:700;font-size:15px;margin-bottom:12px;font-family:"Zen Maru Gothic",sans-serif}
+.step .num{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:700;font-size:16px;margin-bottom:12px}
 .step h3{font-size:16.5px;font-weight:700;margin:0 0 8px;line-height:1.55}
-.step p{font-size:14px;color:var(--ink-2);margin:0;line-height:1.85}
+.step p{font-size:15px;color:var(--ink-2);margin:0;line-height:1.85}
 .step .min{display:block;margin-top:12px;font-size:12.5px;font-weight:700;color:var(--accent-deep)}
 .step .min::before{content:"※ "}
 .phone-note{font-size:14px;color:var(--ink-2);margin:0 0 20px}
@@ -57,7 +62,7 @@ section{margin-bottom:38px}
 a{color:var(--accent-deep)}
 .faq{display:grid;gap:12px}
 .faq details{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden}
-.faq summary{cursor:pointer;list-style:none;padding:19px 20px;min-height:44px;font-weight:700;font-size:15.5px;line-height:1.6;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;display:flex;gap:12px;align-items:center}
+.faq summary{cursor:pointer;list-style:none;padding:19px 20px;min-height:44px;font-weight:700;font-size:15.5px;line-height:1.6;display:flex;gap:12px;align-items:center}
 .faq summary::-webkit-details-marker{display:none}
 .faq summary .q{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent-deep);display:grid;place-items:center;font-size:13px}
 .faq summary .t{flex:1}
@@ -70,7 +75,7 @@ a{color:var(--accent-deep)}
 .form-intro b{color:var(--ink)}
 .fcard{margin-bottom:18px}
 .fcard-head{display:flex;align-items:baseline;gap:10px;margin-bottom:20px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
-.fcard-head .sc{font-size:12.5px;font-weight:700;color:var(--accent-deep);white-space:nowrap;font-family:"Zen Maru Gothic",sans-serif}
+.fcard-head .sc{font-size:12px;font-weight:700;color:var(--on-accent);background:var(--accent);border-radius:6px;padding:1px 8px;white-space:nowrap}
 .fcard-head h3{margin:0;font-size:17px;font-weight:700;line-height:1.5}
 .field{margin-bottom:20px}.field:last-child{margin-bottom:0}
 fieldset{border:0;margin:0;padding:0;min-width:0}
@@ -79,10 +84,10 @@ label.t,legend{display:block;font-weight:700;font-size:15px;margin-bottom:8px;li
 .req{color:var(--req);background:var(--req-bg)}
 .opt{color:var(--ink-2);background:var(--surface-2)}
 .hint{font-size:13px;color:var(--ink-2);margin:7px 0 0;line-height:1.7}
-input[type=text],input[type=tel],input[type=email]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:var(--radius-s);padding:14px 16px;min-height:54px;appearance:none}
+input[type=text],input[type=tel],input[type=email]{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:var(--radius-s);padding:14px 16px;min-height:54px;appearance:none}
 input:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
-input::placeholder{color:#b3aa97}
-@media (prefers-color-scheme: dark){input::placeholder{color:#7d7668}}
+input::placeholder{color:#93A39A}
+@media (prefers-color-scheme: dark){input::placeholder{color:#6E8177}}
 .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}
 .chip,.agree{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--radius-s);padding:15px 16px;background:var(--field);cursor:pointer;font-size:15px;line-height:1.65;min-height:54px}
@@ -96,12 +101,22 @@ input::placeholder{color:#b3aa97}
 .privacy ul{margin:0;padding-left:1.2em}
 .privacy li{margin-bottom:6px}.privacy li:last-child{margin-bottom:0}
 .submit-area{margin-top:22px}
-.btn{width:100%;font:inherit;font-size:17px;font-weight:700;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;color:var(--on-accent);background:var(--accent);border:none;border-radius:var(--radius);padding:18px 20px;min-height:62px;cursor:pointer;text-decoration:none;display:block;text-align:center}
-.btn:not(:disabled):hover{background:var(--accent-deep)}
-.btn:disabled{background:#c9c2ae;color:#fff;cursor:not-allowed}
-@media (prefers-color-scheme: dark){.btn:disabled{background:#4d463a;color:#a89d86}}
-.btn.sub{width:auto;display:inline-block;min-height:44px;padding:10px 18px;font-size:15px;background:var(--surface);color:var(--accent-deep);border:1px solid var(--accent)}
+/* 申し込みのボタンは黄色1色（濃い緑の文字。緑の帯の上でも白地でも目立つ） */
+.btn{width:100%;font:inherit;font-size:19px;font-weight:700;color:var(--on-cta);background:var(--cta);border:none;border-radius:var(--radius);padding:17px 20px;min-height:62px;cursor:pointer;text-decoration:none;display:block;text-align:center;box-shadow:0 6px 18px rgba(200,150,0,.3)}
+.btn:not(:disabled):hover{background:var(--cta-deep)}
+.btn:disabled{background:#C5CEC8;color:#fff;cursor:not-allowed;box-shadow:none}
+@media (prefers-color-scheme: dark){.btn:disabled{background:#2B3B32;color:#7F948A}}
+.btn.sub{width:auto;display:inline-block;min-height:44px;padding:10px 18px;font-size:15px;background:var(--surface);color:var(--accent-deep);border:1px solid var(--accent);box-shadow:none}
 .cta{margin-bottom:34px}
+/* 2026-12-03 ジェミニーの案：メールの例を読んで納得した所から、そのままフォームへ（パソコンでは下のボタンが出ないため） */
+.mid-cta{text-align:center;margin:18px 0 0;font-size:16px;font-weight:700}
+.mid-cta a{color:var(--accent-deep)}
+/* スマホで下に残る登録ボタン。最初のボタンとフォームが見えているあいだは隠す */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);transform:translateY(110%);visibility:hidden;transition:transform .25s,visibility .25s}
+.dock.on{transform:none;visibility:visible}
+.dock .btn{max-width:520px;margin:0 auto;min-height:54px;padding:12px 16px;font-size:18px}
+@media (min-width:900px){.dock{display:none}}
+@media (prefers-reduced-motion: reduce){.dock{transition:none}}
 .err{color:var(--req);font-size:14.5px;margin:12px 0;font-weight:700}
 .done h1{font-size:22px;margin:0 0 10px}
 .kv{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:4px 10px;font-size:15px;margin:12px 0}
@@ -109,7 +124,7 @@ input::placeholder{color:#b3aa97}
 .link{font-size:14px;word-break:break-all;background:var(--surface-2);border-radius:var(--radius-s);padding:10px 12px;margin:8px 0 12px}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.45);border-top-color:var(--on-accent);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:8px}
 @keyframes sp{to{transform:rotate(360deg)}}
-footer{margin-top:40px;text-align:center;color:var(--ink-2);font-size:13.5px;border-top:1px dashed var(--line);padding-top:26px}
+footer{margin-top:40px;text-align:center;color:var(--ink-2);font-size:14px;border-top:1px dashed var(--line);padding-top:26px}
 footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 [hidden]{display:none!important}
 @media (max-width:380px){.chips{grid-template-columns:minmax(0,1fr)}.chips.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -119,8 +134,9 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 <header class="hero" id="top">
   <div class="wrap">
     <span class="service">見積もり代行 ミツカルAI ・ 協力工場の登録</span>
-    <h1>お客様の見積もり依頼を、<br>AIがメールでお届けします</h1>
-    <p class="lead">近くで車の不調に困っている方の問診と診断の結果をもとに、AIが貴社へ見積もりのご依頼をメールでお送りします。登録は2〜3分で終わります。</p>
+    <h1>近くのお客様の<br>見積もり依頼を<em>無料</em>で<br>貴社にお届けします</h1>
+    <p class="lead">車の不調に困っている方の問診と、整備士の診断の結果をもとに、AIが貴社へ見積もりのご依頼をメールでお送りします。</p>
+    <div class="hero-cta"><a class="btn" href="#form">協力工場に登録する（無料）</a><small>入力は2〜3分。費用は一切かかりません</small></div>
     <div class="badges">
       <div class="badge"><b>登録とお届けは無料です</b><small>工場さまに費用はかかりません</small></div>
       <div class="badge"><b>お客様の依頼があったときだけ</b><small>お電話はメールで連絡が取れないときだけ（営業時間内・1回3分まで）</small></div>
@@ -131,8 +147,6 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
 
 <main class="wrap">
 <div id="reg">
-  <a class="btn cta" href="#form">協力工場に登録する（無料）</a>
-
   <section aria-labelledby="flow-h">
     <div class="sec-head"><h2 id="flow-h">登録からご紹介までの流れ</h2></div>
     <div class="steps">
@@ -156,6 +170,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
       </div>
       <p class="phone-foot"><b>メールはお客様の依頼があったときだけお送りします。</b>お電話は、メールで連絡が取れない場合に限ります。</p>
     </div>
+    <p class="mid-cta"><a href="#form">この内容でよければ、無料で登録する</a></p>
   </section>
 
   <section aria-labelledby="op-h">
@@ -274,6 +289,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
   <div>お問い合わせ：<a href="mailto:cablueie.123@gmail.com">cablueie.123@gmail.com</a></div>
 </footer>
 </main>
+<div class="dock" id="dock"><a class="btn" href="#form">無料で登録する（2〜3分）</a></div>
 <script>
 (function(){
   var API = 'https://asia-northeast1-mecanoai.cloudfunctions.net/mitsumori';
@@ -292,6 +308,16 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
       .then(function(res){ if (!res || !res.ok) throw new Error((res && res.error) || 'うまくいきませんでした。少し時間をおいて、もう一度お試しください。'); return res; });
   }
   var jst = function(iso){ return new Date(iso).toLocaleString('ja-JP', { timeZone:'Asia/Tokyo' }); };
+
+  /* 下に残る登録ボタン：上のボタンもフォームも見えていないときだけ出す（登録後・解除の画面では出さない） */
+  if ('IntersectionObserver' in window){
+    var seen = {}, dock = $('dock');
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){ seen[e.target.id || 'top'] = e.isIntersecting; });
+      dock.classList.toggle('on', !$('reg').hidden && !seen.top && !seen.form);
+    });
+    io.observe(document.querySelector('.hero-cta')); io.observe($('form'));
+  }
 
   /* 解除のリンク（kojo.html#cancel=鍵）。鍵はサーバーの記録に残らないよう # の後ろに置く */
   var m = location.hash.match(/cancel=([A-Za-z0-9_-]{20,64})/);
@@ -327,7 +353,7 @@ footer .sign{font-weight:700;color:var(--ink);font-size:15px}
       $('okId').textContent = res.id.slice(0, 8).toUpperCase(); $('okAt').textContent = jst(res.registeredAt); $('okName').textContent = d.name.trim();
       $('okLink').textContent = link;
       $('copy').onclick = function(){ var b = this; navigator.clipboard.writeText(link).then(function(){ b.textContent = 'コピーしました'; }, function(){ b.textContent = 'コピーできませんでした。長押しで選んでください'; }); };
-      $('reg').hidden = true; $('ok').hidden = false; window.scrollTo(0, 0);
+      $('reg').hidden = true; $('ok').hidden = false; $('dock').classList.remove('on'); window.scrollTo(0, 0);
     }).catch(function(e){ send.disabled = false; send.textContent = '登録する（無料）'; err.textContent = e.message; err.hidden = false; });
   });
 })();
