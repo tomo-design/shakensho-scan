@@ -54,6 +54,8 @@ section{margin-bottom:38px}
 .bubble .who{font-size:12px;font-weight:700;color:var(--accent-deep);display:block;margin-bottom:5px}
 .bubble.shop .who{color:var(--ink-2)}
 .bubble p{margin:0}.bubble p+p{margin-top:10px}
+/* 2026-12-04 社長「メールの例が横が詰まってて見にくい」：スマホでは枠の余白を減らし、例を横いっぱいに */
+@media(max-width:619px){.card{padding:20px 12px}.bubble.ai{max-width:100%;padding:14px;line-height:1.8}}
 .phone-foot{margin-top:20px;background:var(--surface-2);border-radius:var(--radius-s);padding:14px 16px;font-size:13.5px;color:var(--ink-2);line-height:1.8;border-left:3px solid var(--accent)}
 .phone-foot b,.card p b{color:var(--ink)}
 .op h3{margin:0 0 6px;font-size:17px;font-weight:700;line-height:1.55}
