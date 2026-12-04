@@ -701,6 +701,7 @@
     try {
       const j = await api("getConfig"); const c = j.config || {};
       if ($("arEnabled")) $("arEnabled").checked = !!c.arEnabled;
+      if ($("arPaid")) $("arPaid").checked = !!c.arPaid;
       if ($("arAreas")) $("arAreas").value = c.arAreas || "";
       if ($("arKind")) $("arKind").value = c.arKind || "整備工場";
       if ($("arPerRun")) $("arPerRun").value = c.arPerRun || 10;
@@ -720,7 +721,7 @@
       b.disabled = true;
       try {
         await api("setConfig", { config: {
-          arEnabled: $("arEnabled").checked, arAreas: $("arAreas").value,
+          arEnabled: $("arEnabled").checked, arPaid: $("arPaid") ? $("arPaid").checked : undefined, arAreas: $("arAreas").value,
           arKind: $("arKind").value, arPerRun: parseInt($("arPerRun").value, 10) || 10,
           arAreasPerDay: $("arAreasPerDay") ? (parseInt($("arAreasPerDay").value, 10) || 3) : 3,
         } });
