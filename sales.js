@@ -136,7 +136,7 @@
       show("tab-inbox", tab === "inbox");
       show("tab-issue", tab === "issue");
       if (teamView) setProduct(tab === "pocket" ? "pocket" : "works");
-      if (tab === "camp") { updateCampCount(); loadDripConfig(); }
+      if (tab === "camp") { updateCampCount(); loadDripConfig(); loadShops(); }
       if (tab === "research") loadArConfig();
       if (tab === "inbox") loadInbox();
     };
@@ -2533,6 +2533,22 @@ ${SNS_HUMAN}`;
   ["cpKind", "cpStatus"].forEach((id) => { const e = $(id); if (e) e.onchange = updateCampCount; });
 
   // ---------- 自動送信(ドリップ)設定 ----------
+  // 登録した協力工場の一覧（工場名・登録日時・どこから）
+  async function loadShops() {
+    const box = $("shopList");
+    $("shopStat").textContent = "";
+    try {
+      const shops = (await api("listShops")).shops || [];
+      if (!shops.length) { box.textContent = "まだ登録はありません。"; return; }
+      const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+      box.innerHTML = '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">工場名</th><th style="text-align:left">登録日時</th><th style="text-align:left">どこから</th></tr></thead><tbody>' +
+        shops.map((s) => '<tr' + (s.cancelled ? ' style="opacity:.5"' : '') + '><td>' + esc(s.name) + (s.cancelled ? '（解除）' : '') + '</td><td>' + esc(when(s.registeredAt)) + '</td><td>' + esc([s.src, s.ref].filter(Boolean).join(" / ") || "—") + '</td></tr>').join("") +
+        '</tbody></table>';
+      $("shopStat").textContent = "全 " + shops.length + " 件（解除 " + shops.filter((s) => s.cancelled).length + " 件）";
+    } catch (e) { box.textContent = "読み込めませんでした：" + e.message; }
+  }
+  $("btnShopReload").onclick = loadShops;
+
   async function loadDripConfig() {
     try {
       const j = await api("getConfig");
