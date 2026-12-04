@@ -61,6 +61,8 @@ textarea{min-height:84px}
 .cand h3 .n{background:var(--main);color:#fff;border-radius:999px;font-size:.8rem;padding:1px 8px}
 .prob{height:8px;background:#e7ebef;border-radius:99px;overflow:hidden;margin:4px 0 8px}.prob i{display:block;height:100%;background:var(--main)}
 .cand p{margin:4px 0;font-size:.92rem}.cand b{color:var(--muted);font-weight:700;margin-right:4px}
+/* 2026-12-04 社長「金額はお客さんが一番知りたいはず。目立つように」：候補ごとの金額を、確率のすぐ下に大きく出す */
+.cost{background:#FFF4CC;border:1px solid var(--cta-deep);border-radius:10px;padding:8px 12px;margin:6px 0 10px}.cost .lb{display:block;font-size:.8rem;font-weight:700;color:var(--muted)}.cost .v{display:block;font-size:1.35rem;font-weight:800;line-height:1.4;color:var(--ink)}.cost .sub{display:block;font-size:.85rem;color:var(--muted)}
 .safe{border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:.95rem}
 .safe.s0{background:var(--red-soft);border:1px solid #e4b9b2}.safe.s1{background:var(--amber-soft);border:1px solid #e3cfa9}.safe.s2{background:var(--green-soft);border:1px solid #bcd6cc}
 .shop{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
@@ -594,14 +596,16 @@ html.still .shutter{animation:none}
       app.appendChild(el('div', { class:'safe ' + cls }, [el('b', { text:'緊急性：' + u.level }), el('div', { text:u.why || '' })]));
     }
     if (d.confidence) app.appendChild(el('p', { class:'conf' }, [el('b', { text:'確信度：' + d.confidence }), d.confidenceWhy ? '　' + d.confidenceWhy : '']));
+    // 金額の本体（「（」より前）を大きく、かっこの中の補足は小さく
+    function costBox(t){ t = String(t || '').trim(); if (!t) return null; var k = t.search(/[（(]/); var big = k > 0 ? t.slice(0, k) : t, sub = k > 0 ? t.slice(k) : ''; return el('div', { class:'cost' }, [el('span', { class:'lb', text:'この原因だった場合の金額（概算）' }), el('span', { class:'v', text:big }), sub ? el('span', { class:'sub', text:sub }) : null]); }
     (d.candidates || []).forEach(function(c, i){
       var p = Math.max(0, Math.min(100, parseInt(c.probability, 10) || 0));
       app.appendChild(el('div', { class:'cand' }, [
         el('h3', {}, [el('span', { class:'n', text:String(i + 1) }), el('span', { text:c.name }), el('span', { class:'small', text:p + '%' })]),
         el('div', { class:'prob' }, [el('i', { style:'width:' + p + '%' })]),
+        costBox(c.cost),
         el('p', {}, [el('b', { text:'根拠' }), c.reason || '']),
         el('p', {}, [el('b', { text:'想定される作業' }), c.work || '']),
-        el('p', {}, [el('b', { text:'この原因だった場合の金額（概算）' }), c.cost || '']),
         el('p', {}, [el('b', { text:'工場での点検' }), c.check || '']),
         c.selfCheck ? el('p', {}, [el('b', { text:'ご自身でできる確認' }), c.selfCheck]) : null,
         c.confirmOnSite ? el('p', {}, [el('b', { text:'車を見て確定すること' }), c.confirmOnSite]) : null
