@@ -3168,7 +3168,7 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
     return res.json({
       config: {
         dripEnabled: !!c.dripEnabled, dripPerDay: c.dripPerDay || 3,
-        arEnabled: !!c.arEnabled, arAreas: c.arAreas || "", arKind: c.arKind || "整備工場", arPerRun: c.arPerRun || 10,
+        arEnabled: !!c.arEnabled, arPaid: c.arPaid === true, arAreas: c.arAreas || "", arKind: c.arKind || "整備工場", arPerRun: c.arPerRun || 10,
         arLastRun: c.arLastRun || 0, arLastAdded: typeof c.arLastAdded === "number" ? c.arLastAdded : null,
         faxEnabled: !!c.faxEnabled, faxPerDay: c.faxPerDay || 3, faxToAddr: c.faxToAddr || "",
         faxLastRun: c.faxLastRun || 0, faxLastSent: typeof c.faxLastSent === "number" ? c.faxLastSent : null,
@@ -3190,6 +3190,7 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
     if ("recruitUrl" in c) { const u = String(c.recruitUrl || "").trim().slice(0, 300); patch.recruitUrl = /^https:\/\/[^\s"<>]+$/.test(u) ? u : ""; }
     if (c.brakeReset) { patch.brakeTripped = false; patch.brakeReason = ""; }
     if ("arEnabled" in c) patch.arEnabled = !!c.arEnabled;
+    if ("arPaid" in c) patch.arPaid = !!c.arPaid;   // 無料の検索が全部だめな日だけ、有料キーで1地域1回探す（2026-12-04 社長「使う」）
     if ("arAreas" in c) patch.arAreas = String(c.arAreas || "").slice(0, 6000);
     if ("arAreasPerDay" in c) patch.arAreasPerDay = Math.min(Math.max(parseInt(c.arAreasPerDay, 10) || 3, 1), 10);
     if ("arKind" in c) patch.arKind = String(c.arKind || "整備工場").slice(0, 40);
