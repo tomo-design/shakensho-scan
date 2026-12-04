@@ -409,6 +409,9 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
     var err = $('err'); err.hidden = true;
     var d = { name:$('name').value, address:$('address').value, phone:$('phone').value, person:$('person').value, contact:$('contact').value,
               works:picked('w'), worksOther:$('worksOther').value, hours:$('hours').value, closed:picked('d'), closedOther:$('closedOther').value, consents:{} };
+    /* どこから来たか（募集メールのリンクは ?src=email が付く。なければ前のページの場所）。2026-12-04 社長「作って」 */
+    d.src = (location.search.match(/[?&]src=([A-Za-z0-9_-]{1,30})/) || [])[1] || '';
+    try { d.ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch(e){ d.ref = ''; }
     picked('c').forEach(function(k){ d.consents[k] = true; });
     var miss = ['name','address','phone','person','contact','hours'].filter(function(k){ return !d[k].trim(); });
     var msg = miss.length ? '「' + miss.map(function(k){ return document.querySelector('label[for="' + k + '"]').firstChild.textContent; }).join('」「') + '」を入れてください。'
