@@ -482,6 +482,13 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
         <div class="panel-actions"><button id="btnBrakeReset" class="btn btn-sm" hidden>自動ブレーキを解除</button></div>
       </div>
 
+      <div class="panel" id="shopPanel">
+        <b>🏭 登録した協力工場（ミツカルAI）</b>
+        <p class="vsub" style="margin:4px 0 10px">協力工場の登録ページから登録した工場です。新しい順。「どこから」は、募集メール（mail など）か、登録ページの前に見ていたサイトです。</p>
+        <div id="shopList" class="muted">読み込み中…</div>
+        <div class="panel-actions"><button id="btnShopReload" class="btn btn-sm">読み直す</button><span id="shopStat" class="muted"></span></div>
+      </div>
+
       <div class="panel" id="trialPanel">
         <div class="field" style="margin:0 0 6px">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer">

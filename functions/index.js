@@ -3162,6 +3162,12 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
   }
 
   // ---- 自動送信(ドリップ)の設定 ----
+  // ---- 登録した協力工場の一覧（kojo.html → mitsumori 関数が mitsumoriShops に保存）。2026-12-04 社長「確認して、なければ作って」 ----
+  if (action === "listShops") {
+    const snap = await db.collection("mitsumoriShops").orderBy("registeredAt", "desc").limit(300).get();
+    return res.json({ shops: snap.docs.map((d) => { const s = d.data(); return { id: d.id, name: s.name || "", registeredAt: s.registeredAt || "", src: s.src || "", ref: s.ref || "", cancelled: !!s.cancelled }; }) });
+  }
+
   if (action === "getConfig") {
     const c = (await db.collection("salesConfig").doc("main").get()).data() || {};
     const sgReady = !!(cfg().sendgrid.key && cfg().sendgrid.from);
