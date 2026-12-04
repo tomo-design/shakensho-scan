@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<!-- 2026-12-04 社長の指示「移して」：問診ページを tomo-design のアドレスから自社ドメインへ移した（元は tomo-design/mechanoai-mitsumori の index.html） -->
+<title>車の不調の問診と診断｜見積もり代行 ミツカルAI</title>
+<style>
+:root{--bg:#F5F4F1;--panel:#fff;--line:#E5E3DD;--ink:#1f2a33;--muted:#5d6670;--main:#006B42;--main-soft:#E2F3EA;--green:#00804F;--green-soft:#E2F3EA;--cta:#FFC400;--cta-deep:#F0B400;--on-cta:#15201A;--amber:#9A6B3C;--amber-soft:#F6EEDF;--red:#8A3A2E;--red-soft:#F5E4E1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:16px;line-height:1.6}
+header{position:relative;z-index:61;background:linear-gradient(150deg,#005C3A,#00804F);color:#fff;padding:10px 16px;display:flex;align-items:center;flex-wrap:wrap;gap:2px 0}
+header b{font-size:1rem}header span{font-size:.78rem;opacity:.85;margin-left:6px}
+.bar{height:6px;background:#D3DED7}.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .25s}
+main{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:1.25rem;line-height:1.45;margin:4px 0 6px}
+h2.sec{font-size:1.05rem;margin:18px 0 8px}
+.lead{color:var(--muted);font-size:.92rem;margin:0 0 14px}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.q h2{font-size:1rem;margin:0 0 4px}.q .hint{font-size:.82rem;color:var(--muted);margin:0 0 8px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opts.one{grid-template-columns:minmax(0,1fr)}
+.opt{font:inherit;font-size:.95rem;text-align:left;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer;min-height:48px}
+.opt[aria-pressed="true"]{border-color:var(--main);background:var(--main-soft);font-weight:700}
+input[type=text],textarea{font:inherit;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+textarea{min-height:84px}
+.nav{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:700;padding:13px 18px;border-radius:12px;border:1.5px solid var(--cta);background:var(--cta);color:var(--on-cta);cursor:pointer;flex:1;text-align:center;text-decoration:none}
+.btn.ghost{background:#fff;color:var(--main);border-color:var(--main);flex:0 0 auto}
+.btn.sub{background:#fff;color:var(--main);border-color:var(--main);flex:1}
+.btn:disabled{opacity:.45;cursor:default}
+.err{color:var(--red);font-size:.88rem;margin:8px 0 0}
+.sum{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:.9rem}
+.small{font-size:.82rem;color:var(--muted)}
+.scanwrap{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#000}
+.scanwrap video{width:100%;display:block;max-height:46vh;min-height:220px;object-fit:cover;background:#000}
+.scanflash{position:absolute;inset:0;pointer-events:none;background:rgba(74,122,107,0)}
+.scanflash.hit{animation:scanHit .5s ease}
+@keyframes scanHit{0%{background:rgba(74,122,107,0)}25%{background:rgba(74,122,107,.4)}100%{background:rgba(74,122,107,0)}}
+.scanstatus{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;font-size:.8rem;line-height:1.45;background:rgba(0,61,39,.85);color:#F2F1EE;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scanleft{display:flex;align-items:center;gap:7px;min-width:0}
+.scandot{flex:none;width:9px;height:9px;border-radius:50%;background:#7FC2AA;box-shadow:0 0 7px #7FC2AA;animation:scanPulse 1s infinite}
+@keyframes scanPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+.torch{background:none;border:0;font-size:20px;padding:0 4px;opacity:.55;cursor:pointer}
+.qrhow{margin:0 0 8px}.qrhow summary{cursor:pointer;font-size:.85rem;color:var(--main);padding:4px 0}.qrhow img{display:block;width:100%;max-width:460px;height:auto;border-radius:8px;border:1px solid var(--line);margin-top:6px}.qrhow .hint{margin:4px 0 0}
+.scanctrls{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn.sm{padding:8px 12px;font-size:.85rem;font-weight:700}
+.zoom{flex:1;display:flex;align-items:center;gap:8px;min-width:140px;font-size:.8rem;color:var(--muted)}
+.zoom input{flex:1}
+[hidden]{display:none!important}
+.prog{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.88rem}
+.progqr{font-weight:700;color:var(--main);margin-bottom:4px}
+.progrow{display:grid;grid-template-columns:1.4em 6.5em minmax(0,1fr);gap:4px;color:var(--muted)}
+.progrow.got{color:var(--ink)}.progrow.got .ico{color:var(--green);font-weight:700}
+.progrow .val{overflow-wrap:anywhere}
+.kv{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 10px;font-size:.95rem}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.cand{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.cand h3{margin:0 0 6px;font-size:1.02rem;display:flex;gap:8px;align-items:baseline}
+.cand h3 .n{background:var(--main);color:#fff;border-radius:999px;font-size:.8rem;padding:1px 8px}
+.prob{height:8px;background:#e7ebef;border-radius:99px;overflow:hidden;margin:4px 0 8px}.prob i{display:block;height:100%;background:var(--main)}
+.cand p{margin:4px 0;font-size:.92rem}.cand b{color:var(--muted);font-weight:700;margin-right:4px}
+.safe{border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:.95rem}
+.safe.s0{background:var(--red-soft);border:1px solid #e4b9b2}.safe.s1{background:var(--amber-soft);border:1px solid #e3cfa9}.safe.s2{background:var(--green-soft);border:1px solid #bcd6cc}
+.shop{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.shop h3{margin:0 0 4px;font-size:1rem}.shop p{margin:2px 0;font-size:.9rem}
+.shop .links{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:.9rem}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #c9d3dd;border-top-color:var(--main);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.tag{display:inline-block;margin:0 0 6px;font-size:.78rem;font-weight:700;color:var(--main);background:var(--main-soft);border-radius:999px;padding:1px 10px}
+.conf{margin:0 0 12px;font-size:.92rem}
+.note{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:.88rem}
+.answer{background:#fff8e6;border:1px dashed #d9b46a;border-radius:12px;padding:12px;font-size:.92rem}
+@media (max-width:380px){.opts{grid-template-columns:minmax(0,1fr)}}
+/* 2026-12-03 社長「この2列を1列に」：スマホで最後の1〜3文字だけ次の行に落ちないように。日本語は文節で折り返し、段落の最後の行を短くしない（対応していないブラウザは今まで通り） */
+body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}
+.nav.stack .btn{flex-basis:100%}
+/* 2026-12-03 社長「ミツカルAIのお客様用も同時に変えてくれ」→ 工場登録ページと同じ整備士ガエル「ゲコ吉」とシャッター（ジェミニーと決めた）。料金や「無料」の文字は動かさない。動きは止められる */
+.shutter{position:fixed;inset:0;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,rgba(0,0,0,.10),transparent 18%,transparent 82%,rgba(0,0,0,.10)),repeating-linear-gradient(180deg,#EEF2EF 0,#D5DCD8 13px,#A9B4AE 16px,#7F8B85 17px,#EEF2EF 18px);border-bottom:8px solid #5E6A64;transform:translateY(-101%);animation:shutter .8s cubic-bezier(.6,0,.3,1) .2s both}
+.shutter span{background:var(--cta);color:var(--on-cta);font-weight:900;font-size:17px;line-height:1.5;padding:8px 20px;border-radius:8px;border:3px solid #15201A;box-shadow:0 4px 0 #15201A}
+@keyframes shutter{from{transform:none}to{transform:translateY(-101%)}}
+.still-btn{margin-left:auto;font:inherit;font-size:.75rem;font-weight:700;line-height:1.4;color:#fff;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}
+.gk{display:flex;align-items:flex-end;gap:8px;margin:0 0 14px}
+.gk svg{flex:none;width:72px;height:72px}
+.gk.big svg{width:92px;height:92px}
+.say{position:relative;margin:0 0 14px 6px;background:#fff;color:#15201A;border:2px solid #15201A;border-radius:16px;padding:8px 13px;font-size:.95rem;font-weight:700;line-height:1.6;word-break:auto-phrase}
+.say::before{content:"";position:absolute;left:-9px;bottom:12px;width:14px;height:14px;background:#fff;border-left:2px solid #15201A;border-bottom:2px solid #15201A;transform:rotate(45deg)}
+.gk-eyes{transform-box:fill-box;transform-origin:center;animation:var(--gk-blink,gk-blink) 4.5s infinite}
+.gk-wrench{transform-box:view-box;transform-origin:103px 77px;animation:var(--gk-wag,gk-wag) 2.6s ease-in-out infinite}
+@keyframes gk-blink{0%,92%,100%{transform:none}95%{transform:scaleY(.12)}}
+@keyframes gk-wag{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+.gk.busy .gk-wrench{animation-duration:.9s}
+html.still{--gk-blink:none;--gk-wag:none}
+html.still .shutter{animation:none}
+@media (prefers-reduced-motion: reduce){:root{--gk-blink:none;--gk-wag:none}.shutter{animation:none}.still-btn{display:none}}
+</style>
+<script>try{if(localStorage.getItem('geko-still')==='1')document.documentElement.classList.add('still')}catch(e){}</script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+<g id="gk-shape"><circle cx="38" cy="34" r="16"/><circle cx="82" cy="34" r="16"/><ellipse cx="60" cy="58" rx="44" ry="28"/><ellipse cx="60" cy="92" rx="30" ry="22"/><ellipse cx="40" cy="112" rx="13" ry="5"/><ellipse cx="80" cy="112" rx="13" ry="5"/></g>
+<symbol id="geko" viewBox="0 0 124 124">
+<g class="gk-wrench"><path d="M103 77 109 46" stroke="#15201A" stroke-width="9" stroke-linecap="round"/><path d="M103 77 109 46" stroke="#C3CDD2" stroke-width="4.5" stroke-linecap="round"/><path d="M102 40a8.5 8.5 0 1 0 15 1.5" fill="none" stroke="#15201A" stroke-width="9" stroke-linecap="round"/><path d="M102 40a8.5 8.5 0 1 0 15 1.5" fill="none" stroke="#C3CDD2" stroke-width="4.5" stroke-linecap="round"/></g>
+<use href="#gk-shape" fill="#15201A" stroke="#15201A" stroke-width="6"/>
+<use href="#gk-shape" fill="#7CC864"/>
+<ellipse cx="60" cy="98" rx="18" ry="12" fill="#D8F0C2"/>
+<circle cx="26" cy="60" r="5.5" fill="#FF8E7A" opacity=".65"/><circle cx="94" cy="60" r="5.5" fill="#FF8E7A" opacity=".65"/>
+<g class="gk-eyes"><circle cx="38" cy="34" r="10.5" fill="#fff" stroke="#15201A" stroke-width="2.5"/><circle cx="82" cy="34" r="10.5" fill="#fff" stroke="#15201A" stroke-width="2.5"/><circle cx="40" cy="36" r="5" fill="#15201A"/><circle cx="80" cy="36" r="5" fill="#15201A"/><circle cx="41.8" cy="34" r="1.6" fill="#fff"/><circle cx="81.8" cy="34" r="1.6" fill="#fff"/></g>
+<path d="M42 61q18 15 36 0" fill="none" stroke="#15201A" stroke-width="3" stroke-linecap="round"/>
+<path d="M30 82l-4 17 11 1 3-14z" fill="#FFC400" stroke="#15201A" stroke-width="2.5" stroke-linejoin="round"/><path d="M28 99l1 3M32 99.5l.5 3M36 100l0 3" stroke="#15201A" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M24 75q36 17 72 0l-2 10q-34 16-68 0z" fill="#FFC400" stroke="#15201A" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M42 84q18 6 36 0" fill="none" stroke="#E0A800" stroke-width="1.5"/>
+<path d="M86 92 101 79" stroke="#15201A" stroke-width="9" stroke-linecap="round"/><path d="M86 92 101 79" stroke="#7CC864" stroke-width="4" stroke-linecap="round"/>
+<circle cx="103" cy="77" r="5.5" fill="#7CC864" stroke="#15201A" stroke-width="2.5"/>
+<path d="M33 92q-6 6-4 12" fill="none" stroke="#15201A" stroke-width="2.5" stroke-linecap="round"/>
+</symbol>
+</defs>
+</svg>
+<div class="shutter" aria-hidden="true"><span>見積もり代行 ミツカルAI</span></div>
+<header><b>見積もり代行 ミツカルAI</b><span>問診と診断</span><button type="button" class="still-btn" id="still" aria-pressed="false">動きを止める</button></header>
+<div class="bar" aria-hidden="true"><i id="bar"></i></div>
+<main id="app" aria-live="polite"></main>
+<script src="qr-parse.js?v=1"></script>
+<script src="scan.js?v=1"></script>
+<script>
+/* 見積もり代行 Phase 0：車検証QR（メカノAIの読み取りを流用）→ 問診 → 有料Geminiで診断 → 近くの整備工場を探す。
+   （2026-12-04 社長の指示で、整備士用の答え合わせ（?mode=v1）は使わない。下の v1 の分かれ道は通らない） */
+(function(){
+  var API = 'https://asia-northeast1-mecanoai.cloudfunctions.net/mitsumori';
+  var VERSION = 'monshin-0.4';
+  /* 2026-12-04 社長「整備士用（答え合わせ）は外す」：?mode=v1 を付けても、お客様用の問診だけを出す */
+  var MODE = 'v3';
+  /* 2026-12-04 社長「答えの欄はお客さん側にあってはダメ」→ 整備士用（v1）は、どの画面でも見出しで分かるようにする */
+  if (MODE === 'v1') { var hs = document.querySelector('header span'); if (hs) hs.textContent = '整備士用（答え合わせ）'; document.title = '過去の実例を入れる（整備士用）｜見積もり代行 ミツカルAI'; }
+  var app = document.getElementById('app'), bar = document.getElementById('bar');
+  function gk(say, cls){ if (MODE === 'v1') return null; var d = document.createElement('div'); d.className = 'gk' + (cls ? ' ' + cls : ''); d.innerHTML = '<svg viewBox="0 0 124 124" aria-hidden="true" focusable="false"><use href="#geko"/></svg><p class="say">' + say + '</p>'; return d; }
+  /* 動きを止めるボタン。押した人には次から動かさない（シャッターも出さない） */
+  var root = document.documentElement, sb = document.getElementById('still');
+  function still(on){ root.classList.toggle('still', on); sb.setAttribute('aria-pressed', String(on)); sb.textContent = on ? '動きを戻す' : '動きを止める'; }
+  still(root.classList.contains('still'));
+  sb.onclick = function(){ var on = !root.classList.contains('still'); still(on); try{ localStorage.setItem('geko-still', on ? '1' : '0'); }catch(e){} };
+
+  /* ---------- 質問（マルの改訂版 RESULT-REQUEST-059 §2 のとおり。車検証QRで分かる車の情報は聞かない） ---------- */
+  var Q_KM = { id:'km', q:'走行距離（メーターの数字）', hint:'車検証には走行距離がないので、ここは教えてください', opts:['〜3万km','3〜6万km','6〜10万km','10〜15万km','15万km〜','わからない'] };
+  var Q_KMNUM = { id:'kmNum', type:'text', opt:true, inputmode:'numeric', q:'走行距離の数字（わかれば）', hint:'部品の交換時期の目安に使います。わからなければ空でOK', ph:'例：82000' };
+  var MANUAL_CAR = [
+    { id:'maker', q:'メーカー', opts:['トヨタ','レクサス','日産','ホンダ','マツダ','スバル','スズキ','ダイハツ','三菱','いすゞ','日野','三菱ふそう','輸入車','その他・わからない'] },
+    { id:'car', type:'text', opt:true, q:'車の名前', hint:'例：タント、プリウス、ハイエース（わからなければ空でOK）', ph:'車の名前' },
+    { id:'ktype', type:'text', opt:true, q:'型式（わかれば）', hint:'車検証の「型式」の欄の英数字。例：DBA-LA600S（わからなければ空でOK）', ph:'型式' },
+    { id:'year', q:'年式（だいたいでOK）', opts:['〜2009年','2010〜2014年','2015〜2019年','2020年〜','わからない'] }
+  ];
+  var CATS = [
+    { id:'noise', label:'異音' }, { id:'vib', label:'揺れ・ハンドルのぶれ' }, { id:'lamp', label:'警告灯' },
+    { id:'engine', label:'エンジンの不調' }, { id:'brake', label:'ブレーキ' },
+    { id:'ac', label:'エアコン' }, { id:'leak', label:'漏れ・におい' }, { id:'body', label:'キズ・へこみ（板金・塗装）' }, { id:'other', label:'その他' }
+  ];
+  var Q_DRIVE = { id:'drive', q:'今の走り具合', opts:['普通に走れる','不安だが走れる','走れない（レッカー検討中）'] };
+  var LATER = 'あとの画面で入れられます（任意）';
+  var BY_CAT = {
+    noise: [
+      { id:'where', q:'どこから聞こえますか', opts:['エンジンルーム','前の足回り','後ろの足回り','車内','分からない'] },
+      { id:'when', multi:true, q:'いつ鳴りますか（いくつでも）', opts:['走行中','停車中・アイドリング','加速時','減速・ブレーキ時','カーブ時','段差を越えたとき'] },
+      { id:'turn', q:'曲がるとき、音は変わりますか', opts:['右に曲がると大きい','左に曲がると大きい','どちらも','変わらない'] },
+      { id:'sound', q:'音の種類', hint:'音の録音・動画があれば、' + LATER, opts:['キーキー','ゴーゴー','カラカラ','キュルキュル','コトコト','ウォーン','その他'] },
+      { id:'change', q:'速さや回転で変わりますか', opts:['速いほど大きくなる','回転で変わる','変わらない','分からない'] },
+      { id:'speed', q:'鳴る速度域', opts:['低速','40〜60km','高速','速度に関係ない'] }
+    ],
+    vib: [
+      { id:'feel', multi:true, q:'どこで感じますか（いくつでも）', opts:['ハンドル','車体全体','ブレーキペダル','座席・床'] },
+      { id:'when', multi:true, q:'いつ揺れますか（いくつでも）', opts:['特定の速度域','ブレーキ時のみ','加速時','常時'] },
+      { id:'speed', q:'揺れる速度域', opts:['〜40km','40〜60km','60〜80km','80km〜'] },
+      { id:'pull', q:'ハンドルが取られますか', opts:['はい','いいえ'] }
+    ],
+    lamp: [
+      { id:'which', multi:true, q:'どの警告灯ですか（いくつでも）', hint:'ランプ部分の写真は、' + LATER, opts:['エンジン','バッテリー・充電','オイル・油圧','ABS','エアバッグ','その他'] },
+      { id:'blink', q:'点き方', opts:['点灯','点滅'] },
+      { id:'color', q:'色', opts:['赤','黄'] },
+      { id:'drive', multi:true, q:'走りの変化（いくつでも）', opts:['なし','加速しない','異音あり','振動あり','エンストしそう'] }
+    ],
+    engine: [
+      { id:'kind', multi:true, q:'どんな様子ですか（いくつでも）', opts:['吹けない・加速しない','アイドリングが不安定','息つき・失火感','エンスト','黒煙・白煙'] },
+      { id:'crank', q:'セル（エンジンをかけるとき）の状態', opts:['元気に回る','弱々しい','回らない・カチカチ音','無音'] },
+      { id:'temp', q:'出る条件', opts:['冷えているとき','温まってから','加速時','常時'] },
+      { id:'recent', multi:true, q:'最近のこと（いくつでも）', opts:['給油直後','バッテリー交換した','長く乗っていない','なし'] }
+    ],
+    brake: [
+      { id:'kind', multi:true, q:'どんな様子ですか（いくつでも）', opts:['効きが悪い','ペダルが深い・ふわふわ','キーキー音','引きずる感じ・焦げ臭い','振動'] },
+      { id:'when', q:'いつ出ますか', opts:['踏んだとき','走行中ずっと','停車中'] }
+    ],
+    ac: [
+      { id:'kind', multi:true, q:'どんな様子ですか（いくつでも）', opts:['冷えない・温まらない','風が出ない・弱い','異音','臭い'] },
+      { id:'since', q:'いつからですか', opts:['今日','数日前','1〜2週間前','1ヶ月以上前'] },
+      { id:'cond', q:'出る条件', opts:['停車中だけ','走行中も','常時'] }
+    ],
+    leak: [
+      { id:'color', q:'漏れているものの色', opts:['透明','緑・ピンク','茶色・黒','赤っぽい','分からない'] },
+      { id:'where', q:'どこの下ですか', opts:['エンジン下','車体中央下','後ろ','分からない'] },
+      { id:'amount', q:'量', opts:['にじみ程度','ポタポタ垂れる','駐車場にたまる'] },
+      { id:'smell', q:'におい', hint:'漏れている所の写真は、' + LATER, opts:['なし','甘い','焦げ臭い','ガソリン臭い'] }
+    ],
+    /* 2026-11-28 社長「板金と答えたあとも、不具合の質問ばかりだった」→ 板金向けの質問。不具合向けの共通の質問（fault）は出さない */
+    body: [
+      { id:'part', multi:true, q:'どこですか（いくつでも）', opts:['前のバンパー','後ろのバンパー','ボンネット','ドア','フェンダー（タイヤの上）','屋根','ミラー','ライト','ホイール','その他'] },
+      { id:'side', q:'どちら側ですか', opts:['右','左','前','後ろ','両側・何か所も'] },
+      { id:'kind', multi:true, q:'どんな傷みですか（いくつでも）', opts:['こすりキズ（線キズ）','へこみ','割れ・穴','塗装のはがれ・サビ','部品が外れかけ・ずれ'] },
+      { id:'size', q:'大きさ（いちばん大きい所）', opts:['10円玉くらいまで','手のひらくらい','A4の紙くらい','それより大きい'] },
+      { id:'depth', q:'キズの深さ', hint:'爪が引っかかるか、下の色（白・灰色・銀色）が見えるかで見てください', opts:['表面だけ（爪が引っかからない）','下の色が見える','へこみだけで塗装は無事','分からない'] },
+      { id:'func', multi:true, q:'ほかに困っていること（いくつでも）', opts:['なし','ドアやトランクが閉まりにくい','ライトが割れた・点かない','ミラーが動かない','走ると音がする'] },
+      { id:'cause', q:'どうなりましたか', opts:['自分でぶつけた・こすった','相手がいる事故','当て逃げ・いつの間にか','その他'] },
+      { id:'ins', q:'保険は使いますか', opts:['使わない（自費）','使う予定','まだ決めていない'] },
+      { id:'finish', q:'直し方のご希望', opts:['元どおりきれいに','目立たなければ安く','中古部品・交換でもよい','おまかせ'] }
+    ],
+    other: [ { id:'free1', type:'textarea', q:'どんなことが気になりますか', hint:'例：ハンドルが重い、ドアが閉まりにくい など', ph:'気になること' } ]
+  };
+  function has(k, o){ var x = st.a[k]; return Array.isArray(x) ? x.indexOf(o) >= 0 : x === o; }
+  var COMMON_END = [
+    { id:'since', q:'いつからですか', opts:['今日','数日前','1〜2週間前','1ヶ月以上前','ずっと前から'] },
+    { id:'trend', fault:true, q:'だんだん悪くなっていますか', opts:['はい','いいえ','変わらない'] },
+    { id:'freq', fault:true, q:'どのくらい起きますか', opts:['常時','ときどき','特定の条件のときだけ'] },
+    { id:'noCond', fault:true, type:'text', opt:true, q:'症状が出ない条件（わかれば）', hint:'例：高速では出ない、温まると消える（なければ空でOK）', ph:'症状が出ないとき' },
+    { id:'service', fault:true, multi:true, q:'直近3ヶ月の整備歴（いくつでも）', opts:['なし','オイル交換','タイヤ交換','バッテリー交換','車検','その他修理'] },
+    { id:'serviceOther', type:'text', opt:true, fault:true, cond:function(){ return has('service', 'その他修理'); }, q:'その他修理の内容（ひとこと）', ph:'例：ドライブシャフトブーツ交換' },
+    { id:'otherShop', q:'ほかのお店で、診断や見積もりを受けましたか', opts:['なし','あり'] },
+    { id:'otherShopText', type:'text', opt:true, cond:function(){ return has('otherShop', 'あり'); }, q:'ほかのお店で言われたこと（ひとこと）', ph:'例：ディーラーでパッド交換と言われた、3万円' },
+    { id:'note', type:'textarea', opt:true, q:'ほかに気づいたこと（なくてOK）', hint:'写真・動画は、' + LATER, ph:'例：右に曲がるときだけ鳴る、3日前に縁石にぶつけた' },
+    { id:'area', type:'text', q:'お住まいの市区町村', hint:'近くの整備工場を探すために使います', ph:'例：奄美市' },
+    { id:'wantShops', type:'text', opt:true, q:'見積もりを聞いてほしい工場（あれば・2〜3軒）', hint:'なければ空でOK。近くの工場をこちらで探します', ph:'例：○○自動車、△△モータース' },
+    { id:'wish', q:'ご希望', opts:['とにかく安く','早く直したい','しっかり直したい'] }
+  ];
+  var V1_END = [
+    { id:'answer', type:'textarea', q:'【答え】実際の原因と、した作業', hint:'診断には渡しません（あとで当たったかを比べるため）', ph:'例：フロントブレーキパッドの摩耗。パッド交換' },
+    { id:'answerCost', type:'text', opt:true, q:'【答え】実際にかかった金額（だいたい）', ph:'例：18,000円' }
+  ];
+
+  /* ---------- 状態 ---------- */
+  var st = { a:{}, media:[], cat:null, shaken:null, qr:null, i:0, t0:Date.now(), log:[], sent:false, diag:null, diagMeta:null, shops:null };
+  var rid = Math.random().toString(36).slice(2, 10);
+  function catOf(id){ return CATS.filter(function(c){ return c.id === id; })[0]; }
+  /* メインの症状と、ほかに気になる症状（サブ）。サブに選んだ症状の質問も出す */
+  function cats(){
+    var a = st.cat ? [st.cat] : [];
+    (st.a.subs || []).forEach(function(l){ var c = CATS.filter(function(x){ return x.label === l; })[0]; if (c && a.indexOf(c.id) < 0) a.push(c.id); });
+    return a;
+  }
+  function subsQ(){
+    return { id:'subs', multi:true, opt:true, q:'ほかに気になる症状（あれば・いくつでも）', hint:'なければ、そのまま「次へ」',
+             opts:CATS.filter(function(c){ return c.id !== st.cat; }).map(function(c){ return c.label; }) };
+  }
+  /* キズ・へこみだけのとき（ほかの症状なし）は、不具合向けの質問（走り具合・悪化・頻度・出ない条件・整備歴）を出さない */
+  function bodyOnly(){ var c = cats(); return c.length === 1 && c[0] === 'body'; }
+  function screens(){
+    var s = [{ id:'intro' }, { id:'shaken' }];
+    if (st.shaken === 'yes') { s.push({ id:'scan' }); }
+    else if (st.shaken === 'no') { MANUAL_CAR.forEach(function(q){ s.push({ id:q.id, qs:[q] }); }); }
+    s.push({ id:'km', qs:[Q_KM] });
+    s.push({ id:'kmNum', qs:[Q_KMNUM] });
+    s.push({ id:'cat' });
+    if (st.cat) s.push({ id:'subs', qs:[subsQ()] });
+    if (!bodyOnly()) s.push({ id:'drive', qs:[Q_DRIVE] });
+    cats().forEach(function(c){ (BY_CAT[c] || []).forEach(function(q){ s.push({ id:c + '.' + q.id, qs:[q], cat:c }); }); });
+    COMMON_END.forEach(function(q){ if ((!q.cond || q.cond()) && !(q.fault && bodyOnly())) s.push({ id:q.id, qs:[q] }); });
+    if (MODE === 'v1') V1_END.forEach(function(q){ s.push({ id:q.id, qs:[q] }); });
+    s.push({ id:'media' }); s.push({ id:'confirm' }); s.push({ id:'result' });
+    return s;
+  }
+  function el(tag, attrs, kids){
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function(k){ if (k === 'text') n.textContent = attrs[k]; else if (k === 'on') Object.keys(attrs.on).forEach(function(ev){ n.addEventListener(ev, attrs.on[ev]); }); else n.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function(c){ if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function answered(q, k){
+    var v = st.a[k];
+    if (q.opt) return true;
+    return Array.isArray(v) ? v.length > 0 : !!(v && String(v).trim());
+  }
+  function back(){ return el('button', { class:'btn ghost', type:'button', text:'もどる', on:{ click:function(){ go(-1); } } }); }
+
+  function render(){
+    if (scanner) scanner.stop();
+    var S = screens(), cur = S[st.i];
+    bar.style.width = Math.round(st.i / (S.length - 1) * 100) + '%';
+    app.textContent = '';
+    var f = { intro:renderIntro, shaken:renderShaken, scan:renderScan, cat:renderCat, media:renderMedia, confirm:renderConfirm, result:renderResult }[cur.id];
+    if (f) return f();
+    var q = cur.qs[0], k = cur.id;
+    var tag = cur.cat && cur.cat !== st.cat ? el('p', { class:'tag', text:'ほかの症状：' + catOf(cur.cat).label } ) : (cur.cat ? el('p', { class:'tag', text:catOf(cur.cat).label }) : null);
+    var box = el('div', { class:'q' }, [tag, el('h2', { text:q.q }), q.hint ? el('p', { class:'hint', text:q.hint }) : null]);
+    var next = el('button', { class:'btn', text:'次へ', type:'button', on:{ click:function(){ go(1); } } });
+    if (q.opts){
+      var cur0 = st.a[k];
+      var wrap = el('div', { class:'opts' + (q.opts.some(function(o){ return o.length > 9; }) ? ' one' : '') });
+      q.opts.forEach(function(o){
+        var on = q.multi ? (Array.isArray(cur0) && cur0.indexOf(o) >= 0) : cur0 === o;
+        wrap.appendChild(el('button', { class:'opt', type:'button', 'aria-pressed':on ? 'true' : 'false', text:o, on:{ click:function(){
+          if (q.multi){ var arr = Array.isArray(st.a[k]) ? st.a[k].slice() : [], j = arr.indexOf(o); if (j >= 0) arr.splice(j, 1); else arr.push(o); st.a[k] = arr; render(); }
+          else { st.a[k] = o; go(1); }
+        } } }));
+      });
+      box.appendChild(wrap);
+      if (!q.multi) next = null;
+    } else {
+      var inp = q.type === 'textarea' ? el('textarea', { placeholder:q.ph || '', maxlength:'400' }) : el('input', { type:'text', placeholder:q.ph || '', maxlength:'60' });
+      inp.value = st.a[k] || '';
+      if (q.inputmode) inp.setAttribute('inputmode', q.inputmode);
+      inp.addEventListener('input', function(){ st.a[k] = inp.value; next.disabled = !answered(q, k); });
+      box.appendChild(inp);
+      setTimeout(function(){ try { inp.focus(); } catch(e){} }, 50);
+    }
+    app.appendChild(box);
+    app.appendChild(el('div', { class:'nav' }, [back(), next]));
+    if (next) next.disabled = !answered(q, k);
+  }
+  function renderIntro(){
+    app.appendChild(el('h1', { text: MODE === 'v1' ? '過去の実例を入れる（整備士用）' : '車の不調について教えてください' }));
+    app.appendChild(el('p', { class:'lead', text: MODE === 'v1'
+      ? 'お客様から聞いたつもりで答えてください。最後に実際の原因と作業を入れると、AIの診断と見比べられます（答えはAIに渡しません）。'
+      : 'ボタンを押して答えるだけで、3分ほどで終わります。最後に、整備士が作ったAIが原因の候補を出し、近くの整備工場を探します。' }));
+    var g0 = gk('整備士のゲコ吉です。<br>3分ほどで終わりますよ', 'big'); if (g0) app.appendChild(g0);
+    /* 整備士用のリンクがまちがってお客様に渡っても、ここでお客様用へ戻れるようにする */
+    if (MODE === 'v1') app.appendChild(el('div', { class:'q' }, [
+      el('h2', { text:'お客様へ' }),
+      el('p', { class:'hint', text:'ここは整備士用の画面です（最後に、実際の原因と金額を入れる「答え」の欄があります）。車の不調のご相談は、お客様用の問診から始めてください。' }),
+      el('div', { class:'nav' }, [el('a', { class:'btn sub', href:location.pathname, text:'お客様用の問診へ' })])
+    ]));
+    app.appendChild(el('div', { class:'q' }, [el('p', { class:'small', text:'答えた内容は、診断のためにGoogleのAI（Gemini）に送ります。名前や電話番号は聞きません。車検証のナンバーと車台番号は、この画面に表示するだけで送りません。' })]));
+    app.appendChild(el('div', { class:'nav' }, [el('button', { class:'btn', type:'button', text:'はじめる', on:{ click:function(){ st.t0 = Date.now(); st.log = []; go(1); } } })]));
+  }
+  function renderShaken(){
+    var box = el('div', { class:'q' }, [el('h2', { text:'車検証は、いま手元にありますか' }), el('p', { class:'hint', text:'あれば、車検証のQRコードをカメラで読むだけで、車の情報の入力がいりません' })]);
+    var wrap = el('div', { class:'opts one' });
+    [['yes','ある（QRコードを読む）'], ['no','ない（車の名前を入れる）']].forEach(function(o){
+      wrap.appendChild(el('button', { class:'opt', type:'button', 'aria-pressed': st.shaken === o[0] ? 'true' : 'false', text:o[1], on:{ click:function(){ st.shaken = o[0]; go(1); } } }));
+    });
+    box.appendChild(wrap); app.appendChild(box);
+    app.appendChild(el('div', { class:'nav' }, [back()]));
+  }
+
+  /* ---------- 車検証QR（メカノAIのライブスキャンをそのまま移した scan.js を使う） ---------- */
+  var scanner = null;
+  function fmtFirst(r){ return r && r.firstReg ? r.firstReg.year + '年' + r.firstReg.month + '月' : ''; }
+  function renderScan(){
+    var payloads = new Set(), done = false, grace = null, CODE3_WAIT_MS = 4000;
+    var msgEl = el('span', { text:'カメラを準備しています…' });
+    var setMsg = function(t){ msgEl.textContent = t; };
+    var torch = el('button', { type:'button', class:'torch', 'aria-label':'ライト', text:'🔦', hidden:'' });
+    var video = el('video', { playsinline:'', muted:'', autoplay:'' }); video.muted = true;
+    var flashEl = el('div', { class:'scanflash' });
+    var cam = el('div', { class:'scanwrap' }, [video, flashEl,
+      el('div', { class:'scanstatus' }, [el('span', { class:'scanleft' }, [el('span', { class:'scandot' }), msgEl]), torch])]);
+    var camSw = el('button', { type:'button', class:'btn ghost sm', text:'🔄 カメラ切替', hidden:'' });
+    var zs = el('input', { type:'range', min:'1', max:'1', step:'0.1', value:'1', 'aria-label':'ズーム' });
+    var zw = el('label', { class:'zoom', hidden:'' }, [el('span', { text:'ズーム' }), zs]);
+    var rescanBtn = el('button', { type:'button', class:'btn ghost sm', text:'🔄 再スキャン', on:{ click:function(){
+      payloads.clear(); if (grace){ clearTimeout(grace); grace = null; } progress(); MScan.rescan().then(function(){ setMsg('再スキャン中：QRをはっきり写してください'); });
+    } } });
+    var prog = el('div', { class:'prog', hidden:'' });
+    var file = el('input', { type:'file', accept:'image/*', capture:'environment', hidden:'' });
+    app.appendChild(el('div', { class:'q' }, [el('h2', { text:'車検証のQRコードを読みます' }),
+      el('p', { class:'hint', text:'QRが4〜5個並ぶ車検証は、2つずつ横にずらして写してください（順番は問いません）。ぼやける時は少し離すか、画面をタップしてピントを合わせてください。' }),
+      el('details', { class:'qrhow' }, [el('summary', { text:'🔍 写し方のコツを見る（動く見本）' }),
+        el('img', { src:'qr-scan-sample.gif', width:'920', height:'560', loading:'lazy', alt:'写し方の見本：車検証の右下に並ぶQRを、左から2つずつ横にずらして写していく動き（架空の車検証）' }),
+        el('p', { class:'hint', text:'※架空の車検証の見本です。' })]),
+      cam, el('div', { class:'scanctrls' }, [camSw, zw, rescanBtn]), prog]));
+    app.appendChild(file);
+    app.appendChild(el('div', { class:'nav' }, [back(),
+      el('button', { class:'btn sub', type:'button', text:'写真で読む', on:{ click:function(){ file.click(); } } }),
+      el('button', { class:'btn sub', type:'button', text:'読めないので手で入れる', on:{ click:function(){ st.shaken = 'no'; render(); } } })]));
+
+    /* 読み取れた項目の進捗（メカノAIの updateScanProgress と同じ形） */
+    function progress(r){
+      var qs = qrStatus(payloads);
+      prog.textContent = '';
+      if (!qs.n){ prog.hidden = true; return; }
+      r = r || parsePayloads(payloads);
+      prog.appendChild(el('div', { class:'progqr', text:'QR ' + qs.n + '個 読み取り済み' + (r.code3 && qs.kinds.indexOf(2) >= 0 ? '' : ' — 残りのQRも写してください') }));
+      [['型式', r.type], ['初度登録', fmtFirst(r)], ['原動機の型式', r.engine], ['ナンバー', r.plate]].forEach(function(x){
+        prog.appendChild(el('div', { class:'progrow' + (x[1] ? ' got' : '') }, [el('span', { class:'ico', text:x[1] ? '✓' : '○' }), el('span', { class:'lbl', text:x[0] }), el('span', { class:'val', text:x[1] ? String(x[1]) : '未取得' })]));
+      });
+      prog.hidden = false;
+    }
+    function add(list){
+      if (done) return;
+      var before = payloads.size;
+      list.forEach(function(t){ if (t) payloads.add(t); });
+      if (payloads.size === before) return;
+      var r = parsePayloads(payloads), qs = qrStatus(payloads);
+      progress(r);
+      // コード2（原動機の型式）とコード3（型式・初度登録）の両方が組み上がったら完了
+      if (r.type && r.code3 && qs.kinds.indexOf(2) >= 0 && qs.kinds.indexOf(3) >= 0){ finish(r); return; }
+      // 型式（コード3）が取れたら、原動機の型式（コード2）を少し待ってから完了。新しいQRを読むたびに数え直す
+      if (r.type && r.code3){
+        setMsg('✓ 型式を読みました。原動機の型式は別のQRにあります。横にずらして残りのQRも写してください');
+        if (grace) clearTimeout(grace);
+        grace = setTimeout(function(){ grace = null; if (!done) finish(parsePayloads(payloads)); }, CODE3_WAIT_MS);
+        return;
+      }
+      if (qs.kinds.indexOf(2) >= 0){ setMsg('あと少し：型式・初度登録は横に並んだ別のQRにあります。それも写してください'); return; }
+      setMsg('QR ' + payloads.size + '個 読めました。横にずらして残りのQRも写してください');
+    }
+    function finish(r){
+      if (done) return; done = true;
+      if (grace){ clearTimeout(grace); grace = null; }
+      if (scanner) scanner.stop();
+      if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+      st.qr = { type:r.type || '', engine:r.engine || '', firstReg:fmtFirst(r), plate:r.plate || '', vin:r.vin || '' };
+      app.textContent = '';
+      app.appendChild(el('div', { class:'q' }, [el('h2', { text:'✓ 車検証を読みました' }),
+        el('dl', { class:'kv' }, [
+          el('dt', { text:'型式' }), el('dd', { text:st.qr.type || '—' }),
+          el('dt', { text:'初度登録' }), el('dd', { text:st.qr.firstReg || '—' }),
+          el('dt', { text:'原動機の型式' }), el('dd', { text:st.qr.engine || '—' }),
+          el('dt', { text:'ナンバー' }), el('dd', { text:st.qr.plate || '—' })
+        ]),
+        el('p', { class:'small', text:'ナンバーと車台番号は、この画面に出すだけで送りません。' })]));
+      app.appendChild(el('div', { class:'nav' }, [el('button', { class:'btn ghost', type:'button', text:'読み直す', on:{ click:function(){ st.qr = null; render(); } } }), el('button', { class:'btn', type:'button', text:'次へ', on:{ click:function(){ go(1); } } })]));
+    }
+    file.addEventListener('change', function(){
+      var f = file.files && file.files[0]; if (!f) return;
+      file.value = '';
+      setMsg('写真を読んでいます…');
+      MScan.decodePhoto(f).then(function(list){
+        if (done) return;
+        var before = payloads.size;
+        add(list);
+        if (!done && payloads.size === before) setMsg(list.length ? 'この写真のQRはもう読んであります。残りのQRに近づけて撮ってください。' : 'この写真ではQRが読めませんでした。QRに近づけて、明るいところで撮ってください。');
+      }, function(){ setMsg('写真を読めませんでした。もう一度撮ってください。'); });
+    });
+    scanner = { stop:function(){ MScan.stop(); if (grace){ clearTimeout(grace); grace = null; } scanner = null; } };
+    MScan.start({ video:video, onQr:function(t){ add([t]); }, setMsg:setMsg, torchBtn:torch, zoomWrap:zw, zoomSlider:zs, camSwitchBtn:camSw, flashEl:flashEl }).then(function(ok){
+      if (!scanner || done) return;
+      if (!ok){ setMsg('カメラを起動できませんでした（カメラの許可をご確認ください）。「写真で読む」か「手で入れる」を選んでください。'); return; }
+      if (!payloads.size) setMsg('自動で読み取り中… 車検証のQRを写してください');
+    });
+  }
+
+  function renderCat(){
+    var box = el('div', { class:'q' }, [el('h2', { text:'いちばん気になる症状を1つ選んでください' }), el('p', { class:'hint', text:'ほかにもあれば、次の画面で選べます。ブレーキを踏んだときの音は「ブレーキ」を選んでください' })]);
+    var wrap = el('div', { class:'opts one' });
+    CATS.forEach(function(c){
+      wrap.appendChild(el('button', { class:'opt', type:'button', 'aria-pressed': st.cat === c.id ? 'true' : 'false', text:c.label, on:{ click:function(){
+        if (st.cat !== c.id){ Object.keys(st.a).forEach(function(k){ if (k.indexOf('.') > 0) delete st.a[k]; }); if (Array.isArray(st.a.subs)) st.a.subs = st.a.subs.filter(function(l){ return l !== c.label; }); }
+        st.cat = c.id; go(1);
+      } } }));
+    });
+    box.appendChild(wrap); app.appendChild(box);
+    app.appendChild(el('div', { class:'nav' }, [back()]));
+  }
+  function v(k){ var x = st.a[k]; return Array.isArray(x) ? x.join('、') : (x || ''); }
+  function carInfo(){
+    var kmNum = String(v('kmNum')).replace(/[^\d]/g, '');
+    if (st.shaken === 'yes' && st.qr) return { type:st.qr.type, engine:st.qr.engine, firstReg:st.qr.firstReg, km:v('km'), kmNum:kmNum };
+    return { maker:v('maker'), name:v('car'), type:String(v('ktype')).trim(), year:v('year'), km:v('km'), kmNum:kmNum };
+  }
+  /* 診断に渡す文（マルの RESULT-REQUEST-059 §4 の形）。kind='diag' はAIに渡す文、'confirm' は確認画面用（希望・工場・V1の答えも出す） */
+  function summary(kind){
+    var c = carInfo(), lines = [], car = [];
+    if (c.maker) car.push('メーカー ' + c.maker);
+    if (c.name) car.push('車名 ' + c.name);
+    if (c.type) car.push('型式 ' + c.type + (st.qr ? '（車検証QR）' : ''));
+    if (c.firstReg) car.push('初度登録 ' + c.firstReg); else if (c.year) car.push('年式 ' + c.year);
+    if (c.engine) car.push('原動機の型式 ' + c.engine);
+    if (c.km || c.kmNum) car.push('走行距離 ' + (c.km || '') + (c.kmNum ? '（' + Number(c.kmNum).toLocaleString('ja-JP') + 'km）' : ''));
+    lines.push('【車両】' + (car.join(' ／ ') || '（不明）'));
+    var main = catOf(st.cat), subs = cats().slice(1).map(function(id){ return catOf(id).label; });
+    lines.push('【メインの症状】' + (main ? main.label : ''));
+    lines.push('【ほかに気になる症状】' + (subs.join('、') || 'なし'));
+    cats().forEach(function(id){
+      lines.push('【' + catOf(id).label + '】');
+      (BY_CAT[id] || []).forEach(function(q){ var x = v(id + '.' + q.id); if (x) lines.push('・' + q.q.replace(/（いくつでも）/, '') + '：' + x); });
+    });
+    lines.push('【いつから】' + v('since'));
+    if (!bodyOnly()){
+      lines.push('【だんだん悪くなっているか】' + v('trend'));
+      lines.push('【頻度】' + v('freq'));
+      if (v('noCond')) lines.push('【症状が出ない条件】' + v('noCond'));
+      lines.push('【直近3ヶ月の整備歴】' + v('service') + (v('serviceOther') ? '（その他修理：' + v('serviceOther') + '）' : ''));
+    }
+    lines.push('【他店での診断・見積もり】' + v('otherShop') + (v('otherShopText') ? '（' + v('otherShopText') + '）' : ''));
+    if (!bodyOnly()) lines.push('【今の走り具合】' + v('drive'));
+    var nImg = st.media.filter(function(m){ return m.kind === 'image'; }).length, nVid = st.media.length - nImg;
+    if (st.media.length) lines.push('【写真・動画】' + [nImg ? '写真' + nImg + '枚' : '', nVid ? '動画' + nVid + '本' : ''].filter(Boolean).join('・'));
+    if (v('note')) lines.push('【ほかに気づいたこと】' + v('note'));
+    lines.push('【市区町村】' + v('area'));
+    if (kind === 'confirm'){
+      if (v('wantShops')) lines.push('【見積もりを聞いてほしい工場】' + v('wantShops'));
+      lines.push('【ご希望】' + v('wish'));
+      if (MODE === 'v1'){ lines.push(''); lines.push('――答え（AIには渡さない）――'); lines.push('原因と作業：' + v('answer')); if (v('answerCost')) lines.push('金額：' + v('answerCost')); }
+    }
+    return lines.join('\n');
+  }
+  /* 写真・動画（2026-11-28 社長「動画など入れれるとこなかった」）。診断のAIに一緒に渡す。サーバーには保存しない。
+     shortcut: 1回の送信は10MBまで（サーバーの受け口の上限）なので、動画は5MB（10秒ほど）・1本まで。長い動画が要るなら、保存先（Storage）に直接上げる形に変える */
+  var MAX_IMG = 4, MAX_VID_BYTES = 5 * 1024 * 1024;
+  function readB64(blob){ return new Promise(function(ok, ng){ var r = new FileReader(); r.onload = function(){ ok(String(r.result).split(',')[1]); }; r.onerror = ng; r.readAsDataURL(blob); }); }
+  function shrinkImg(file){
+    return new Promise(function(ok, ng){
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function(){
+        var k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function(b){ b ? ok(b) : ng(new Error('img')); }, 'image/jpeg', 0.8);
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); ng(new Error('img')); };
+      img.src = url;
+    });
+  }
+  function renderMedia(){
+    var body = cats().indexOf('body') >= 0, noise = cats().indexOf('noise') >= 0;
+    app.appendChild(el('h2', { text:'写真・動画（あれば）' }));
+    app.appendChild(el('p', { class:'hint', text: body ? 'キズ・へこみの「車全体が入った写真」と「近くの写真」があると、直し方と金額が絞れます。'
+      : noise ? '音が入った短い動画（10秒ほど）があると、音の出どころが絞れます。' : '気になる所（ランプ・漏れ・キズなど）の写真や、短い動画があれば入れてください。' }));
+    app.appendChild(el('p', { class:'hint', text:'写真は' + MAX_IMG + '枚まで、動画は1本・10秒ほどまで。なければ、そのまま「次へ」。ナンバーやお顔は写らないようにしてください。' }));
+    var err = el('p', { class:'err', role:'alert', hidden:'' });
+    var list = el('div', { class:'opts one' });
+    st.media.forEach(function(m, i){
+      list.appendChild(el('div', { class:'sum' }, [(m.kind === 'image' ? '📷 写真 ' : '🎥 動画 ') + m.name + '（' + Math.max(1, Math.round(m.size / 1024)) + 'KB） ',
+        el('button', { class:'btn ghost sm', type:'button', text:'消す', on:{ click:function(){ st.media.splice(i, 1); render(); } } })]));
+    });
+    var file = el('input', { type:'file', accept:'image/*,video/*', multiple:'', hidden:'' });
+    file.addEventListener('change', function(){
+      var fs = Array.prototype.slice.call(file.files || []), msgs = [];
+      fs.reduce(function(p, f){
+        return p.then(function(){
+          var isVid = /^video\//.test(f.type), nImg = st.media.filter(function(m){ return m.kind === 'image'; }).length;
+          if (isVid){
+            if (st.media.some(function(m){ return m.kind === 'video'; })) { msgs.push('動画は1本までです。'); return; }
+            if (f.size > MAX_VID_BYTES) { msgs.push('動画が長すぎます（10秒ほどまで）。短く撮り直すか、あとでLINEで送ってください。'); return; }
+            return readB64(f).then(function(d){ st.media.push({ kind:'video', mime:f.type, data:d, name:f.name.slice(-30), size:f.size }); });
+          }
+          if (!/^image\//.test(f.type)) { msgs.push('写真か動画を選んでください。'); return; }
+          if (nImg >= MAX_IMG) { msgs.push('写真は' + MAX_IMG + '枚までです。'); return; }
+          return shrinkImg(f).then(function(b){ return readB64(b).then(function(d){ st.media.push({ kind:'image', mime:'image/jpeg', data:d, name:f.name.slice(-30), size:b.size }); }); })
+            .catch(function(){ msgs.push('読めない写真がありました（' + f.name.slice(-20) + '）。'); });
+        });
+      }, Promise.resolve()).then(function(){ render(); if (msgs.length){ var e = app.querySelector('.err'); if (e){ e.textContent = msgs.join(' '); e.hidden = false; } } });
+    });
+    app.appendChild(list);
+    app.appendChild(el('div', { class:'nav' }, [el('button', { class:'btn sub', type:'button', text:'写真・動画を選ぶ', on:{ click:function(){ file.click(); } } })]));
+    app.appendChild(file);
+    app.appendChild(err);
+    app.appendChild(el('div', { class:'nav' }, [back(), el('button', { class:'btn', type:'button', text:'次へ', on:{ click:function(){ go(1); } } })]));
+  }
+  function renderConfirm(){
+    app.appendChild(el('h1', { text:'この内容で診断します' }));
+    var g1 = gk('この内容で、<br>原因の候補を出しますね'); if (g1) app.appendChild(g1);
+    app.appendChild(el('div', { class:'sum', text:summary('confirm') }));
+    /* 2026-11-28 社長決定：申し込み前に「2軒以上取れなければ無料」と返金の条件を並べて出す（計画書§13） */
+    if (MODE !== 'v1') app.appendChild(el('div', { class:'note' }, [el('b', { text:'お約束' }), el('ul', {}, [
+      el('li', { text:'見積もりが2軒以上取れなければ、無料です。' }),
+      el('li', { text:'工場で直した原因が、診断の候補に無かった場合は返金します。' }),
+      el('li', { text:'返金の条件：診断から60日以内に、修理明細の写真を送っていただくこと。候補に無かったかどうかは、当方が明細を見て判断します。' }),
+      el('li', { text:'工場に行かなかった場合・直さなかった場合は、返金の対象外です。' })])]));
+    var err = el('p', { class:'err', role:'alert', hidden:'' });
+    var send = el('button', { class:'btn', type:'button', text:'診断する', on:{ click:function(){ diagnose(send, err); } } });
+    app.appendChild(err);
+    app.appendChild(el('div', { class:'nav' }, [back(), send]));
+  }
+  /* 2026-12-04 社長「Failed to fetch になって診断できない」：通信が届かなかったとき、英語の「Failed to fetch」をそのまま出さない */
+  var NET_ERR = '通信がつながらず、結果を受け取れませんでした。電波のよい所で、もう一度お試しください（入れた内容は残っています）。';
+  function post(action, data){
+    return fetch(API, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ action:action, data:data }) })
+      .catch(function(){ throw new Error(NET_ERR); })
+      .then(function(r){ return r.json().catch(function(){ return { ok:false }; }); })
+      .then(function(res){ if (!res || !res.ok) throw new Error((res && res.error) || 'うまくいきませんでした。少し時間をおいて、もう一度お試しください。'); return res; });
+  }
+  function record(done){
+    return { v:VERSION, mode:MODE, id:rid, done:!!done, cat:st.cat, cats:cats(), shaken:st.shaken, qrRead:!!st.qr, answers:st.a, summary:summary('diag'),
+             totalSec:Math.round((Date.now() - st.t0) / 1000), lastScreen:screens()[st.i].id, steps:st.log, ua:navigator.userAgent.slice(0, 120), at:new Date().toISOString() };
+  }
+  function sendLog(done){ try { navigator.sendBeacon(API, JSON.stringify({ action:'log', data:record(done) })); } catch(e){} }
+  function diagnose(btn, err){
+    btn.disabled = true; btn.textContent = '';
+    btn.appendChild(el('span', { class:'spin' })); btn.appendChild(document.createTextNode('診断しています（30秒〜1分）'));
+    err.hidden = true;
+    var g = app.querySelector('.gk'), say = g && g.querySelector('.say'), say0 = say && say.innerHTML;
+    if (say){ say.innerHTML = '原因を調べています。<br>そのままお待ちください'; g.classList.add('busy'); }
+    if (!st.sent){ st.sent = true; sendLog(true); }
+    post('diagnose', { car:carInfo(), summary:summary('diag'), mode:MODE, media:st.media.map(function(m){ return { mime:m.mime, data:m.data }; }) }).then(function(res){ st.diag = res.data; st.diagMeta = { id:res.id, issuedAt:res.issuedAt }; go(1); })
+      .catch(function(e){ btn.disabled = false; btn.textContent = 'もう一度診断する'; err.textContent = e.message; err.hidden = false; if (say){ say.innerHTML = say0; g.classList.remove('busy'); } });
+  }
+  /* 診断の結果。信憑性の方針（2026-11-28 社長方針）：断定しない・金額は「その候補が原因だった場合の概算」・確定は入庫診断のあと・発行時点のまま保存 */
+  function renderResult(){
+    var d = st.diag || {}, m = st.diagMeta || {}, secs = Math.round((Date.now() - st.t0) / 1000);
+    app.appendChild(el('h1', { text:'原因の候補（問診からの見立て）' }));
+    app.appendChild(el('p', { class:'lead', text:(d.carName ? d.carName + '　' : '') + '断定ではありません。原因が確定するのは、工場で車を見てから（入庫診断のあと）です。' }));
+    if (d.summary) app.appendChild(el('div', { class:'q' }, [el('h2', { text:'まとめ' }), el('p', { text:d.summary })]));
+    var u = d.urgency || {};
+    if (u.level){
+      var cls = u.level === 'すぐ入庫' ? 's0' : (u.level === '早めに入庫' ? 's1' : 's2');
+      app.appendChild(el('div', { class:'safe ' + cls }, [el('b', { text:'緊急性：' + u.level }), el('div', { text:u.why || '' })]));
+    }
+    if (d.confidence) app.appendChild(el('p', { class:'conf' }, [el('b', { text:'確信度：' + d.confidence }), d.confidenceWhy ? '　' + d.confidenceWhy : '']));
+    (d.candidates || []).forEach(function(c, i){
+      var p = Math.max(0, Math.min(100, parseInt(c.probability, 10) || 0));
+      app.appendChild(el('div', { class:'cand' }, [
+        el('h3', {}, [el('span', { class:'n', text:String(i + 1) }), el('span', { text:c.name }), el('span', { class:'small', text:p + '%' })]),
+        el('div', { class:'prob' }, [el('i', { style:'width:' + p + '%' })]),
+        el('p', {}, [el('b', { text:'根拠' }), c.reason || '']),
+        el('p', {}, [el('b', { text:'想定される作業' }), c.work || '']),
+        el('p', {}, [el('b', { text:'この原因だった場合の金額（概算）' }), c.cost || '']),
+        el('p', {}, [el('b', { text:'工場での点検' }), c.check || '']),
+        c.selfCheck ? el('p', {}, [el('b', { text:'ご自身でできる確認' }), c.selfCheck]) : null,
+        c.confirmOnSite ? el('p', {}, [el('b', { text:'車を見て確定すること' }), c.confirmOnSite]) : null
+      ]));
+    });
+    app.appendChild(el('div', { class:'note' }, [el('b', { text:'金額について' }),
+      el('div', { text:'上の金額は、その候補が原因だった場合の概算です。原因が違えば金額も変わります。正式な金額は、工場の入庫診断と見積もりのあとに決まります。' })]));
+    if (d.firstStep) app.appendChild(el('div', { class:'q' }, [el('h2', { text:'まずすること' }), el('p', { text:d.firstStep })]));
+    if (MODE === 'v1'){
+      if (d.missingInfo) app.appendChild(el('div', { class:'q' }, [el('h2', { text:'問診で足りなかったこと（V1の記録用）' }), el('p', { text:d.missingInfo })]));
+      app.appendChild(el('div', { class:'answer' }, [el('b', { text:'答え（入れた実例）' }), el('div', { text:v('answer') + (v('answerCost') ? '（' + v('answerCost') + '）' : '') })]));
+    }
+    if (m.id) app.appendChild(el('p', { class:'small', text:'診断番号 ' + m.id + '（' + new Date(m.issuedAt).toLocaleString('ja-JP') + ' 発行）。この診断は発行したときの内容のまま保存し、あとから書き換えません。' }));
+    var g2 = u.level === 'すぐ入庫' ? null : gk('お近くの工場を<br>お探しします'); if (g2) app.appendChild(g2);
+    app.appendChild(el('h2', { class:'sec', text:'近くの整備工場' }));
+    var shopBox = el('div', {});
+    app.appendChild(shopBox);
+    renderShops(shopBox, d);
+    app.appendChild(el('p', { class:'small', text:'回答時間 ' + Math.floor(secs / 60) + '分' + (secs % 60) + '秒。' }));
+    app.appendChild(el('div', { class:'nav' }, [el('button', { class:'btn ghost', type:'button', text:'もう1件', on:{ click:function(){ location.reload(); } } })]));
+  }
+  function renderShops(box, d){
+    box.textContent = '';
+    if (st.shops){
+      var s = st.shops;
+      if (!s.shops.length) box.appendChild(el('p', { class:'small', text:'検索では見つかりませんでした。地域の名前を変えて、もう一度お試しください。' }));
+      s.shops.forEach(function(x){
+        var maps = /^https:\/\/(maps\.google\.com|www\.google\.com\/maps)\//.test(x.mapsUri || '') ? x.mapsUri : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.name + ' ' + (x.address || st.a.area || ''));
+        box.appendChild(el('div', { class:'shop' }, [
+          el('h3', { text:x.name }),
+          x.address ? el('p', { text:x.address }) : null,
+          el('div', { class:'links' }, [
+            x.phone ? el('a', { href:'tel:' + x.phone.replace(/[^0-9+]/g, ''), text:'電話 ' + x.phone }) : null,
+            el('a', { href:maps, target:'_blank', rel:'noopener', text:'Googleマップで見る' })
+          ])
+        ]));
+      });
+      box.appendChild(el('p', { class:'small', text:'Googleマップに登録されているお店です。営業時間・電話番号・頼める作業は、電話の前にGoogleマップで確かめてください。' }));
+      return;
+    }
+    var err = el('p', { class:'err', role:'alert', hidden:'' });
+    var top = (d.candidates || [])[0] || {};
+    var work = [top.work, ((d.candidates || [])[1] || {}).work].filter(Boolean).join('／');
+    function search(btn, pos){
+      [b, here].forEach(function(x){ x.disabled = true; });
+      btn.textContent = ''; btn.appendChild(el('span', { class:'spin' })); btn.appendChild(document.createTextNode('探しています（30秒ほど）'));
+      post('shops', { area:st.a.area, work:work, shopKind:d.shopKind || '', carName:d.carName || '', lat:pos && pos.lat, lng:pos && pos.lng })
+        .then(function(res){ st.shops = res.data; renderShops(box, d); })
+        .catch(function(e){ renderShops(box, d); var er = box.querySelector('.err'); if (er){ er.textContent = e.message; er.hidden = false; } });
+    }
+    var b = el('button', { class:'btn', type:'button', text:'近くの整備工場を探す（' + (st.a.area || '') + '）', on:{ click:function(){ search(b, null); } } });
+    var here = el('button', { class:'btn sub', type:'button', text:'いまいる場所の近くで探す', on:{ click:function(){
+      if (!navigator.geolocation){ err.textContent = 'この端末では現在地が使えません。'; err.hidden = false; return; }
+      here.disabled = true;
+      navigator.geolocation.getCurrentPosition(function(p){ search(here, { lat:p.coords.latitude, lng:p.coords.longitude }); },
+        function(){ here.disabled = false; err.textContent = '現在地が使えませんでした。市区町村で探してください。'; err.hidden = false; }, { timeout:15000, maximumAge:600000 });
+    } } });
+    box.appendChild(el('div', { class:'nav stack' }, [b, here])); box.appendChild(err);
+  }
+  function go(d){
+    var S = screens();
+    st.i = Math.max(0, Math.min(S.length - 1, st.i + d));
+    st.log.push({ s:screens()[st.i].id, t:Date.now() - st.t0 });
+    render(); window.scrollTo(0, 0);
+  }
+  window.addEventListener('pagehide', function(){ if (!st.sent && st.i > 0) sendLog(false); });
+  render();
+})();
+</script>
+<p style="text-align:center;font-size:.75rem;color:#666;margin:24px 0 16px">見積もり代行 ミツカルAI（運営：Cablueie）</p>
+</body>
+</html>
