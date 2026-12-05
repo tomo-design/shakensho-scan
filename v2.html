@@ -41,7 +41,7 @@ nav button:disabled{opacity:.45}
     <label class="btn sub2" for="fPhoto">写真から読む</label>
     <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
     <video id="vid" playsinline muted></video>
-    <p id="status" aria-live="polite">右下のQRを、横に並んだ分まで全部うつしてください。</p>
+    <p id="status" aria-live="polite">横に並んだQRを全部、1回で画面に入れてください。</p>
   </div>
   <div class="card" id="carCard" hidden>
     <dl id="car"></dl>
@@ -55,8 +55,8 @@ nav button:disabled{opacity:.45}
 
 <nav>
   <button class="on">① 車検証</button>
-  <button disabled title="次に作ります">② 故障診断</button>
-  <button disabled title="次に作ります">③ 入庫・出庫</button>
+  <button disabled>② 故障診断<br><small>準備中</small></button>
+  <button disabled>③ 入庫・出庫<br><small>準備中</small></button>
 </nav>
 
 <script src="lib/jsQR.js"></script>

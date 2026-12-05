@@ -9,9 +9,9 @@ function fmt(d) { return d ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate
 function show(car) {
   const days = car.expiry ? Math.ceil((new Date(car.expiry) - Date.now()) / 864e5) : null;
   const rows = [
+    ["車検の期限", car.expiry ? fmt(new Date(car.expiry)) + (days < 0 ? "（切れています）" : days <= 90 ? `（あと${days}日）` : "") : ""],
     ["ナンバー", car.plate], ["型式", car.type], ["車台番号", car.vin], ["原動機", car.engine],
     ["初度登録", car.firstReg ? `${car.firstReg.year}年${car.firstReg.month}月` : ""],
-    ["車検の期限", car.expiry ? fmt(new Date(car.expiry)) + (days < 0 ? "（切れています）" : days <= 90 ? `（あと${days}日）` : "") : ""],
   ];
   $("car").innerHTML = rows.filter(r => r[1]).map(([k, v]) =>
     `<dt>${k}</dt><dd${k === "車検の期限" && days !== null && days <= 90 ? ' class="warn"' : ""}>${String(v).replace(/[<&]/g, c => c === "<" ? "&lt;" : "&amp;")}</dd>`).join("");
@@ -86,7 +86,7 @@ $("bLive").onclick = async () => {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 } } });
     vid.srcObject = stream; vid.style.display = "block"; await vid.play();
     $("bLive").textContent = "カメラを止める";
-    $("status").textContent = "右下のQRを、横に並んだ分まで全部うつしてください。";
+    $("status").textContent = "横に並んだQRを全部、1回で画面に入れてください。";
     tick();
   } catch (e) { stream = null; $("status").textContent = "カメラが使えません。「写真から読む」を使ってください。"; }
 };
@@ -99,7 +99,7 @@ $("fPhoto").onchange = async e => {
   else $("status").textContent = "QRが見つかりませんでした。QRが大きく写るように撮り直してください。";
   e.target.value = "";
 };
-$("bClear").onclick = () => { payloads.clear(); $("carCard").hidden = true; $("status").textContent = "右下のQRを、横に並んだ分まで全部うつしてください。"; };
+$("bClear").onclick = () => { payloads.clear(); $("carCard").hidden = true; $("status").textContent = "横に並んだQRを全部、1回で画面に入れてください。"; };
 $("hist").onclick = e => {
   const li = e.target.closest("li"); if (!li) return;
   const car = loadHist()[+li.dataset.i]; if (!car) return;
