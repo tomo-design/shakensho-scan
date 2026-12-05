@@ -135,5 +135,12 @@ function monthlyAmountFromSub(sub) {
   return Math.round(yen);
 }
 
-module.exports = { planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
+// Brevo（無料で1日300通）の送信本文。SendGrid の枠切れ（2026-12-03）で切り替え用
+function brevoMailBody(from, fromName, to, subject, text, replyTo) {
+  const b = { sender: { email: from, name: fromName }, to: [{ email: to }], subject, textContent: text };
+  if (replyTo) b.replyTo = { email: replyTo };
+  return b;
+}
+
+module.exports = { brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
   jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub };
