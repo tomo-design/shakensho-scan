@@ -34,6 +34,17 @@ nav button:disabled{opacity:.45}
 .res ul,.res ol{padding-left:1.3em;font-size:14px;line-height:1.6}
 .res .lbl{font-size:12px;color:var(--dim);margin-top:8px}
 textarea{width:100%;min-height:6em;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;font-family:inherit;margin-bottom:10px}
+.kinds{display:flex;gap:6px;margin:10px 0}
+.kinds button{flex:1;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:10px 0;font-size:15px;font-weight:700;color:var(--txt)}
+.kinds button.on{border-color:var(--main);background:var(--main);color:#fff}
+.yrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.yrow b{font-size:15px;word-break:break-all}
+.chip{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--line);color:var(--txt);white-space:nowrap}
+.chip.s作業中{background:var(--main);color:#fff}.chip.s完了{background:var(--ok);color:#fff}.chip.s引渡待{background:var(--alert);color:#fff}
+.ybtns{display:flex;gap:8px;margin-top:10px}
+.ybtns .btn{padding:10px;font-size:15px}
+.ybtns .sub2{margin-top:0;flex:0 0 5.5em}
+#yardOut li{list-style:none;padding:6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
 #hist li{list-style:none;padding:8px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
 </style>
 </head>
@@ -73,16 +84,32 @@ textarea{width:100%;min-height:6em;border:1px solid var(--line);border-radius:10
   <div id="diagOut" aria-live="polite"></div>
 </section>
 
+<section id="pYard" hidden>
+  <div class="card" id="yardAdd">
+    <div class="sub" id="yardCar"></div>
+    <div class="kinds" id="kinds"></div>
+    <button class="btn" id="bIn">この車を入庫する</button>
+  </div>
+  <p class="sub" style="margin-top:14px" id="yardCount"></p>
+  <div id="yardList" aria-live="polite"></div>
+  <div class="card" id="yardOutCard" hidden>
+    <p class="sub">出庫した車（新しい順）</p>
+    <ul id="yardOut"></ul>
+  </div>
+  <p class="sub" style="margin-top:12px">試作のため、記録はこのスマホの中だけに残ります。</p>
+</section>
+
 <nav>
   <button class="on" data-p="pScan">① 車検証</button>
   <button data-p="pDiag">② 故障診断</button>
-  <button disabled>③ 入庫・出庫<br><small>準備中</small></button>
+  <button data-p="pYard">③ 入庫・出庫</button>
 </nav>
 
 <script src="lib/jsQR.js"></script>
 <script src="lib/zxing.js"></script>
 <script src="lib/shaken-parse.js"></script>
 <script src="lib/diag-local.js"></script>
+<script src="lib/yard-local.js"></script>
 <script src="v2.js"></script>
 </body>
 </html>
