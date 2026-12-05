@@ -26,6 +26,14 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--panel);
 nav button{flex:1;border:0;background:none;padding:12px 0;font-size:13px;font-weight:700;color:var(--dim)}
 nav button.on{color:var(--main)}
 nav button:disabled{opacity:.45}
+.res summary{cursor:pointer;list-style:none}
+.res summary::-webkit-details-marker{display:none}
+.res h3{font-size:15px;display:inline}
+.res summary::after{content:" ▼";font-size:11px;color:var(--dim)}
+.res[open] summary::after{content:" ▲"}
+.res ul,.res ol{padding-left:1.3em;font-size:14px;line-height:1.6}
+.res .lbl{font-size:12px;color:var(--dim);margin-top:8px}
+textarea{width:100%;min-height:6em;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;font-family:inherit;margin-bottom:10px}
 #hist li{list-style:none;padding:8px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
 </style>
 </head>
@@ -53,15 +61,28 @@ nav button:disabled{opacity:.45}
   </div>
 </section>
 
+<section id="pDiag" hidden>
+  <div class="card">
+    <p class="sub" id="diagCar">車検証を読むと、その車の持病も一緒に探せます。</p>
+  </div>
+  <div class="card">
+    <label for="diagText" class="sub">故障コードか症状</label>
+    <textarea id="diagText" placeholder="例：P0011、アイドリングで白煙、ブレーキ鳴き"></textarea>
+    <button class="btn" id="bDiag">診断する</button>
+  </div>
+  <div id="diagOut" aria-live="polite"></div>
+</section>
+
 <nav>
-  <button class="on">① 車検証</button>
-  <button disabled>② 故障診断<br><small>準備中</small></button>
+  <button class="on" data-p="pScan">① 車検証</button>
+  <button data-p="pDiag">② 故障診断</button>
   <button disabled>③ 入庫・出庫<br><small>準備中</small></button>
 </nav>
 
 <script src="lib/jsQR.js"></script>
 <script src="lib/zxing.js"></script>
 <script src="lib/shaken-parse.js"></script>
+<script src="lib/diag-local.js"></script>
 <script src="v2.js"></script>
 </body>
 </html>

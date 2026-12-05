@@ -106,3 +106,47 @@ $("hist").onclick = e => {
   show(car); try { localStorage.setItem("v2car", JSON.stringify(car)); } catch (e) {}
 };
 drawHist();
+
+/* ② 故障診断：手元の辞書（故障コード・症状・車種の持病）で照らし合わせる。ログインなしで動く */
+const esc = s => String(s == null ? "" : s).replace(/[<&>"]/g, c => ({ "<": "&lt;", "&": "&amp;", ">": "&gt;", '"': "&quot;" }[c]));
+let DIAG_DB = null;
+async function diagDB() {
+  if (!DIAG_DB) {
+    const [dtc, sym, veh] = await Promise.all(["db/dtc.json", "db/symptoms.json", "db/vehicles.json"].map(u => fetch(u).then(r => r.json())));
+    DIAG_DB = { dtc, symptoms: sym.symptoms || [], vehicles: veh.vehicles || [] };
+  }
+  return DIAG_DB;
+}
+function curCar() { try { return JSON.parse(localStorage.getItem("v2car") || "null"); } catch (e) { return null; } }
+const list = (a, tag = "ul") => a && a.length ? `<${tag}>${a.map(x => `<li>${esc(x)}</li>`).join("")}</${tag}>` : "";
+/* 現場でスクロールを減らすため、2枚目からは閉じておく */
+function block(title, causes, checks) {
+  return `<details class="card res"><summary><h3>${esc(title)}</h3></summary>` +
+    (causes && causes.length ? `<p class="lbl">考えられる原因</p>${list(causes)}` : "") +
+    (checks && checks.length ? `<p class="lbl">確かめ方（この順で）</p>${list(checks, "ol")}` : "") + `</details>`;
+}
+$("bDiag").onclick = async () => {
+  const text = $("diagText").value.trim(), out = $("diagOut");
+  if (!text) { out.innerHTML = '<div class="card">故障コードか症状を書いてください。</div>'; return; }
+  out.innerHTML = '<div class="card">照らし合わせています…</div>';
+  let r;
+  try { const car = curCar(); r = DiagLocal.diagnose(text, car && car.type, await diagDB()); }
+  catch (e) { out.innerHTML = '<div class="card warn">辞書を読めませんでした。電波のよい所でもう一度押してください。</div>'; return; }
+  let html = "";
+  if (r.vehicle && r.vehicle.matched.length) html += block(`この車（${r.vehicle.name}）の持病に近いもの`, r.vehicle.matched, null);
+  r.dtcs.forEach(d => { html += block(`${d.code}　${d.name}`, d.causes, d.checks); });
+  r.symptoms.slice(0, 5).forEach(s => { html += block(`症状：${s.name}`, s.causes, s.checks); });
+  if (r.vehicle && !r.vehicle.matched.length && r.vehicle.all.length) html += block(`参考：${r.vehicle.name}の持病`, r.vehicle.all, null);
+  html = html.replace("<details class=\"card res\">", "<details class=\"card res\" open>");   // 1枚目は開く
+  out.innerHTML = html || '<div class="card">当てはまるものがありません。別の言葉（例：異音、オイル漏れ）か故障コードで書いてください。</div>';
+};
+function showPane(id) {
+  document.querySelectorAll("body > section").forEach(s => { s.hidden = s.id !== id; });
+  document.querySelectorAll("nav button[data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === id));
+  if (id === "pDiag") {
+    stop();   // 診断に移ったらカメラを止める
+    const car = curCar();
+    $("diagCar").textContent = car ? `診断する車：${[car.plate, car.type].filter(Boolean).join("　")}` : "車検証を読むと、その車の持病も一緒に探せます。";
+  }
+}
+document.querySelector("nav").onclick = e => { const b = e.target.closest("button[data-p]"); if (b) showPane(b.dataset.p); };
