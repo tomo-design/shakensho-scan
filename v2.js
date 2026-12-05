@@ -140,11 +140,45 @@ $("bDiag").onclick = async () => {
   html = html.replace("<details class=\"card res\">", "<details class=\"card res\" open>");   // 1枚目は開く
   out.innerHTML = html || '<div class="card">当てはまるものがありません。別の言葉（例：異音、オイル漏れ）か故障コードで書いてください。</div>';
 };
+/* ③ 入庫・出庫：今のアプリと同じ区分（車検・点検・修理・板金）と進み方（入庫→作業中→完了→引渡待→出庫） */
+let yardKind = "車検";
+function loadYard() { try { return JSON.parse(localStorage.getItem("v2yard") || "[]"); } catch (e) { return []; } }
+function saveYard(l) { try { localStorage.setItem("v2yard", JSON.stringify(l)); } catch (e) {} drawYard(); }
+function drawYard() {
+  const car = curCar(), now = Date.now(), { inside, out } = YardLocal.split(loadYard());
+  $("yardCar").innerHTML = car ? `入庫する車：${esc([car.plate, car.type].filter(Boolean).join("　"))}` : '<button class="btn sub2" id="bGoScan">先に①で車検証を読む</button>';
+  $("bIn").disabled = !car;
+  $("kinds").innerHTML = YardLocal.KINDS.map(k => `<button data-k="${k}" class="${k === yardKind ? "on" : ""}">${k}</button>`).join("");
+  $("yardCount").textContent = `いま入庫中：${inside.length}台`;
+  $("yardList").innerHTML = inside.map(x => {
+    const last = x.status === "引渡待", i = YardLocal.STEPS.indexOf(x.status);
+    return `<div class="card"><div class="yrow"><b>${esc(x.plate || x.type)}</b><span class="chip s${esc(x.status)}">${esc(x.status)}</span></div>` +
+      `<p class="sub">${esc(x.kind)}・<span${YardLocal.days(x.inAt, now) >= 7 ? ' class="warn"' : ""}>入庫から${YardLocal.days(x.inAt, now)}日</span>${x.plate && x.type ? "・" + esc(x.type) : ""}</p>` +
+      `<div class="ybtns">${i > 0 ? `<button class="btn sub2" data-a="back" data-id="${x.id}">戻す</button>` : ""}` +
+      `<button class="btn" data-a="${last ? "out" : "next"}" data-id="${x.id}">${last ? "出庫する" : "「" + YardLocal.STEPS[i + 1] + "」にする"}</button></div></div>`;
+  }).join("");
+  $("yardOutCard").hidden = !out.length;
+  $("yardOut").innerHTML = out.map(x => `<li>${fmt(new Date(x.outAt))}　${esc(x.plate || x.type)}（${esc(x.kind)}）</li>`).join("");
+}
+$("yardCar").onclick = e => { if (e.target.id === "bGoScan") showPane("pScan"); };
+$("kinds").onclick = e => { const b = e.target.closest("button[data-k]"); if (b) { yardKind = b.dataset.k; drawYard(); } };
+$("bIn").onclick = () => {
+  const car = curCar(), before = loadYard(), after = YardLocal.checkIn(before, car, yardKind, Date.now());
+  if (after === before) { alert("この車はもう入庫中です。"); return; }
+  saveYard(after);
+};
+$("yardList").onclick = e => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const l = loadYard(), id = b.dataset.id, a = b.dataset.a;
+  if (a === "out" && !confirm("出庫しますか？")) return;
+  saveYard(a === "next" ? YardLocal.next(l, id) : a === "back" ? YardLocal.back(l, id) : YardLocal.checkOut(l, id, Date.now()));
+};
 function showPane(id) {
   document.querySelectorAll("body > section").forEach(s => { s.hidden = s.id !== id; });
   document.querySelectorAll("nav button[data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === id));
+  if (id !== "pScan") stop();   // ①を離れたらカメラを止める
+  if (id === "pYard") drawYard();
   if (id === "pDiag") {
-    stop();   // 診断に移ったらカメラを止める
     const car = curCar();
     $("diagCar").textContent = car ? `診断する車：${[car.plate, car.type].filter(Boolean).join("　")}` : "車検証を読むと、その車の持病も一緒に探せます。";
   }
