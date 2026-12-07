@@ -2566,7 +2566,7 @@ ${SNS_HUMAN}`;
           s = !c.recruitUrl ? "⚠ 登録ページのURLが未設定のため、募集メールは送られません"
             : c.rampStart ? "段階的に増やしています：" + (w + 1) + "週目・1日最大" + caps[w] + "通（4週目から400通）"
             : "最初の送信から1日50通で始め、週ごとに倍にします（最大400通）";
-          if (c.brakeLastCheck) s += "／直近7日：送信" + (c.brakeSent7 || 0) + "・届かず" + (c.brakeBounced7 || 0) + "・迷惑メールの報告" + (c.brakeSpam7 || 0) + (c.brakeSgOk === false ? "（SendGridの数字を読めていません）" : "");
+          if (c.brakeLastCheck) s += "／直近7日：送信" + (c.brakeSent7 || 0) + "・届かず" + (c.brakeBounced7 || 0) + "・迷惑メールの報告" + (c.brakeSpam7 || 0) + (c.brakeSgOk === false ? "（Brevoの数字を読めていません）" : "");
           if (c.brakeTripped) s = "⛔ 自動ブレーキで止まっています：" + (c.brakeReason || "");
         }
         $("brakeStat").textContent = s;

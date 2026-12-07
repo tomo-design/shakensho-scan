@@ -2203,16 +2203,19 @@ exports.recruitDaily = functions.region(REGION).runWith({ timeoutSeconds: 120, m
     // 登録の数（mitsumori 関数が mitsumoriShops に書く。registeredAt は ISO の文字列）。2026-12-01 社長「送った数・登録の数を毎朝」
     let regDay = -1, regTotal = -1;
     try { regDay = (await db.collection("mitsumoriShops").where("registeredAt", ">=", new Date(since).toISOString()).count().get()).data().count; } catch (e) { console.warn("recruitDaily 登録", e.message); }
-    try { regTotal = (await db.collection("mitsumoriShops").where("cancelled", "==", false).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計登録", e.message); }
+    let regNames = [];
+    try { const rs = await db.collection("mitsumoriShops").where("cancelled", "==", false).select("name").get(); regTotal = rs.size; regNames = rs.docs.map((d) => String(d.get("name") || "").trim()).filter(Boolean); } catch (e) { console.warn("recruitDaily 累計登録", e.message); }
     const day = pure.jstDay(Date.now());
     const text = [
       "協力工場の募集の数字（" + day + " 4:55 時点・過去24時間）",
       "送信：" + sent + "通",
-      "登録：" + (regDay < 0 ? "不明" : regDay + "社") + "（累計" + (regTotal < 0 ? "不明" : regTotal + "社") + "・解除をのぞく）",
+      "登録（過去24時間）：" + (regDay < 0 ? "不明" : regDay + "社"),
       "登録ページへのクリック：" + clSnap.size + "回・" + names.length + "社",
       "クリックした工場：" + (names.length ? names.slice(0, 30).join("、") : "なし"),
       "メールを送った工場：" + (sentNames.length ? sentNames.slice(0, 400).join("、") : "なし"),
-      "累計：送信" + (totalSent < 0 ? "不明" : totalSent + "通") + "・クリックした工場" + (totalClicked < 0 ? "不明" : totalClicked + "社"),
+      "累計：送信" + (totalSent < 0 ? "不明" : totalSent + "通") + "・クリックした工場" + (totalClicked < 0 ? "不明" : totalClicked + "社") + "・登録した工場" + (regTotal < 0 ? "不明" : regTotal + "社（解除をのぞく）"),
+      // クリックは募集メールのリンクだけを数える。フォーム営業や検索から来た登録はクリック0のまま増える
+      "登録した工場：" + (regNames.length ? regNames.slice(0, 50).join("、") : "なし"),
       "1日の上限：" + rampCap(conf) + "通" + (conf.brakeTripped ? "（自動ブレーキで停止中：" + (conf.brakeReason || "") + "）" : ""),
       "※クリック数には、メールの安全確認の自動アクセスが混じることがあります",
     ].join("\n");
@@ -2275,7 +2278,7 @@ exports.autoResearch = functions.region(REGION).runWith({ timeoutSeconds: 540, m
 /* 協力工場の募集（見積もり代行の受け皿）。salesConfig/main.campaign="recruit" のときは、メカノAIアプリの案内を送らず、募集の文面だけを送る。
    ・登録ページのURL(recruitUrl)が無いときは1通も送らない（受け皿が先）
    ・増やし方：最初に送った日(rampStart)から 1週目50通・2週目100通・3週目200通・4週目から400通／日（dripPerDay がそれより小さければ dripPerDay）
-   ・自動ブレーキ：直近7日の送信に対して、SendGridの「届かなかった」が5%を超えた、または迷惑メールの報告が3件以上・0.3%超（200通以上のとき）
+   ・自動ブレーキ：直近7日の送信に対して、Brevoの「届かなかった」が5%を超えた、または迷惑メールの報告が3件以上・0.3%超（200通以上のとき）
      → 自動送信を止めて(brakeTripped)運営に知らせる。解除は営業コンソールのボタンから
    ・FAXは募集用の文面ができるまで送らない（faxSend 側で止める） */
 const RAMP_CAPS = [50, 100, 200, 400];
@@ -2284,17 +2287,6 @@ function rampCap(conf) {
   if (!st) return RAMP_CAPS[0];
   const w = Math.floor((Date.now() - st) / (7 * 86400000));
   return RAMP_CAPS[Math.min(Math.max(w, 0), RAMP_CAPS.length - 1)];
-}
-// SendGrid の止められたアドレスの数（bounces / blocks / invalid_emails / spam_reports）。読めなければ null
-async function sgSuppressCount(kind, sinceSec) {
-  const key = cfg().sendgrid.key;
-  if (!key) return null;
-  try {
-    const r = await fetch("https://api.sendgrid.com/v3/suppression/" + kind + "?start_time=" + sinceSec + "&limit=500", { headers: { Authorization: "Bearer " + key } });
-    if (!r.ok) { console.warn("SendGrid " + kind + " を読めません: " + r.status); return null; }
-    const j = await r.json();
-    return Array.isArray(j) ? j.length : null;
-  } catch (e) { console.warn("SendGrid " + kind + " を読めません", e.message); return null; }
 }
 // Brevo の直近7日の「届かなかった」と「迷惑メールの報告」。Brevo 以外のメールも含む（多めに数える側）。読めなければ null
 async function brevoBrakeCounts() {
@@ -2311,17 +2303,13 @@ async function checkBrake(db) {
   const since = Date.now() - 7 * 86400000;
   const sentSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("email").get();
   const sent7 = sentSnap.docs.filter((d) => d.get("email")).length;
-  const sinceSec = Math.floor(since / 1000);
-  // 送信は Brevo に切り替えた（2026-12-03）。切り替え前の7日分は SendGrid に残るので、両方を足す
-  const [counts, bv] = await Promise.all([
-    Promise.all(["bounces", "blocks", "invalid_emails", "spam_reports"].map((k) => sgSuppressCount(k, sinceSec))),
-    brevoBrakeCounts(),
-  ]);
-  const bounced = (counts[0] || 0) + (counts[1] || 0) + (counts[2] || 0) + (bv ? bv.bounced : 0), spam = (counts[3] || 0) + (bv ? bv.spam : 0);
+  // 送信は 2026-12-03 から全部 Brevo。SendGrid の鍵は止めたアドレスを読めない（403）ので見ない（2026-12-08）
+  const bv = await brevoBrakeCounts();
+  const bounced = bv ? bv.bounced : 0, spam = bv ? bv.spam : 0;
   let reason = "";
   if (sent7 >= 50 && bounced / sent7 > 0.05) reason = "届かなかったメールが" + Math.round(bounced / sent7 * 100) + "%（直近7日 " + bounced + "／" + sent7 + "通）";
   else if (spam >= 3 || (sent7 >= 200 && spam / sent7 > 0.003)) reason = "迷惑メールの報告が" + spam + "件（直近7日 " + sent7 + "通）";
-  return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: counts.some((x) => x != null) || !!bv };
+  return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: !!bv };
 }
 const RECRUIT_SUBJECT = "【協力工場の募集】修理の見積もり依頼をお届けします（登録無料）";
 // 募集メールの差出人名。アプリ(メカノAI)の案内と分けて、運営元の名前で送る（社長 2026-12-03）
