@@ -9,6 +9,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<style>/* 2026-12-03 社長「この2列を1列に」：スマホで最後の1〜3文字だけ次の行に落ちないように。日本語は文節で折り返し、段落の最後の行を短くしない（対応していないブラウザは今まで通り） */
+body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</style>
 </head>
 <body>
 
@@ -222,6 +224,9 @@
         <div class="field" style="margin:0 0 6px">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
             <input type="checkbox" id="arEnabled" style="width:auto"> <b>🤖 自動リサーチを有効にする（毎朝9:00）</b>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px">
+            <input type="checkbox" id="arPaid" style="width:auto"> <b>💴 無料の検索が使えない日は、有料の検索を使う（1地域1回まで）</b>
           </label>
         </div>
         <p class="vsub" style="margin:0 0 10px">指定した地域・業種を毎朝自動で検索し、連絡手段（メール／フォーム／FAX）のある<b>新規</b>候補だけを見込み客に自動追加します。メールがある先は、その後「毎朝ドリップ送信」で少量ずつ自動送信（送信の有効化は一括作成タブ）。既存の見込み客と重複する先は自動で除外します。</p>
@@ -475,6 +480,13 @@
         </div>
         <p id="brakeStat" class="vsub" style="margin:8px 0 0"></p>
         <div class="panel-actions"><button id="btnBrakeReset" class="btn btn-sm" hidden>自動ブレーキを解除</button></div>
+      </div>
+
+      <div class="panel" id="shopPanel">
+        <b>🏭 登録した協力工場（ミツカルAI）</b>
+        <p class="vsub" style="margin:4px 0 10px">協力工場の登録ページから登録した工場です。新しい順。「どこから」は、募集メール（mail など）か、登録ページの前に見ていたサイトです。</p>
+        <div id="shopList" class="muted">読み込み中…</div>
+        <div class="panel-actions"><button id="btnShopReload" class="btn btn-sm">読み直す</button><span id="shopStat" class="muted"></span></div>
       </div>
 
       <div class="panel" id="trialPanel">

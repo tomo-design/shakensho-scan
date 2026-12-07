@@ -259,18 +259,32 @@ const cfg = () => ({
     notify: process.env.INQUIRY_NOTIFY || "cablueie.123@gmail.com",
     // 返信の受け口(SendGrid Inbound Parse用サブドメインのアドレス)。未設定ならnotify(Gmail)へ返信が届く従来動作。
     reply: process.env.REPLY_INBOUND || "",
+    // あれば送信は Brevo で行う（SendGrid の無料枠切れ 2026-12-03）。受信(Inbound Parse)は SendGrid のまま
+    brevoKey: process.env.BREVO_API_KEY || "",
   },
 });
 // 送信メールの Reply-To。Inbound Parse用アドレスがあればそちら(=AI自動返信の受け口)、無ければ運営Gmail。
 const replyAddr = () => cfg().sendgrid.reply || cfg().sendgrid.notify;
-/* SendGrid でメール送信(依存ライブラリ不要・HTTP API直叩き)。成功でtrue。 */
-async function sendMail(to, subject, text, replyTo) {
+/* SendGrid でメール送信(依存ライブラリ不要・HTTP API直叩き)。成功でtrue。fromName を渡すと差出人名をそれにする */
+async function sendMail(to, subject, text, replyTo, fromName) {
   const sg = cfg().sendgrid;
+  const name = fromName || sg.fromName;
+  if (sg.brevoKey && sg.from) {
+    try {
+      const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": sg.brevoKey, "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(pure.brevoMailBody(sg.from, name, to, subject, text, replyTo)),
+      });
+      if (!r.ok) { console.error("Brevo送信失敗", r.status, await r.text().catch(() => "")); return false; }
+      return true;
+    } catch (e) { console.error("Brevo例外", e); return false; }
+  }
   if (!sg.key || !sg.from) { console.error("SendGrid未設定のため送信スキップ"); return false; }
   try {
     const body = {
       personalizations: [{ to: [{ email: to }] }],
-      from: { email: sg.from, name: sg.fromName },
+      from: { email: sg.from, name: name },
       subject: subject,
       content: [{ type: "text/plain", value: text }],
     };
@@ -2233,7 +2247,7 @@ exports.autoResearch = functions.region(REGION).runWith({ timeoutSeconds: 540, m
     let added = 0;
     for (const area of areas) {
       let cands = [];
-      try { cands = await researchCandidates(area, kind, perRun, existNames); }
+      try { cands = await researchCandidates(area, kind, perRun, existNames, conf.arPaid === true); }
       catch (e) { console.error("autoResearch検索エラー", area, e.message); continue; }
       for (const c of cands) {
         if (existSet.has(norm(c.company))) continue;
@@ -2282,19 +2296,36 @@ async function sgSuppressCount(kind, sinceSec) {
     return Array.isArray(j) ? j.length : null;
   } catch (e) { console.warn("SendGrid " + kind + " を読めません", e.message); return null; }
 }
+// Brevo の直近7日の「届かなかった」と「迷惑メールの報告」。Brevo 以外のメールも含む（多めに数える側）。読めなければ null
+async function brevoBrakeCounts() {
+  const key = cfg().sendgrid.brevoKey;
+  if (!key) return null;
+  try {
+    const r = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=7", { headers: { "api-key": key, "Accept": "application/json" } });
+    if (!r.ok) { console.warn("Brevo の集計を読めません: " + r.status); return null; }
+    const j = await r.json();
+    return { bounced: (j.hardBounces || 0) + (j.blocked || 0) + (j.invalid || 0), spam: j.spamReports || 0 };
+  } catch (e) { console.warn("Brevo の集計を読めません", e.message); return null; }
+}
 async function checkBrake(db) {
   const since = Date.now() - 7 * 86400000;
   const sentSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("email").get();
   const sent7 = sentSnap.docs.filter((d) => d.get("email")).length;
   const sinceSec = Math.floor(since / 1000);
-  const counts = await Promise.all(["bounces", "blocks", "invalid_emails", "spam_reports"].map((k) => sgSuppressCount(k, sinceSec)));
-  const bounced = (counts[0] || 0) + (counts[1] || 0) + (counts[2] || 0), spam = counts[3] || 0;
+  // 送信は Brevo に切り替えた（2026-12-03）。切り替え前の7日分は SendGrid に残るので、両方を足す
+  const [counts, bv] = await Promise.all([
+    Promise.all(["bounces", "blocks", "invalid_emails", "spam_reports"].map((k) => sgSuppressCount(k, sinceSec))),
+    brevoBrakeCounts(),
+  ]);
+  const bounced = (counts[0] || 0) + (counts[1] || 0) + (counts[2] || 0) + (bv ? bv.bounced : 0), spam = (counts[3] || 0) + (bv ? bv.spam : 0);
   let reason = "";
   if (sent7 >= 50 && bounced / sent7 > 0.05) reason = "届かなかったメールが" + Math.round(bounced / sent7 * 100) + "%（直近7日 " + bounced + "／" + sent7 + "通）";
   else if (spam >= 3 || (sent7 >= 200 && spam / sent7 > 0.003)) reason = "迷惑メールの報告が" + spam + "件（直近7日 " + sent7 + "通）";
-  return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: counts.some((x) => x != null) };
+  return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: counts.some((x) => x != null) || !!bv };
 }
 const RECRUIT_SUBJECT = "【協力工場の募集】修理の見積もり依頼をお届けします（登録無料）";
+// 募集メールの差出人名。アプリ(メカノAI)の案内と分けて、運営元の名前で送る（社長 2026-12-03）
+const RECRUIT_FROM_NAME = "Cablueie";
 const RECRUIT_SIGN = "――――――――――――\n" +
   "ミツカルAI／中江智広\n" +
   "（運営：Cablueie）\n" +
@@ -2389,7 +2420,7 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
       const optout = "――――――――――――\n本メールは、貴社が公開されている連絡先へ" + (recruit ? "見積もり依頼をお届けする協力工場の募集" : "整備業向けツール") + "のご案内としてお送りしています。\n今後の配信を希望されない場合は本メールに「配信停止」とご返信いただくか、次のリンクからお手続きください（以後お送りしません）。\n配信停止：" + unsubUrl;
       const text = body + "\n\n" + optout + "\n\n" + (recruit ? RECRUIT_SIGN : MAIL_SIGN);
       const subject = recruit ? RECRUIT_SUBJECT : "整備現場の“調べ物”を減らすツールのご案内（メカノAI）";
-      const ok = await sendMail(email, subject, text, replyAddr());
+      const ok = await sendMail(email, subject, text, replyAddr(), recruit ? RECRUIT_FROM_NAME : "");
       if (ok) {
         await doc.ref.set({ status: "アプローチ中", approachedAt: Date.now(), updatedAt: Date.now() }, { merge: true });
         await db.collection("salesOutbound").add({ leadId: doc.id, company: l.company || "", email: email, subject: subject, body: text, ts: Date.now() });
@@ -3033,7 +3064,9 @@ async function genOmniVideo({ prompt, previousId, aspectRatio, resolution }) {
 
 // 店舗リサーチの中核(公開情報のみ・検索グラウンディング)。手動アクションと自動スケジュールで共用。
 // 返り値: {company,area,kind,phone,fax,email,formUrl,source,note} の配列(店名と出典URL必須・捏造は除外)。
-async function researchCandidates(area, kind, count, excludeNames) {
+/* allowPaid: 無料キーの検索が全部だめ(2026-12 時点、無料枠の検索グラウンディングは全キー 429)のときだけ、
+   有料キーで1回だけ検索する。salesConfig/main.arPaid === true のときだけ true にする(既定は使わない)。 */
+async function researchCandidates(area, kind, count, excludeNames, allowPaid) {
   area = String(area || "").trim().slice(0, 80);
   kind = String(kind || "整備工場").trim().slice(0, 40);
   count = Math.min(Math.max(parseInt(count, 10) || 10, 1), 20);
@@ -3069,7 +3102,9 @@ ${excludeBlock}
     const start = Math.floor(Math.random() * freeKeys.length);
     for (let i = 0; i < freeKeys.length; i++) { rout = await callGeminiModels(freeKeys[(start + i) % freeKeys.length], models, rparts, "flash", true, 8192); if (!rout.failed) break; }
   }
-  if (rout.failed) throw new Error("AIが混みあっています。");
+  const paidKey = cfg().geminiPaid && cfg().geminiPaid.key;
+  if (rout.failed && allowPaid && paidKey) rout = await callGeminiModels(paidKey, models, rparts, "flash", true, 8192);
+  if (rout.failed) throw new Error(rout.quota ? "無料の検索の枠がありません（有料の検索を使う設定が切）。" : "AIが混みあっています。");
   let rtext = String(rout.text || "").trim();
   let arr = [];
   try { const m = rtext.match(/\[[\s\S]*\]/); arr = JSON.parse(m ? m[0] : rtext); } catch (e) { arr = []; }
@@ -3129,13 +3164,19 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
   }
 
   // ---- 自動送信(ドリップ)の設定 ----
+  // ---- 登録した協力工場の一覧（kojo.html → mitsumori 関数が mitsumoriShops に保存）。2026-12-04 社長「確認して、なければ作って」 ----
+  if (action === "listShops") {
+    const snap = await db.collection("mitsumoriShops").orderBy("registeredAt", "desc").limit(300).get();
+    return res.json({ shops: snap.docs.map((d) => { const s = d.data(); return { id: d.id, name: s.name || "", registeredAt: s.registeredAt || "", src: s.src || "", ref: s.ref || "", cancelled: !!s.cancelled }; }) });
+  }
+
   if (action === "getConfig") {
     const c = (await db.collection("salesConfig").doc("main").get()).data() || {};
     const sgReady = !!(cfg().sendgrid.key && cfg().sendgrid.from);
     return res.json({
       config: {
         dripEnabled: !!c.dripEnabled, dripPerDay: c.dripPerDay || 3,
-        arEnabled: !!c.arEnabled, arAreas: c.arAreas || "", arKind: c.arKind || "整備工場", arPerRun: c.arPerRun || 10,
+        arEnabled: !!c.arEnabled, arPaid: c.arPaid === true, arAreas: c.arAreas || "", arKind: c.arKind || "整備工場", arPerRun: c.arPerRun || 10,
         arLastRun: c.arLastRun || 0, arLastAdded: typeof c.arLastAdded === "number" ? c.arLastAdded : null,
         faxEnabled: !!c.faxEnabled, faxPerDay: c.faxPerDay || 3, faxToAddr: c.faxToAddr || "",
         faxLastRun: c.faxLastRun || 0, faxLastSent: typeof c.faxLastSent === "number" ? c.faxLastSent : null,
@@ -3157,6 +3198,7 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
     if ("recruitUrl" in c) { const u = String(c.recruitUrl || "").trim().slice(0, 300); patch.recruitUrl = /^https:\/\/[^\s"<>]+$/.test(u) ? u : ""; }
     if (c.brakeReset) { patch.brakeTripped = false; patch.brakeReason = ""; }
     if ("arEnabled" in c) patch.arEnabled = !!c.arEnabled;
+    if ("arPaid" in c) patch.arPaid = !!c.arPaid;   // 無料の検索が全部だめな日だけ、有料キーで1地域1回探す（2026-12-04 社長「使う」）
     if ("arAreas" in c) patch.arAreas = String(c.arAreas || "").slice(0, 6000);
     if ("arAreasPerDay" in c) patch.arAreasPerDay = Math.min(Math.max(parseInt(c.arAreasPerDay, 10) || 3, 1), 10);
     if ("arKind" in c) patch.arKind = String(c.arKind || "整備工場").slice(0, 40);
@@ -3283,7 +3325,8 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
   if (action === "research") {
     if (!String(data.area || "").trim()) return res.status(400).json({ error: "地域(都道府県・市区町村など)を入力してください。" });
     try {
-      const candidates = await researchCandidates(data.area, data.kind, data.count, data.exclude);
+      const sc = (await db.collection("salesConfig").doc("main").get()).data() || {};
+      const candidates = await researchCandidates(data.area, data.kind, data.count, data.exclude, sc.arPaid === true);
       return res.json({ candidates: candidates, found: candidates.length });
     } catch (e) { return res.status(503).json({ error: e.message || "リサーチに失敗しました。" }); }
   }
@@ -4019,12 +4062,12 @@ exports.kojoReply = functions.region(REGION).firestore.document("mitsumoriShops/
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return null;
   const at = new Date(d.registeredAt || Date.now()).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
   const text = (d.person || "ご担当者") + " 様（" + (d.name || "") + "）\n\n"
-    + "見積もり代行 ミツカルAIの協力工場にご登録いただき、ありがとうございます。登録を受け付けました。\n\n"
-    + "【受付番号】" + ctx.params.id + "\n【受付日時】" + at + "\n【工場名】" + (d.name || "") + "\n【AIがおかけする電話】" + (d.phone || "") + "\n"
+    + "見積もり代行 ミツカルAIの協力工場にご登録いただき、ありがとうございます。登録を受け付けました。\n見積もりのご依頼は、このメールアドレスにお届けします（お電話は、メールで連絡が取れないときだけです）。\n\n"
+    + "【受付番号】" + ctx.params.id + "\n【受付日時】" + at + "\n【工場名】" + (d.name || "") + "\n【工場の電話番号】" + (d.phone || "") + "\n"
     + "【対応できる作業】" + [...(d.works || []), d.worksOther].filter(Boolean).join("、") + "\n【営業時間】" + (d.hours || "") + "\n\n"
-    + "登録は無料です。解除はいつでもできます（受付画面に出た解除リンクから、またはこのメールに「解除」と返信してください）。\n"
+    + "登録とお届けは無料です。解除はいつでもできます（受付画面に出た解除リンクから、またはこのメールに「解除」と返信してください）。\n"
     + "お心当たりがない場合は、このメールに返信してお知らせください。\n\n見積もり代行 ミツカルAI（運営：Cablueie）";
-  const ok = await sendMail(to, "【ミツカルAI】協力工場の登録を受け付けました", text, replyAddr());
+  const ok = await sendMail(to, "【ミツカルAI】協力工場の登録を受け付けました", text, replyAddr(), RECRUIT_FROM_NAME);
   await snap.ref.update({ replyMail: ok ? "sent" : "failed", replyMailAt: new Date().toISOString() });
   return null;
 });
