@@ -6940,6 +6940,7 @@ async function fainesCall(name, payload) {
 }
 function renderFainesStat() {
   const el = $("fainesStat"); if (!el) return;
+  toggle("fainesShareRow", !!(fainesReady() && fainesSt && fainesSt.registered));   // 登録済みのときだけスイッチを出す
   if (!fainesReady()) { el.textContent = "会社のクラウド同期にログインすると登録できます。"; return; }
   const s = fainesSt;
   if (!s) { el.textContent = "確認中…"; return; }
@@ -6949,6 +6950,8 @@ function renderFainesStat() {
   else if (s.lastOk === false) t += " — 接続できませんでした" + (s.lastWhy ? "（" + s.lastWhy + "）" : "");
   if (s.lastAt) { try { t += " / 最終確認 " + new Date(s.lastAt).toLocaleString("ja-JP"); } catch (e) {} }
   el.textContent = t;
+  const sw = $("swFainesShare");
+  if (sw) { sw.classList.toggle("on", !!s.share); sw.setAttribute("aria-checked", s.share ? "true" : "false"); }
 }
 async function loadFainesSt() {
   if (!fainesReady()) { renderFainesStat(); return; }
@@ -6989,6 +6992,18 @@ $("btnFainesClear") && $("btnFainesClear").addEventListener("click", async () =>
   await fainesBusy("btnFainesClear", "消しています…", async () => {
     try { const r = await fainesCall("fainesClear"); fainesSt = (r && r.status) || { registered: false }; renderFainesStat(); }
     catch (e) { uiAlert("削除に失敗しました: " + (e.message || e)); }
+  });
+});
+$("swFainesShare") && $("swFainesShare").addEventListener("click", async () => {
+  const on = !(fainesSt && fainesSt.share);
+  if (on && !await uiConfirm("メンバーも自動でFAINESにログインできるようにします。\n\nログインのために、FAINESのパスワードがメンバーのスマホのブラウザを一瞬通ります。画面には出ませんが、詳しい人なら読み取れます。\n\nよろしいですか？")) return;
+  await fainesBusy("swFainesShare", "", async () => {
+    try {
+      const r = await fainesCall("fainesShare", { on: on });
+      fainesSt = (r && r.status) || fainesSt;
+      fgStatus = undefined; fgTicket = null;   // 手形を取り直す(OFFにしたら手元の手形も捨てる)
+      renderFainesStat();
+    } catch (e) { uiAlert("切り替えに失敗しました: " + (e.message || e)); }
   });
 });
 /* セクションを開いたときに初めて状態を取る(起動毎に問い合わせない) */
@@ -10750,6 +10765,7 @@ const FG_KINDS = {
   diag:  ["tech", "manual", "fuel"],      // 診断: 技術情報(不具合対策)が主役
 };
 let fgStatus;            // 登録されているか(1回だけ確かめて覚える)
+let fgTicket = null;     // メンバーの自動ログイン用の手形 {t, exp}(メモリにだけ持つ)
 const fgCache = {};      // 車両+用途ごとの結果(同じ車で何度も取りに行かない)
 const FG_MK = "ss_fainesMaker";   // この車のFAINESメーカー名(選んでもらったら覚える)
 function fgMakerName(k, v) {
@@ -10788,8 +10804,11 @@ function fgVehQ() {
 async function fgReady() {
   if (!fainesReady()) return false;
   if (fgStatus === undefined) {
-    try { const r = await fainesCall("fainesStatus"); fgStatus = !!(r && r.status && r.status.registered); }
-    catch (e) { fgStatus = false; }
+    try {
+      const r = await fainesCall("fainesStatus");
+      fgStatus = !!(r && r.status && r.status.registered);
+      fgTicket = (r && r.ticket) || null;   // 会社で「メンバーも自動でログイン」がONのときだけ来る
+    } catch (e) { fgStatus = false; }
     fainesSt = fainesSt || (fgStatus ? { registered: true } : null);
   }
   return !!fgStatus;
@@ -10867,11 +10886,23 @@ document.addEventListener("click", e => {
   if (!a || !a.getAttribute("href")) return;
   e.preventDefault();
   const url = a.getAttribute("href");
+  a.classList.add("fgSeen");   // 開いたものに印(どれを見たか分かるように)
+  // 自動ログイン: 手形とページをフォームで送り、サーバーの小さなページがFAINESへ入って開く(URLに手形を残さない)
+  if (fgTicket && fgTicket.exp > Date.now() + 60000) {
+    const f = document.createElement("form");
+    f.method = "POST"; f.action = "https://asia-northeast1-mecanoai.cloudfunctions.net/fainesGo";
+    f.target = "_blank"; f.rel = "noopener"; f.style.display = "none";
+    [["t", fgTicket.t], ["d", url]].forEach(([n, v]) => {
+      const i = document.createElement("input"); i.type = "hidden"; i.name = n; i.value = v; f.appendChild(i);
+    });
+    document.body.appendChild(f); f.submit(); f.remove();
+    return;
+  }
+  if (fgTicket) { fgTicket = null; fgStatus = undefined; fgReady(); }   // 手形切れ: 今回は普通に開き、次のために取り直す
   let w = null;
   try { w = window.open(url, "fainesWin", "noopener"); } catch (err) {}
   if (!w) { try { w = window.open(url, "_blank", "noopener"); } catch (err) {} }
   if (w && w.focus) { try { w.focus(); } catch (err) {} }
-  a.classList.add("fgSeen");   // 開いたものに印(どれを見たか分かるように)
 });
 /* 整備マニュアルの中を探す。見出しとURLだけ受け取り、節のページを開く。 */
 function fgWireSearch(wrap) {
@@ -11283,6 +11314,10 @@ const SUPPORT_KB = [
   "【ログインできない時】◆ID・パスワードは合っているのに、何も出ずにログイン画面へ戻る: そのIDの版(Works=法人版／Pocket=個人版)と、いま開いている側が違う可能性が高い。IDは版ごとに分かれていて、Pocket用IDでWorks側からは入れない(逆も同じ)。ログイン画面の Works ⇄ Pocket の切り替えを、そのIDの側に合わせてからログインする。新しいブラウザで開くと既定はWorksなので、Pocket用IDだとこれに当たりやすい。◆「ログイン中…」のまま進まない: 通信がこのアプリのデータベースへ届いていない。アプリ内ブラウザ(LINE等のアプリの中で開いた画面)では繋がらないことがあるので、Chrome / Safari で開き直すか、ホーム画面に追加したメカノAIから開く。ログインIDではなくメールアドレスでも試す。20秒たつと画面にも同じ案内が出る。◆ログインは通ったのに社内のデータが出ない: 登録端末の枠(無料2台)を超えている。設定→クラウド同期→登録端末 で使っていない端末を「解除」する。端末はブラウザごとに数えるので、同じスマホでもChromeとFirefoxは別の端末になる。",
   "【リコール・改善対策】車両を読み込むと、メンテタブの『リコール・改善対策の確認』で国土交通省の届出を型式で自動照合する(利用者の入力は不要)。届出ごとに車台番号が対象範囲かをこの端末の中だけで判定し『範囲内/範囲外/要確認』を表示(車台番号をサーバーへ送らない)。型式・車台番号はタップでコピーでき、メーカーのリコール検索ページに貼って『この車が対象か・実施済みか』まで確認できる。国土交通省サイトへの手動検索リンクは、自動照合ができなかった時だけ出る(照合済みなら二度手間なので出さない)。",
   "【FAINES連携(正式な整備情報)】設定→『FAINES連携』(代表管理者のみ)に会員番号とパスワードを登録すると、メンテ・診断・修理の各タブに『📘 FAINES（正式な整備情報）』が出る(修理タブは2026-12-05〜出していないので、メンテ諸元と故障診断の画面)。画面を開くと自動で、その車の 整備マニュアル／サービス・データ／技術情報 などの該当ページを探し、種類ごとに『この車にいちばん近い候補』を1つ出す(ほかの候補は『ほかの候補』を開くと出る)。タップでFAINESのそのページが開く。車種名と、車台番号の記号(例 LA650S)・型式で当てる。車台番号の頭の2文字(LA・MKなど)だけでは当てない(メーカー内の別の車に当たるため)。車種名がそのまま同じ標題があれば、名前が似ているだけの別の車(ムーヴとムーヴキャンバスなど)は出さない。★FAINESの中身(手順書・諸元・図)はメカノAIに取り込まない。著作権がメーカーにあるため、開くのも印刷もFAINESの画面で行う(手順書の印刷はFAINESの印刷機能から)。メーカーが特定できない車(トラックなど内蔵DBに無い車)は、最初の1回だけメーカーを選ぶと以後その車では覚える。標準作業点数表は意図的に扱っていない。FAINESにログインしていない端末で開いても、ログイン後にそのページへ進む。登録していない店舗にはこの欄自体が出ない。" +
+  "FAINESは各社が日整連と別途契約して受け取ったID(会員番号)を登録して使う。メカノAIの契約には含まれない。登録したIDはその会社のメンバーだけが使え、ほかの会社からは使えない。" +
+  "設定→FAINES連携の『メンバーも自動でログイン』(代表管理者だけが切り替えられる。最初はOFF)をONにすると、メンバーはIDとパスワードを打たずに、リンクを押すだけでログイン済みのFAINESが開く。" +
+  "その代わり、ログインのためにパスワードがメンバーのスマホのブラウザを一瞬通る(画面には出ないが詳しい人なら読み取れる)。メンバーを外す・スイッチを切ると、その場で自動ログインできなくなる。辞めた人がいたらFAINESのパスワードを変えて登録し直す。" +
+  "自動ログインで開いたのにFAINESのログイン画面やアクセス拒否が出たら、メカノAIに戻って同じリンクをもう一度押す(やり方を切り替えて開き直す)。" +
   "整備マニュアルはその型式の書目ページまで直行する(v787〜)。メーカーによって作りが2通りある。" +
   "表紙に書目が並ぶ作り(日野など)は『この整備マニュアルの中身』として編(シャシ、エンジン、故障診断 等)を並べ、タップでその編を開く。" +
   "全章が1つの目次になっている作り(いすゞなど)は『この整備マニュアルの中を探す』欄が出る。部品名を入れるとその節(例 リヤアクスルシャフト 取り付け)を探して直接開く。リヤ/リアや全半角の揺れは吸収する。" +
