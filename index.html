@@ -230,17 +230,6 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
     <!-- 前回からの申し送り。車両を読み込んだ全員に出す(担当が替わっても見落とさないため) -->
     <section class="vhCard vhHo hidden" id="vhHandover"></section>
 
-    <!-- カルテ画面は出さないので、申し送りはここで書く(保存先はカルテと同じ) -->
-    <section class="vhCard" id="hoAdd">
-      <h2 class="vhCardTtl">🔔 次回への申し送りを書く</h2>
-      <textarea id="hoText" rows="2" placeholder="例: 次回車検時にブレーキホース交換（ひび割れ）"></textarea>
-      <div class="hoAddRow">
-        <input type="text" id="hoStaff" placeholder="担当者（任意）">
-        <button type="button" id="btnHoSave">保存</button>
-      </div>
-      <div class="hint">次にこの車を読み込んだ人の画面に必ず出ます。対応が済むまで消えません。</div>
-    </section>
-
     <section class="vhCard" id="vhInfo">
       <h2 class="vhCardTtl">車両情報</h2>
       <dl class="vhSpecs">
@@ -297,6 +286,16 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
         <button class="actCard" id="btnGoKarte" type="button"><span class="actIco green">📋</span><span class="actTtl">整備カルテ</span><span class="actSub">作業記録・社内共有・写真で入力</span></button>
       </div>
       <section class="vhCard vhMemo hidden" id="vhMemo"></section>
+      <!-- 作業の最後に書くものなので、作業の入口(メンテ・診断)と今回の申し送りの下に置く。保存先はカルテと同じ -->
+      <section class="vhCard" id="hoAdd">
+        <h2 class="vhCardTtl">🔔 次回への申し送りを書く</h2>
+        <textarea id="hoText" rows="2" placeholder="例: 次回車検時にブレーキホース交換（ひび割れ）"></textarea>
+        <div class="hoAddRow">
+          <input type="text" id="hoStaff" placeholder="担当者（任意）">
+          <button type="button" id="btnHoSave">保存</button>
+        </div>
+        <div class="hint">次にこの車を読み込んだ人の画面に必ず出ます。対応が済むまで消えません。</div>
+      </section>
     </div>
 
   </div>
