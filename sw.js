@@ -1,6 +1,6 @@
 "use strict";
 /* Service Worker — オフライン動作(アプリシェル + 車両DBキャッシュ) */
-const CACHE = "shaken-scan-v787";
+const CACHE = "shaken-scan-v788";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -25,6 +25,7 @@ const PRECACHE = [
   "./db/wheel_torque.json",
   "./db/tetsuzuki.json",
   "./db/shako.json",
+  "./db/tokutei.json",
   "./manifest.json",
   "./icons/icon.svg",
   "./icons/icon-maskable.svg",
@@ -33,6 +34,8 @@ const PRECACHE = [
   "./icons/icon-maskable-192.png",
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
+  "./lib/triage.js",
+  "./lib/tenken.js",
   "./lib/jsQR.js",
   "./lib/zxing.js",
   "./lib/zxing-wasm-reader.js",

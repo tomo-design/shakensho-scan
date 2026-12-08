@@ -5,6 +5,18 @@
    ※ 英語表示で日本語が残る場合は、ここに足す。AIに送るプロンプトは訳さない(日本語のまま)。 */
 window.I18N_EXTRA = window.I18N_EXTRA || { exact: {}, ph: [] };
 Object.assign(window.I18N_EXTRA.exact, {
+  // ===== 認証工場ではない店向け =====
+  "次回への申し送りを書く": "Write a handover note for next time",
+  "担当者（任意）": "Staff (optional)",
+  "申し送りの内容を書いてください。": "Please write the handover note.",
+  "先に車両を読み込んでください。": "Load a vehicle first.",
+  "保存できませんでした。": "Could not save.",
+  "認証工場ではない": "Not a certified workshop",
+  "整備は外注。診断結果に「自分でできる／外注」を出す": "Maintenance is outsourced. Splits diagnosis results into in-house / outsource.",
+  "申し送りを1件書く": "Write one handover note",
+  "車両を開いて「次回への申し送りを書く」に書いて保存。次にその車を読み込んだ人の画面に必ず出ます。": "Open a vehicle and save a note under “Write a handover note for next time”. It will show for the next person who loads that vehicle.",
+  "この中に、自社ではできない作業があります": "Some of this work cannot be done in-house",
+  "この中に、認証が要る作業は出ていません。": "Nothing here requires certification.",
   // ===== 画面タイトル・ブランド =====
   "メカノAI｜車検証スキャンで諸元・AI故障診断｜整備士アプリ": "MECHANO-AI | Inspection-certificate scan, specs & AI fault diagnosis | Mechanic app",
   "メカノAI": "MECHANO-AI",
@@ -12,11 +24,12 @@ Object.assign(window.I18N_EXTRA.exact, {
   "エディション": "Edition",
   // ===== FAINES連携(該当ページへ連れて行く) =====
   "FAINES（正式な整備情報）": "FAINES (official maintenance information)",
-  "この車の該当ページを探す": "Find the pages for this vehicle",
+  "この車の該当ページを探す": "Find the pages for this vehicle", "ほかの候補": "Other candidates",
   "探し直す": "Search again",
   "メーカーを選び直す": "Change manufacturer",
   "もう一度ためす": "Try again",
   "この整備マニュアルの中身": "Contents of this service manual",
+  "本編": "Main volume",
   "この整備マニュアルの中を探す": "Search inside this service manual",
   "探す": "Search",
   "マニュアルの中を探しています…": "Searching inside the manual…",
@@ -207,6 +220,9 @@ Object.assign(window.I18N_EXTRA.exact, {
   "ナンバー・使用者・型式で検索": "Search by plate / user / model",
   "入庫中": "In shop",
   "満了が近い": "Expiring soon",
+  "点検が近い": "Inspection due soon", "申し送りあり": "Has handover notes",
+  "次回の定期点検": "Next scheduled inspection", "次回の定期点検日": "Next scheduled inspection date", "点検日過ぎ": "Inspection overdue",
+  "今日点検したら →": "Inspected today →", "3か月後": "+3 months", "6か月後": "+6 months", "12か月後": "+12 months",
   "タップで車両カードへ。行を左にスワイプすると削除が出ます（管理者のみ）。": "Tap to open the vehicle card. Swipe a row left to reveal Delete (admins only).",
   // ===== 設定へ戻る / 知見 / DB =====
   "設定へ戻る": "Back to settings",

@@ -4059,3 +4059,7 @@ exports.kojoReply = functions.region(REGION).firestore.document("mitsumoriShops/
   await snap.ref.update({ replyMail: ok ? "sent" : "failed", replyMailAt: new Date().toISOString() });
   return null;
 });
+
+/* FAINES(日整連 整備情報システム)連携。中身は faines.js / faines_core.js。
+   別セッションがこのファイルを編集中なので、ここは1行だけにしてある。 */
+Object.assign(exports, require("./faines"));

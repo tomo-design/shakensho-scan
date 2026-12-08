@@ -280,6 +280,15 @@ async function searchInManual(tenant, targetPath, q) {
 }
 
 /* ---------- 標題がこの車にどれだけ合うか ---------- */
+/* 車種名を1つずつに分ける。
+   メカノAIの車種名は「ダイハツ タント」「トヨタ ノア/ヴォクシー」の形、FAINESの標題の車種欄は
+   「タント」「ムーヴ／ムーヴカスタム」「ウィザード他」の形。頭のメーカー名を落とさないと一度も一致せず、
+   車台番号の頭の2文字(ダイハツは全部LA)だけで当たり扱いになり、まったく違う車が出ていた。 */
+const MAKER_WORD = /^(トヨタ|レクサス|日産|ニッサン|ホンダ|マツダ|スバル|スズキ|ダイハツ|三菱ふそう|三菱|いすゞ|イスズ|日野|ふそう|UDトラックス|光岡)\s*/;
+function namesOf(s) {
+  return han(s).replace(MAKER_WORD, "").split(/[\/／・、,]/)
+    .map((x) => bare(x.replace(/他\s*$/, ""))).filter(Boolean);
+}
 function scoreOf(title, v) {
   const t = han(title);
   const tU = t.toUpperCase().replace(/\s/g, "");
@@ -287,21 +296,21 @@ function scoreOf(title, v) {
 
   // 標題は「メーカー　車種：…」または「メーカー　車種［…］」
   const m = t.match(/^\s*\S+[\s]+([^：:［\[]+)/);
-  const carPart = m ? m[1] : "";
-  const carB = bare(carPart);
-  const modelB = bare(v.model);
-  if (modelB && carB) {
-    if (carB === modelB) { s += 50; why.push("車種一致"); id++; }
-    else if (carB.indexOf(modelB) === 0 || modelB.indexOf(carB) === 0) { s += 28; why.push("車種がほぼ一致"); id++; }
-    else if (carB.indexOf(modelB) >= 0) { s += 14; id++; }
-  }
+  const cars = namesOf(m ? m[1] : ""), mods = namesOf(v.model);
+  let car = 0;   // 2=車種が同じ 1=片方がもう片方を含む(ハイゼット と ハイゼットカーゴ など)
+  mods.forEach((a) => cars.forEach((b) => {
+    if (a === b) car = 2;
+    else if (car < 1 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) car = 1;
+  }));
+  if (car === 2) { s += 50; why.push("車種一致"); id++; }
+  else if (car === 1) { s += 28; why.push("車種がほぼ一致"); id++; }
 
   // 打刻の記号(例 NKR85)と型式(例 TKG-NKR85AN)
   const stamp = String(v.stamp || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
   const alpha = (stamp.match(/^[A-Z]+/) || [""])[0];
   const kata = String(v.kata || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
   if (stamp && tU.indexOf(stamp) >= 0) { s += 45; why.push("型式記号一致"); id++; }
-  else if (alpha && alpha.length >= 2 && new RegExp("(^|[^A-Z])" + alpha + "([^A-Z]|$|\\*)").test(tU)) { s += 22; why.push("型式系統一致"); id++; }
+  else if (alpha && alpha.length >= 2 && new RegExp("(^|[^A-Z])" + alpha + "([^A-Z]|$|\\*)").test(tU)) { s += 22; why.push("型式系統一致"); if (alpha.length >= 3) id++; }   // 2文字(LA・MK・DA・JF…)はメーカー内のほぼ全車種に付くので、それだけで「この車」と言わない
   if (kata && kata.length >= 4 && tU.indexOf(kata) >= 0) { s += 10; id++; }
   if (v.gas && tU.indexOf(String(v.gas).toUpperCase()) >= 0) { s += 10; why.push("排ガス記号一致"); }
 
@@ -313,7 +322,18 @@ function scoreOf(title, v) {
     else if (from <= v.year) { s += Math.max(0, 24 - (v.year - from) * 2); }
     else { s -= Math.min(40, (from - v.year) * 6); why.push("車より新しい年式"); }
   }
-  return { s: s, why: why, id: id };
+  return { s: s, why: why, id: id, car: car };
+}
+
+/* 一覧の標題に点を付けて上位を返す(通信しないので試験できる) */
+function rank(list, q) {
+  let ranked = list.map((it) => {
+    const r = scoreOf(it.t, q);
+    return { title: it.t, path: it.u, url: "https://faines.jaspa.or.jp" + it.u, score: r.s, why: r.why, id: r.id, car: r.car };
+  }).filter((x) => x.score >= 30 && x.id > 0);   // 年式が合うだけの標題は候補にしない(車種か型式で当たっていること)
+  // 車種名がそのまま同じ標題があるなら、名前が似ているだけの別の車(ムーヴ と ムーヴキャンバス)は出さない
+  if (ranked.some((x) => x.car === 2)) ranked = ranked.filter((x) => x.car === 2);
+  return ranked.sort((a, b) => b.score - a.score).slice(0, 5);
 }
 
 /* ---------- 本体 ----------
@@ -343,11 +363,7 @@ async function find(tenant, q) {
       row.listUrl = "https://faines.jaspa.or.jp" + K.list(hit.id);
       const list = await items(tenant, kind, hit.id);
       row.total = list.length;
-      const ranked = list.map((it) => {
-        const r = scoreOf(it.t, q);
-        return { title: it.t, path: it.u, url: "https://faines.jaspa.or.jp" + it.u, score: r.s, why: r.why, id: r.id };
-        // 年式が合うだけの標題は「この車にいちばん近い候補」にしない(車種か型式で当たっていること)
-      }).filter((x) => x.score >= 30 && x.id > 0).sort((a, b) => b.score - a.score).slice(0, 5);
+      const ranked = rank(list, q);
       if (kind === "manual" && ranked.length) {
         // 確認画面で止めず、その型式の書目ページまで行き先を調べる(上位3件ぶん)
         await Promise.all(ranked.slice(0, 3).map(async (x) => {
@@ -377,4 +393,4 @@ async function find(tenant, q) {
   return { ok: true, results: out };
 }
 
-module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, searchInManual: searchInManual, pickMaker: pickMaker };
+module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, rank: rank, searchInManual: searchInManual, pickMaker: pickMaker };
