@@ -104,5 +104,22 @@ const frameset ='<frameset cols="40%,60%"><frame src="menu.html" name="menu"><fr
   '<script>if(x)location.href="/enduser/user/logout";</script>';
 eq(f.subPages(frameset, BASE).join(" "), "/enduser/contents/123/menu.html /enduser/contents/123/blank.html", "中の窓をたどる(ログアウトには行かない)");
 
+/* 本物の作り(いすゞ ギガ): detail → toc/frame.html(frameset) → 左の窓 menu.html。li の onclick と a href="data/kN.html" target="doc" */
+const TOC = "/enduser/system/files/maintenance/service/isuzu/iss2303/toc/";
+eq(f.subPages('<frameset cols="290,*"><frame name="toc" src="menu.html"><frame name="doc" src="top.html"></frameset>', TOC + "frame.html")[0],
+  TOC + "menu.html", "frame.html から左の窓(menu.html)へ");
+const GIGA = ["2PG-CYJ77DL", "2PG-CYJ77DZ", "2PG-CYJ77D", "2PG-CYJ77DA", "2PG-CYY77DU\n(MEB9P型変速機)", "2PG-CYY77DU", "2PG-EXD52CD", "2PG-EXD52CD"];
+const gigaMenu = GIGA.map((k, i) => '<li class="li2_off" id="' + (i + 1) + '" onclick="JavaScript:changeStyle(\'' + (i + 1) + '\')"><a id="a' + (i + 1) +
+  '" href="data/k' + (i + 1) + '.html" target="doc"> ' + k + '</a></li>').join("\n");
+const gl = f.kataLinks(gigaMenu, TOC + "menu.html");
+eq((f.pickKata(gl, "2PG-CYJ77D") || {}).u, "https://faines.jaspa.or.jp" + TOC + "data/k3.html", "ギガ: CYJ77D を CYJ77DL/DZ/DA と取り違えない");
+eq((f.pickKata(gl, "2PG-CYJ77D") || {}).exact, true, "型式そのままは exact");
+eq((f.pickKata(gl, "2PG-CYY77DU") || {}).u, "https://faines.jaspa.or.jp" + TOC + "data/k6.html", "注記(変速機)違いが並ぶときは注記なしを取る");
+eq(f.pickKata(gl, "2PG-EXD52CD"), null, "同じ型式が2つ並ぶ(中身が違う)ときは推測しない");
+eq(f.pickKata(gl, "2PG-CYJ77C"), null, "CYJ77C(前の年の型式)を CYJ77D の冊子で当てない");
+eq(f.bestKata([null, { exact: false }, { exact: true }]), 2, "型式そのままが載っている冊子を、記号違いより先に");
+eq(f.bestKata([null, { exact: false }]), 1, "記号違いしか無ければそれ");
+eq(f.bestKata([null, null]), -1, "どの冊子にも無ければ一覧のまま");
+
 console.log(ng ? "\n" + ng + "件 NG" : "\nぜんぶ ok");
 process.exit(ng ? 1 : 0);
