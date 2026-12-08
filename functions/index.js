@@ -2289,22 +2289,33 @@ function rampCap(conf) {
   return RAMP_CAPS[Math.min(Math.max(w, 0), RAMP_CAPS.length - 1)];
 }
 // Brevo の直近7日の「届かなかった」と「迷惑メールの報告」。Brevo 以外のメールも含む（多めに数える側）。読めなければ null
-async function brevoBrakeCounts() {
+// 「届かなかった」は募集・営業で送った宛先(sentTo)の分だけ数える。迷惑メールの報告は全体の数のまま（多めに数える側）
+async function brevoBrakeCounts(sentTo) {
   const key = cfg().sendgrid.brevoKey;
   if (!key) return null;
   try {
-    const r = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=7", { headers: { "api-key": key, "Accept": "application/json" } });
+    const H = { "api-key": key, "Accept": "application/json" };
+    const r = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=7", { headers: H });
     if (!r.ok) { console.warn("Brevo の集計を読めません: " + r.status); return null; }
     const j = await r.json();
-    return { bounced: (j.hardBounces || 0) + (j.blocked || 0) + (j.invalid || 0), spam: j.spamReports || 0 };
+    let bounced = 0;
+    // shortcut: 7日で2500件を超える不達は数えきれない。送信が1日400通を超えたら offset で続きを読む
+    for (const ev of ["hardBounces", "blocked", "invalid"]) {
+      const e = await fetch("https://api.brevo.com/v3/smtp/statistics/events?days=7&limit=2500&event=" + ev, { headers: H });
+      if (!e.ok) { console.warn("Brevo の不達を読めません: " + e.status); return null; }
+      bounced += pure.brakeBounces((await e.json()).events, sentTo);
+    }
+    return { bounced: bounced, spam: j.spamReports || 0 };
   } catch (e) { console.warn("Brevo の集計を読めません", e.message); return null; }
 }
 async function checkBrake(db) {
   const since = Date.now() - 7 * 86400000;
-  const sentSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("email").get();
-  const sent7 = sentSnap.docs.filter((d) => d.get("email")).length;
+  const sentSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("email", "kind").get();
+  // info@ に来たメール（迷惑メールを含む）への自動返信は数えない。12/4 の迷惑メールへの返信の不達3件で、募集は3.8%なのに6.7%と数え、12/9 朝に止まるところだった（2026-12-08）
+  const mine = sentSnap.docs.filter((d) => d.get("email") && d.get("kind") !== "auto-reply");
+  const sent7 = mine.length;
   // 送信は 2026-12-03 から全部 Brevo。SendGrid の鍵は止めたアドレスを読めない（403）ので見ない（2026-12-08）
-  const bv = await brevoBrakeCounts();
+  const bv = await brevoBrakeCounts(new Set(mine.map((d) => String(d.get("email")).toLowerCase())));
   const bounced = bv ? bv.bounced : 0, spam = bv ? bv.spam : 0;
   let reason = "";
   if (sent7 >= 50 && bounced / sent7 > 0.05) reason = "届かなかったメールが" + Math.round(bounced / sent7 * 100) + "%（直近7日 " + bounced + "／" + sent7 + "通）";
