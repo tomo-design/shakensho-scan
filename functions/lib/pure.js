@@ -142,5 +142,10 @@ function brevoMailBody(from, fromName, to, subject, text, replyTo) {
   return b;
 }
 
-module.exports = { brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
+// 自動ブレーキ：Brevo の不達イベントのうち、送った宛先(sentTo: 小文字の Set)の分の数
+function brakeBounces(events, sentTo) {
+  return (events || []).filter((x) => sentTo.has(String((x && x.email) || "").toLowerCase())).length;
+}
+
+module.exports = { brakeBounces, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
   jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub };

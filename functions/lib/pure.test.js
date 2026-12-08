@@ -94,3 +94,10 @@ test("brevoMailBody: Brevo の送信本文", () => {
     sender: { email: "a@x.jp", name: "メカノAI" }, to: [{ email: "b@y.jp" }], subject: "件名", textContent: "本文", replyTo: { email: "r@z.jp" } });
   expect(brevoMailBody("a@x.jp", "n", "b@y.jp", "s", "t").replyTo).toBeUndefined();
 });
+
+test("brakeBounces: 送った宛先の不達だけ数える", () => {
+  const { brakeBounces } = require("./pure");
+  const sentTo = new Set(["a@x.jp", "b@y.jp"]);
+  expect(brakeBounces([{ email: "A@x.jp" }, { email: "spam@email.cz" }, { email: "b@y.jp" }, {}], sentTo)).toBe(2);
+  expect(brakeBounces(undefined, sentTo)).toBe(0);
+});
