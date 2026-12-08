@@ -231,21 +231,28 @@ function subPages(html, basePath) {
 function pickKata(links, kata) {
   const want = kataKey(kata);
   if (want.length < 4) return null;
-  const rows = links.map((l) => ({ l: l, k: kataKey(String(l.t).trim().split(/[\s（(]/)[0]) })).filter((x) => x.k);
-  const exact = rows.find((x) => x.k === want);
-  if (exact) return exact.l;
+  const uniq = (a) => a.filter((x, i) => a.findIndex((y) => y.l.u === x.l.u) === i);
+  const rows = links.map((l) => {
+    const t = String(l.t).trim();
+    const k = kataKey(t.split(/[\s（(]/)[0]);
+    return { l: l, k: k, plain: kataKey(t) === k };                 // plain = 型式のあとに注記(変速機など)が無い
+  }).filter((x) => x.k);
+  // 同じ型式が注記違いで並ぶとき(2PG-CYY77DU と 2PG-CYY77DU (MEB9P型変速機))は注記なしを取る。決められなければ当てない
+  let ex = uniq(rows.filter((x) => x.k === want));
+  if (ex.length > 1) ex = ex.filter((x) => x.plain);
+  if (ex.length === 1) return Object.assign({}, ex[0].l, { exact: true });
+  if (ex.length > 1) return null;
   const stem = kataKey(String(kata).split("-").slice(1).join(""));
   if (stem.length < 4) return null;
-  const near = rows.filter((x) => x.k !== stem && x.k.endsWith(stem) && x.k.length - stem.length <= 4);
-  const uniq = near.filter((x, i) => near.findIndex((y) => y.l.u === x.l.u) === i);
-  return uniq.length === 1 ? uniq[0].l : null;
+  const near = uniq(rows.filter((x) => x.k !== stem && x.k.endsWith(stem) && x.k.length - stem.length <= 4));
+  return near.length === 1 ? Object.assign({}, near[0].l, { exact: false }) : null;
 }
-async function kataTarget(tenant, path, kata) {
-  const want = kataKey(kata);
-  if (want.length < 4 || !path) return null;
-  const rows = await cached("kata__" + String(path).replace(/[^0-9A-Za-z]/g, "_").slice(-120) + "__" + want, async () => {
+/* 冊子の「車両型式」の一覧(標題とURLだけ)。型式によらないので冊子ごとにためる。
+   作り: detail → frame.html(frameset) → 左の窓 menu.html に data/k1.html … が並ぶ(いすゞ ギガ 2021〜2025年で確認) */
+async function kataMenu(tenant, path) {
+  return cached("katamenu__" + String(path).replace(/[^0-9A-Za-z]/g, "_").slice(-120), async () => {
     let queue = [path];
-    const seen = {};
+    const seen = {}, out = [];
     for (let depth = 0; depth < 2 && queue.length; depth++) {
       const pages = await Promise.all(queue.slice(0, 4).filter((p) => !seen[p] && (seen[p] = 1)).map((p) => htmlOf(tenant, p).catch(() => null)));
       // 最初のページが取れないのは一時的な失敗。「無かった」を7日ためないよう投げる
@@ -253,15 +260,22 @@ async function kataTarget(tenant, path, kata) {
       const next = [];
       for (const g of pages) {
         if (!g || !g.html) continue;
-        const hit = pickKata(kataLinks(g.html, g.path), kata);
-        if (hit) return [{ t: hit.t, u: hit.u }];
+        kataLinks(g.html, g.path).forEach((l) => { if (out.length < 400) out.push({ t: l.t, u: l.u }); });
         subPages(g.html, g.path).forEach((p) => next.push(p));
       }
       queue = next;
     }
-    return [];
+    return out;
   });
-  return (rows && rows[0]) || null;
+}
+async function kataTarget(tenant, path, kata) {
+  if (kataKey(kata).length < 4 || !path) return null;
+  return pickKata(await kataMenu(tenant, path), kata);
+}
+/* 年ごとの冊子には「その年に出た型式」だけが載る。型式がそのまま載っている冊子を先に、無ければ排ガス記号違い */
+function bestKata(ks) {
+  const i = ks.findIndex((k) => k && k.exact);
+  return i >= 0 ? i : ks.findIndex(Boolean);
 }
 
 /* ---------- FAINESが並べているメーカー名から、この車のメーカーを選ぶ ----------
@@ -459,11 +473,15 @@ async function find(tenant, q) {
         row.notice = "FAINESの整備マニュアルは各メーカーの著作物です。転載・改変・商業的な利用はできません。";
       }
       // サービス・データ等は、いちばん近い候補を「この車の型式を選んだ先」で開く
+      // 上位の冊子から、この車の型式が載っているものを先頭に出す(載っていない年の冊子を開くと一覧で止まるため)
       if (kind !== "manual" && ranked.length && q.kata) {
-        try {
-          const k = await kataTarget(tenant, ranked[0].path, q.kata);
-          if (k) { ranked[0].kataList = ranked[0].url; ranked[0].url = k.u; ranked[0].kataName = k.t; }
-        } catch (e) { /* 調べられなければ一覧のまま */ }
+        const ks = await Promise.all(ranked.slice(0, 5).map((x) => kataTarget(tenant, x.path, q.kata).catch(() => null)));
+        const i = bestKata(ks);
+        if (i >= 0) {
+          const x = ranked[i];
+          x.kataList = x.url; x.url = ks[i].u; x.kataName = ks[i].t;
+          if (i > 0) { ranked.splice(i, 1); ranked.unshift(x); }
+        }
       }
       row.hits = ranked;
     } catch (e) {
@@ -475,4 +493,4 @@ async function find(tenant, q) {
 }
 
 module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, rank: rank, searchInManual: searchInManual, pickMaker: pickMaker,
-  kataLinks: kataLinks, subPages: subPages, pickKata: pickKata };
+  kataLinks: kataLinks, subPages: subPages, pickKata: pickKata, bestKata: bestKata };
