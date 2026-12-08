@@ -41,6 +41,8 @@ Object.assign(window.I18N_EXTRA.exact, {
   "探せませんでした。": "Could not search.",
   "この車にいちばん近い候補": "Closest match for this vehicle",
   "一覧から選ぶ": "Choose from the list",
+  "この車の型式のページ": "Page for this vehicle's model code",
+  "型式の一覧から選ぶ": "Choose from the model code list",
   "この車に合う標題が見つかりませんでした": "No title matching this vehicle was found",
   "メーカーを選んで開く": "Open and choose the manufacturer",
   "この車のメーカーが特定できませんでした": "The manufacturer of this vehicle could not be determined",
@@ -65,13 +67,13 @@ Object.assign(window.I18N_EXTRA.exact, {
     "Connect MECHANO-AI to FAINES to check wiring diagrams, service manuals and torque values.",
   "FAINES（日整連の整備情報システム）の会員番号とパスワードを登録してください。登録できるのは代表管理者だけです。":
     "Register the sign-in details for FAINES (JASPA's maintenance information system). Only the main administrator can do this.",
-  "パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。他店には見えません。":
-    "The password is encrypted and kept where only the server can read it. It is never stored on this device or shown on screen, and other shops cannot see it.",
-  "「メンバーも自動でログイン」がOFFなら、メンバーにも見えません。ONにすると、ログインのためにパスワードがメンバーのスマホのブラウザを一瞬通ります（画面には出ませんが、詳しい人なら読み取れます）。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。":
-    "With \"Auto sign-in for members\" OFF, staff cannot see it either. When ON, the password briefly passes through each member's phone browser to sign in (it is not shown, but a technical person could read it). When a member leaves, change the FAINES password and register it again.",
+  "パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。使えるのは自社のメンバーだけで、他社には見えません。":
+    "The password is encrypted and kept where only the server can read it. It is never stored on this device or shown on screen. Only your own members can use it; other companies cannot see it.",
+  "「メンバーも自動でログイン」をONにすると、ログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。":
+    "With \"Auto sign-in for members\" ON, members sign in from their own phones. When a member leaves, change the FAINES password and register it again.",
   "メンバーも自動でログイン": "Auto sign-in for members",
-  "メンバーも自動でFAINESにログインできるようにします。\n\nログインのために、FAINESのパスワードがメンバーのスマホのブラウザを一瞬通ります。画面には出ませんが、詳しい人なら読み取れます。\n\nよろしいですか？":
-    "Members will be signed in to FAINES automatically.\n\nTo sign in, the FAINES password briefly passes through each member's phone browser. It is not shown, but a technical person could read it.\n\nContinue?",
+  "自社のメンバーが、IDとパスワードを入れずにFAINESを開けるようにします。\n\nログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。\n\nONにしますか？":
+    "Your members will be able to open FAINES without entering the ID and password.\n\nMembers sign in from their own phones. When a member leaves, change the FAINES password and register it again.\n\nTurn this on?",
   "メンバーはFAINESのリンクを押すだけで開けます（IDとパスワードの入力なし）": "Members open FAINES just by tapping a link (no ID or password to type)",
   "※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。":
     "Note: repeated failed sign-ins will temporarily lock you out on the FAINES side. Do not retry in quick succession.",
@@ -104,6 +106,7 @@ Object.assign(window.I18N_EXTRA.exact, {
   "名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定":
     "Documents for transfer of ownership, new registration and deregistration / whether a parking certificate is required",
   "登録・変更の手続き": "Registration & change procedures",
+  "調べもの": "Look up",
   "🔎 名義変更・住所変更・廃車 などで探す": "🔎 Search: transfer of ownership, address change, deregistration…",
   "登録車": "Registered vehicle", "軽自動車": "Kei vehicle",
   "必ず要る書類": "Always required", "条件によって要る書類": "Required in some cases",

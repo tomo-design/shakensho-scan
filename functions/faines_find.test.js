@@ -85,5 +85,24 @@ eq(top(DAIHATSU, { model: "ダイハツ ムーヴ", stamp: "LA150S", year: 2015 
 eq(top(["トヨタ ヴォクシー［令和4年(2022年)の新規発売車種］", "トヨタ ヴェルファイア［令和5年(2023年)の新規発売車種］"],
   { model: "トヨタ ノア/ヴォクシー", year: 2022 }).length, 1, "「ノア/ヴォクシー」はヴォクシーに当たり、ほかは出さない");
 
+/* サービス・データの「車両型式」一覧から、この車の型式のページを選ぶ(NV350キャラバンの画面の並び) */
+const BASE = "/enduser/contents/123/detail";
+const NV = ["CBA-KS2E26", "CBA-KS4E26", "CBF-CS4E26", "CBF-CS8E26", "CBF-DS4E26", "CBF-DS8E26", "CBF-VR2E26",
+  "LDF-CW4E26", "LDF-CW8E26", "LDF-DW4E26", "LDF-VW2E26", "LDF-VW6E26"];
+const menuHref = NV.map((k, i) => '<li><a href="data/' + i + '.html" target="main">' + k + ' <img src="arr.png"></a></li>').join("");
+const kl = f.kataLinks(menuHref, BASE);
+eq((f.pickKata(kl, "CBF-VR2E26") || {}).u, "https://faines.jaspa.or.jp/enduser/contents/123/data/6.html", "型式が同じリンクを選ぶ");
+eq((f.pickKata(kl, "3BF-VR2E26") || {}).t, "CBF-VR2E26", "排ガス記号だけ違う型式は、1つだけならそれを選ぶ");
+eq((f.pickKata(kl, "3BA-KS2E26") || {}).t, "CBA-KS2E26", "KS2E26 と KS4E26 を取り違えない");
+eq(f.pickKata(kl, "5BA-LA650S"), null, "一覧に無い型式は選ばない(一覧のまま開く)");
+eq(f.pickKata(f.kataLinks(menuHref + '<a href="data/x.html">CBA-VR2E26</a>', BASE), "3BF-VR2E26"), null, "記号違いが2つあれば推測しない");
+const menuJs = NV.map((k, i) => '<a href="javascript:void(0)" onclick="showData(\'data/' + i + '.html\')">' + k + '</a>').join("");
+eq((f.pickKata(f.kataLinks(menuJs, BASE), "CBF-VR2E26") || {}).u, "https://faines.jaspa.or.jp/enduser/contents/123/data/6.html", "onclickで開く作りでも行き先を拾う");
+const menuJs2 = NV.map((k, i) => '<a href="javascript:showData(\'data/' + i + '.html\')">' + k + '</a>').join("");
+eq((f.pickKata(f.kataLinks(menuJs2, BASE), "CBF-VR2E26") || {}).u, "https://faines.jaspa.or.jp/enduser/contents/123/data/6.html", "href=javascript: の作りでも行き先を拾う");
+const frameset ='<frameset cols="40%,60%"><frame src="menu.html" name="menu"><frame src="blank.html" name="main"></frameset>' +
+  '<script>if(x)location.href="/enduser/user/logout";</script>';
+eq(f.subPages(frameset, BASE).join(" "), "/enduser/contents/123/menu.html /enduser/contents/123/blank.html", "中の窓をたどる(ログアウトには行かない)");
+
 console.log(ng ? "\n" + ng + "件 NG" : "\nぜんぶ ok");
 process.exit(ng ? 1 : 0);

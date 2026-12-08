@@ -162,17 +162,6 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
     <div id="ibDetail" class="ibDetail"></div>
   </section>
 
-  <!-- 登録・変更の手続き。読み取りの入口とは性格が違う(読み取りと無関係に使う調べ物)ので、
-       フォールバックの列から独立したカードに分けている。 -->
-  <button type="button" id="lnkShowTetsuzuki" class="homeTool">
-    <span class="htIco">📑</span>
-    <span class="htBody">
-      <span class="htT">登録・変更の手続き</span>
-      <span class="htD">名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定</span>
-    </span>
-    <span class="htArr">›</span>
-  </button>
-
   <div id="plateArea" class="hidden">
     <section>
       <h2>車両検索</h2>
@@ -614,7 +603,7 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
 <div id="view-tetsuzuki" class="view">
   <nav class="pageNav" id="tzNav">
     <div class="pnTop">
-      <button class="navBtn navBack" data-go="scan" aria-label="ホームへ戻る">‹</button>
+      <button class="navBtn navBack" data-go="settings" aria-label="設定へ戻る">‹</button>
       <span class="pnTtl pnTtlFixed">登録・変更の手続き</span>
       <span class="pnCount" id="tzCount"></span>
     </div>
@@ -782,6 +771,12 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
     <p class="spNote">iPhoneは「ホーム画面に追加」したアプリでのみ動きます（Safariのタブ単体・LINE等のアプリ内ブラウザは不可）。</p>
   </div>
 
+  <!-- 登録・変更の手続き(読み取りと関係なく使う調べ物)。2026-12-08 ホームから設定へ移した -->
+  <h2 class="setGrp">調べもの</h2>
+  <section class="setList">
+    <button type="button" class="setItem" id="rowTetsuzuki"><span class="setIco blue" aria-hidden="true">📑</span>
+      <span class="setTx"><b>登録・変更の手続き</b><span>名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定</span></span><span class="setVal"></span></button>
+  </section>
   <h2 class="setGrp">クラウド同期・ログイン</h2>
   <section id="secCloudSync" style="margin-top:14px">
     <details class="foldSec" open>
@@ -916,8 +911,8 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
           <button type="button" class="setSw" id="swFainesShare" role="switch" aria-label="メンバーも自動でログイン"></button></div>
         <div class="hint" style="margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:10px">
           <b>預かり方</b><br>
-          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。他店には見えません。</span><br>
-          <span>「メンバーも自動でログイン」がOFFなら、メンバーにも見えません。ONにすると、ログインのためにパスワードがメンバーのスマホのブラウザを一瞬通ります（画面には出ませんが、詳しい人なら読み取れます）。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。</span><br>
+          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。使えるのは自社のメンバーだけで、他社には見えません。</span><br>
+          <span>「メンバーも自動でログイン」をONにすると、ログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。</span><br>
           <span style="color:var(--alert)">※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。</span><br>
           <span style="color:var(--dim)">ご契約のFAINES利用規約をご確認のうえでご利用ください。</span>
         </div>

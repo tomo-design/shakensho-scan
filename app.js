@@ -2511,7 +2511,7 @@ function showResult(d, opt = {}) {
   // フォールバックUI・スキャン進捗は畳む。次の撮影は新しい車両として開始
   foldEntryAreas();
   toggle("scanProgress", false); toggle("scanActions", false); toggle("qrPhotoStatus", false);
-  toggle("fallbackLinks", false); toggle("lnkShowTetsuzuki", false);   // 車両表示中はホームの入口を出さない
+  toggle("fallbackLinks", false);
   scanComplete = true;
   // 保存済みの使用者名を表示
   const histEntry = findHistEntry(getHistory(), d);
@@ -6996,7 +6996,7 @@ $("btnFainesClear") && $("btnFainesClear").addEventListener("click", async () =>
 });
 $("swFainesShare") && $("swFainesShare").addEventListener("click", async () => {
   const on = !(fainesSt && fainesSt.share);
-  if (on && !await uiConfirm("メンバーも自動でFAINESにログインできるようにします。\n\nログインのために、FAINESのパスワードがメンバーのスマホのブラウザを一瞬通ります。画面には出ませんが、詳しい人なら読み取れます。\n\nよろしいですか？")) return;
+  if (on && !await uiConfirm("自社のメンバーが、IDとパスワードを入れずにFAINESを開けるようにします。\n\nログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。\n\nONにしますか？")) return;
   await fainesBusy("swFainesShare", "", async () => {
     try {
       const r = await fainesCall("fainesShare", { on: on });
@@ -7813,7 +7813,7 @@ function renderTzDetail(p, ans) {
     el.classList.toggle("on", !!on[i]);
   }));
 }
-$("lnkShowTetsuzuki") && $("lnkShowTetsuzuki").addEventListener("click", openTetsuzuki);
+$("rowTetsuzuki") && $("rowTetsuzuki").addEventListener("click", openTetsuzuki);   // 設定の「調べもの」から開く
 $("tzSearch") && $("tzSearch").addEventListener("input", renderTzList);
 document.querySelectorAll("[data-tzcat]").forEach(b => b.addEventListener("click", () => {
   tzCat = b.dataset.tzcat || "";
@@ -10570,7 +10570,7 @@ document.querySelectorAll("#tabs button").forEach(b =>
         goHome(); showToast("車検証をスキャンすると、ここに車両が出ます"); return;
       }
       switchView(["maint", "diag", "parts", "karte"].includes(lastVehPage) ? lastVehPage : "scan");
-      toggle("mechaHero", false); toggle("fallbackLinks", false); toggle("lnkShowTetsuzuki", false); toggle("result", true);
+      toggle("mechaHero", false); toggle("fallbackLinks", false); toggle("result", true);
       toggle("lastVehicle", false);   // 「前回の車両」はホームだけに出す
       try { renderHomeIntake(); } catch (e) {}   // 車両を見ている間は「現在の入庫状況」を出さない
       syncTabHighlight();
@@ -10687,7 +10687,7 @@ function goHome() {
   toggle("scanProgress", false); toggle("scanActions", false); toggle("qrPhotoStatus", false);
   toggle("btnStart", true); toggle("btnStop", false); toggle("btnStopRow", false);
   document.body.classList.remove("scanningNow");
-  toggle("fallbackLinks", true); toggle("lnkShowTetsuzuki", true);
+  toggle("fallbackLinks", true);
   // ホームへ戻る際、閲覧中だった車両を「前回の車両」にする。
   // 診断/修理の作業内容は保存しておき、チップから開き直したとき復元できるようにする。
   if (current && (current.type || current.vin || current.kataShitei)) {
@@ -10965,7 +10965,12 @@ function fgHtml(res, use) {
       any = true;
       r.hits.forEach((x, i) => {
         if (i === 1) h += '<details class="fgMore"><summary>ほかの候補<span class="n">' + (r.hits.length - 1) + '</span></summary>';
-        h += link("fgHit" + (i === 0 ? " best" : ""), x.url, x.title, i === 0 ? "この車にいちばん近い候補" : "");
+        if (x.kataName) {
+          // 型式の一覧を飛ばして、この車の型式のページを直接開く。合わなければ一覧へ。
+          h += '<a class="fgHit' + (i === 0 ? " best" : "") + '" href="' + esc(x.url) + '" rel="noopener external"><span>' + esc(x.title) +
+               '<em>この車の型式のページ <b>' + esc(x.kataName) + '</b></em></span><span class="arr">↗</span></a>' +
+               '<div class="fgParts">' + link("fgPart", x.kataList, "型式の一覧から選ぶ", "") + '</div>';
+        } else h += link("fgHit" + (i === 0 ? " best" : ""), x.url, x.title, i === 0 ? "この車にいちばん近い候補" : "");
         // 整備マニュアルの中の「編」。サービス・データに無い締付トルク等はここから辿る。
         if (x.parts && x.parts.length) {
           h += '<div class="fgParts"><div class="fgPartsLbl">この整備マニュアルの中身</div>' +
@@ -11316,9 +11321,10 @@ const SUPPORT_KB = [
   "【FAINES連携(正式な整備情報)】設定→『FAINES連携』(代表管理者のみ)に会員番号とパスワードを登録すると、メンテ・診断・修理の各タブに『📘 FAINES（正式な整備情報）』が出る(修理タブは2026-12-05〜出していないので、メンテ諸元と故障診断の画面)。画面を開くと自動で、その車の 整備マニュアル／サービス・データ／技術情報 などの該当ページを探し、種類ごとに『この車にいちばん近い候補』を1つ出す(ほかの候補は『ほかの候補』を開くと出る)。タップでFAINESのそのページが開く。車種名と、車台番号の記号(例 LA650S)・型式で当てる。車台番号の頭の2文字(LA・MKなど)だけでは当てない(メーカー内の別の車に当たるため)。車種名がそのまま同じ標題があれば、名前が似ているだけの別の車(ムーヴとムーヴキャンバスなど)は出さない。★FAINESの中身(手順書・諸元・図)はメカノAIに取り込まない。著作権がメーカーにあるため、開くのも印刷もFAINESの画面で行う(手順書の印刷はFAINESの印刷機能から)。メーカーが特定できない車(トラックなど内蔵DBに無い車)は、最初の1回だけメーカーを選ぶと以後その車では覚える。標準作業点数表は意図的に扱っていない。FAINESにログインしていない端末で開いても、ログイン後にそのページへ進む。登録していない店舗にはこの欄自体が出ない。" +
   "FAINESは各社が日整連と別途契約して受け取ったID(会員番号)を登録して使う。メカノAIの契約には含まれない。登録したIDはその会社のメンバーだけが使え、ほかの会社からは使えない。" +
   "設定→FAINES連携の『メンバーも自動でログイン』(代表管理者だけが切り替えられる。最初はOFF)をONにすると、メンバーはIDとパスワードを打たずに、リンクを押すだけでログイン済みのFAINESが開く。" +
-  "その代わり、ログインのためにパスワードがメンバーのスマホのブラウザを一瞬通る(画面には出ないが詳しい人なら読み取れる)。メンバーを外す・スイッチを切ると、その場で自動ログインできなくなる。辞めた人がいたらFAINESのパスワードを変えて登録し直す。" +
+  "ログインはメンバーのスマホから行う(パスワードは画面には出ない。届くのは自社のメンバーの端末だけで、他社や外部からは使えない)。メンバーを外す・スイッチを切ると、その場で自動ログインできなくなる。辞めた人がいたらFAINESのパスワードを変えて登録し直す。" +
   "自動ログインで開いたのにFAINESのログイン画面やアクセス拒否が出たら、メカノAIに戻って同じリンクをもう一度押す(やり方を切り替えて開き直す)。" +
   "整備マニュアルはその型式の書目ページまで直行する(v787〜)。メーカーによって作りが2通りある。" +
+  "サービス・データ等で型式の一覧が出る作りは、車両データの型式(例 CBF-VR2E26)に合うページを探して、一覧を飛ばして直接開く(v791〜)。候補に『この車の型式のページ』と型式が出る。違ったときや別の型式を見たいときは、下の『型式の一覧から選ぶ』で一覧を開く。型式が一覧に無い・どれか決められないときは今まで通り一覧が開く。" +
   "表紙に書目が並ぶ作り(日野など)は『この整備マニュアルの中身』として編(シャシ、エンジン、故障診断 等)を並べ、タップでその編を開く。" +
   "全章が1つの目次になっている作り(いすゞなど)は『この整備マニュアルの中を探す』欄が出る。部品名を入れるとその節(例 リヤアクスルシャフト 取り付け)を探して直接開く。リヤ/リアや全半角の揺れは吸収する。" +
   "サービス・データに無い締付トルク(リヤアクスルシャフト等)は、この検索で『取り付け』の節まで入ると載っている。" +
@@ -11334,7 +11340,7 @@ const SUPPORT_KB = [
   "続けて別の部品をタップすると、置き換えではなく入力に継ぎ足され、まとめて1件の修理として調べ直す。同じ部品を二度タップしても増えない。" +
   "修理タブに整備士が自分で書いた入力が残っている場合は、置き換えてよいか確認してから進む(黙って消さない)。" +
   "清掃・調整・再結線だけで直る原因では部品が無いので『交換する部品』の見出し自体が出ない。",
-  "【登録・変更の手続き（必要書類）】ホームの『📑 登録・変更の手続き』から開く(v773〜)。" +
+  "【登録・変更の手続き（必要書類）】設定の『調べもの』→『登録・変更の手続き』から開く(v791〜。それまではホームにあった)。" +
   "登録車8件(移転登録＝名義変更／変更登録＝住所・氏名／新規登録 新車・中古車／一時抹消／永久抹消＝解体／解体届出／継続検査)と、" +
   "軽自動車7件(名義変更／住所変更／新規検査 新車・中古車／検査証返納届＝一時使用中止／解体返納／継続検査)を収録。" +
   "各手続きで『必ず要る書類』と『条件によって要る書類』を分けて表示し、誰のものか・実印か・有効期限(印鑑証明は3ヶ月以内、車庫証明は概ね1ヶ月以内 等)・どんな条件のときに要るかまで出る。" +

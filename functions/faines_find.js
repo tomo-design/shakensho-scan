@@ -190,6 +190,80 @@ function linksIn(html, basePath) {
   return out;
 }
 
+/* ---------- サービス・データ等: 「車両型式」の一覧から、この車の型式のページへ ----------
+   開いた先は 左=型式の一覧 / 右=中身 の作りで、型式は利用者が覚えていない。
+   ページと、その中の窓(frame/iframe)・window.open等の行き先を2段までたどり、
+   文字が型式と同じリンクを探す。見つからなければ今まで通り一覧のページを開く(推測しない)。 */
+const HOST = "https://faines.jaspa.or.jp";
+const kataKey = (s) => han(s).normalize("NFKC").toUpperCase().replace(/[^0-9A-Z]/g, "");
+/* リンクの行き先。href が javascript:/# の作りは、onclick 等に書かれたページ名を拾う */
+function kataLinks(html, basePath) {
+  const out = linksIn(html, basePath);
+  const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html)) && out.length < 4000) {
+    const at = m[1];
+    const href = (at.match(/(?:^|\s)href=(["'])([\s\S]*?)\1/i) || [, , ""])[2];
+    if (href && !/^(javascript:|#)/i.test(href)) continue;          // 普通のリンクは linksIn で拾済み
+    const js = (at.match(/onclick=(["'])([\s\S]*?)\1/i) || [, , ""])[2] + " " + href;
+    const p = (js.match(/['"]([^'"\s]+\.(?:html?|php|jsp|pdf)(?:[?#][^'"]*)?)['"]/i) || js.match(/['"](\/enduser\/[^'"\s]+)['"]/) || [, ""])[1];
+    const u = p ? absUrl(p, basePath) : "";
+    const t = m[2].replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+    if (u.indexOf(HOST + "/enduser/") === 0 && t) out.push({ t: t.slice(0, 70), u: u });
+  }
+  return out;
+}
+/* 次に見るページ(中の窓・window.open・location=)。ログイン/ログアウトには絶対に行かない */
+function subPages(html, basePath) {
+  const found = [];
+  [/<i?frame\b[^>]*\bsrc=["']([^"']+)["']/gi, /window\.open\(\s*['"]([^'"]+)['"]/gi, /location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/gi]
+    .forEach((re) => { let m; while ((m = re.exec(html))) found.push(m[1]); });
+  const out = [];
+  found.forEach((h) => {
+    const u = absUrl(h, basePath);
+    if (u.indexOf(HOST + "/enduser/") !== 0 || /\/user(\/|$|\?)|logout/i.test(u)) return;
+    const p = u.slice(HOST.length);
+    if (out.indexOf(p) < 0) out.push(p);
+  });
+  return out;
+}
+/* 型式が同じリンク。完全一致を優先、無ければ排ガス記号違い(3BF-VR2E26 と CBF-VR2E26)が1つだけのとき */
+function pickKata(links, kata) {
+  const want = kataKey(kata);
+  if (want.length < 4) return null;
+  const rows = links.map((l) => ({ l: l, k: kataKey(String(l.t).trim().split(/[\s（(]/)[0]) })).filter((x) => x.k);
+  const exact = rows.find((x) => x.k === want);
+  if (exact) return exact.l;
+  const stem = kataKey(String(kata).split("-").slice(1).join(""));
+  if (stem.length < 4) return null;
+  const near = rows.filter((x) => x.k !== stem && x.k.endsWith(stem) && x.k.length - stem.length <= 4);
+  const uniq = near.filter((x, i) => near.findIndex((y) => y.l.u === x.l.u) === i);
+  return uniq.length === 1 ? uniq[0].l : null;
+}
+async function kataTarget(tenant, path, kata) {
+  const want = kataKey(kata);
+  if (want.length < 4 || !path) return null;
+  const rows = await cached("kata__" + String(path).replace(/[^0-9A-Za-z]/g, "_").slice(-120) + "__" + want, async () => {
+    let queue = [path];
+    const seen = {};
+    for (let depth = 0; depth < 2 && queue.length; depth++) {
+      const pages = await Promise.all(queue.slice(0, 4).filter((p) => !seen[p] && (seen[p] = 1)).map((p) => htmlOf(tenant, p).catch(() => null)));
+      // 最初のページが取れないのは一時的な失敗。「無かった」を7日ためないよう投げる
+      if (depth === 0 && !pages.some((g) => g && g.html)) throw new Error("ページを取れませんでした");
+      const next = [];
+      for (const g of pages) {
+        if (!g || !g.html) continue;
+        const hit = pickKata(kataLinks(g.html, g.path), kata);
+        if (hit) return [{ t: hit.t, u: hit.u }];
+        subPages(g.html, g.path).forEach((p) => next.push(p));
+      }
+      queue = next;
+    }
+    return [];
+  });
+  return (rows && rows[0]) || null;
+}
+
 /* ---------- FAINESが並べているメーカー名から、この車のメーカーを選ぶ ----------
    bare()は括弧の中を落とすので「ホンダ（四輪）」と「ホンダ（二輪）」が同じになる。
    それでFAINESの並びで先に来た方が当たり、四輪の車にバイクの整備情報が出ていた。
@@ -384,6 +458,13 @@ async function find(tenant, q) {
         } catch (e) { /* 無くても困らない */ }
         row.notice = "FAINESの整備マニュアルは各メーカーの著作物です。転載・改変・商業的な利用はできません。";
       }
+      // サービス・データ等は、いちばん近い候補を「この車の型式を選んだ先」で開く
+      if (kind !== "manual" && ranked.length && q.kata) {
+        try {
+          const k = await kataTarget(tenant, ranked[0].path, q.kata);
+          if (k) { ranked[0].kataList = ranked[0].url; ranked[0].url = k.u; ranked[0].kataName = k.t; }
+        } catch (e) { /* 調べられなければ一覧のまま */ }
+      }
       row.hits = ranked;
     } catch (e) {
       row.error = (e && e.message) || String(e);
@@ -393,4 +474,5 @@ async function find(tenant, q) {
   return { ok: true, results: out };
 }
 
-module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, rank: rank, searchInManual: searchInManual, pickMaker: pickMaker };
+module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, rank: rank, searchInManual: searchInManual, pickMaker: pickMaker,
+  kataLinks: kataLinks, subPages: subPages, pickKata: pickKata };
