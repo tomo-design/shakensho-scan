@@ -910,9 +910,14 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
           <button class="btn btn-ghost btn-sm" id="btnFainesTest" type="button">接続を試す</button>
           <button class="btn btn-ghost btn-sm" id="btnFainesClear" type="button">登録を消す</button>
         </div>
+        <!-- 会社ごとのスイッチ。既定OFF。ONにするとメンバーはIDを打たずにFAINESを開ける -->
+        <div class="setItem hidden" id="fainesShareRow" style="margin-top:10px;border:1px solid var(--line);border-radius:10px">
+          <span class="setTx"><b>メンバーも自動でログイン</b><span>メンバーはFAINESのリンクを押すだけで開けます（IDとパスワードの入力なし）</span></span>
+          <button type="button" class="setSw" id="swFainesShare" role="switch" aria-label="メンバーも自動でログイン"></button></div>
         <div class="hint" style="margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:10px">
           <b>預かり方</b><br>
-          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。メンバーにも他店にも見えません。</span><br>
+          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。他店には見えません。</span><br>
+          <span>「メンバーも自動でログイン」がOFFなら、メンバーにも見えません。ONにすると、ログインのためにパスワードがメンバーのスマホのブラウザを一瞬通ります（画面には出ませんが、詳しい人なら読み取れます）。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。</span><br>
           <span style="color:var(--alert)">※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。</span><br>
           <span style="color:var(--dim)">ご契約のFAINES利用規約をご確認のうえでご利用ください。</span>
         </div>

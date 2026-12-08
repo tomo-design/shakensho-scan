@@ -65,8 +65,14 @@ Object.assign(window.I18N_EXTRA.exact, {
     "Connect MECHANO-AI to FAINES to check wiring diagrams, service manuals and torque values.",
   "FAINES（日整連の整備情報システム）の会員番号とパスワードを登録してください。登録できるのは代表管理者だけです。":
     "Register the sign-in details for FAINES (JASPA's maintenance information system). Only the main administrator can do this.",
-  "パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。メンバーにも他店にも見えません。":
-    "The password is encrypted and kept where only the server can read it. It is never stored on this device or shown on screen, and no staff member or other shop can see it.",
+  "パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。他店には見えません。":
+    "The password is encrypted and kept where only the server can read it. It is never stored on this device or shown on screen, and other shops cannot see it.",
+  "「メンバーも自動でログイン」がOFFなら、メンバーにも見えません。ONにすると、ログインのためにパスワードがメンバーのスマホのブラウザを一瞬通ります（画面には出ませんが、詳しい人なら読み取れます）。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。":
+    "With \"Auto sign-in for members\" OFF, staff cannot see it either. When ON, the password briefly passes through each member's phone browser to sign in (it is not shown, but a technical person could read it). When a member leaves, change the FAINES password and register it again.",
+  "メンバーも自動でログイン": "Auto sign-in for members",
+  "メンバーも自動でFAINESにログインできるようにします。\n\nログインのために、FAINESのパスワードがメンバーのスマホのブラウザを一瞬通ります。画面には出ませんが、詳しい人なら読み取れます。\n\nよろしいですか？":
+    "Members will be signed in to FAINES automatically.\n\nTo sign in, the FAINES password briefly passes through each member's phone browser. It is not shown, but a technical person could read it.\n\nContinue?",
+  "メンバーはFAINESのリンクを押すだけで開けます（IDとパスワードの入力なし）": "Members open FAINES just by tapping a link (no ID or password to type)",
   "※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。":
     "Note: repeated failed sign-ins will temporarily lock you out on the FAINES side. Do not retry in quick succession.",
   "ご契約のFAINES利用規約をご確認のうえでご利用ください。":
