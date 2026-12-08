@@ -43,6 +43,8 @@ Object.assign(window.I18N_EXTRA.exact, {
   "一覧から選ぶ": "Choose from the list",
   "この車の型式のページ": "Page for this vehicle's model code",
   "型式の一覧から選ぶ": "Choose from the model code list",
+  "型式別主要諸元": "Main specifications by model code",
+  "定期点検整備基準": "Periodic inspection standards",
   "この車に合う標題が見つかりませんでした": "No title matching this vehicle was found",
   "メーカーを選んで開く": "Open and choose the manufacturer",
   "この車のメーカーが特定できませんでした": "The manufacturer of this vehicle could not be determined",
