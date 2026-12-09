@@ -2309,8 +2309,9 @@ async function brevoBrakeCounts(sentTo) {
     return { bounced: bounced, spam: j.spamReports || 0 };
   } catch (e) { console.warn("Brevo の集計を読めません", e.message); return null; }
 }
-async function checkBrake(db) {
-  const since = Date.now() - 7 * 86400000;
+async function checkBrake(db, brakeFrom) {
+  // salesConfig/main.brakeFrom より前の送信は数えない。名簿を直す前（公式サイトに無いアドレス）の不達で、直した後の送信まで止めないため（2026-12-10 社長「直した後から数えて戻す」）
+  const since = Math.max(Date.now() - 7 * 86400000, Number(brakeFrom) || 0);
   const sentSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("email", "kind").get();
   // info@ に来たメール（迷惑メールを含む）への自動返信は数えない。12/4 の迷惑メールへの返信の不達3件で、募集は3.8%なのに6.7%と数え、12/9 朝に止まるところだった（2026-12-08）
   const mine = sentSnap.docs.filter((d) => d.get("email") && d.get("kind") !== "auto-reply");
@@ -2352,7 +2353,7 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
     if (recruit) {
       if (!conf.rampStart) { conf.rampStart = Date.now(); await db.collection("salesConfig").doc("main").set({ rampStart: conf.rampStart }, { merge: true }); }
       perDay = Math.min(perDay, rampCap(conf));
-      const br = await checkBrake(db);
+      const br = await checkBrake(db, conf.brakeFrom);
       await db.collection("salesConfig").doc("main").set({ brakeLastCheck: Date.now(), brakeSent7: br.sent7, brakeBounced7: br.bounced, brakeSpam7: br.spam, brakeSgOk: br.sgOk }, { merge: true });
       if (br.reason) {
         await db.collection("salesConfig").doc("main").set({ dripEnabled: false, brakeTripped: true, brakeReason: br.reason, brakeAt: Date.now() }, { merge: true });
