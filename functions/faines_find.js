@@ -271,7 +271,7 @@ function pickKata(links, kata, opt) {
   });
   const one = (cands, exact) => {
     const us = cands.map((x) => x.u).filter((u, i, a) => a.indexOf(u) === i);
-    return us.length === 1 ? { t: cands[0].tk, u: us[0], exact: exact } : { amb: true };
+    return us.length === 1 ? { t: cands[0].tk, u: us[0], exact: exact } : { amb: true, exact: exact };
   };
   const ex = rows.filter((x) => x.k === want);
   if (ex.length) return one(ex, true);
@@ -296,7 +296,7 @@ function kataPick(links, q) {
     // 点検は主要諸元で当てた型式そのものの、1つに決まるページだけ(PDG→PKG・AD/AD EXPERT は点検整備基準の一覧)
     const head = links.find((l) => l.s === "tenHead");
     const t = pickKata(tens, main.t, q);
-    ten = t && t.exact ? t.u : head ? head.u : "";
+    ten = t && t.u && t.exact ? t.u : head ? head.u : "";
   }
   return Object.assign(main, { ten: ten });
 }
@@ -328,20 +328,19 @@ async function kataTarget(tenant, path, q) {
   if (kataKey(q.kata).length < 4 || !path) return null;
   return kataPick(await kataMenu(tenant, path), q);
 }
-/* 年ごとの冊子には「その年に出た型式」だけが載る。型式そのままが1つに決まる冊子 → 型式は載っているが決められない
-   冊子(その冊子の一覧を開く。よその冊子には行かない) → 車台番号の記号で当てた冊子 の順 */
+/* 年ごとの冊子には「その年に出た型式」だけが載る。型式そのものが載っている冊子のうち、年式に近い順で最初のもの
+   (1つに決まればそのページ、決められなければその冊子の一覧)。よその年の冊子の1ページには行かない
+   (BRZ DBA-ZC6: 2014・2015年版はグレード・変速機で分かれ、2013年版は RA だけの1ページ)。無ければ車台番号の記号で当てた冊子 */
 function bestKata(ks) {
   const i = ks.findIndex((k) => k && k.exact);
-  if (i >= 0) return i;
-  const a = ks.findIndex((k) => k && k.amb);
-  return a >= 0 ? a : ks.findIndex((k) => k && k.u);
+  return i >= 0 ? i : ks.findIndex(Boolean);
 }
 /* 時間切れは null(この回は一覧を開く) */
 function within(p, ms) {
   let t;
   return Promise.race([p, new Promise((r) => { t = setTimeout(r, ms, null); })]).finally(() => clearTimeout(t));
 }
-/* 上位5冊を1冊ずつ見る(並べると同時に何回もログインしに行く)。型式そのものが1つに決まったら止める。全体で ms まで。
+/* 上位5冊を1冊ずつ見る(並べると同時に何回もログインしに行く)。型式そのものが載っている冊子に当たったら止める。全体で ms まで。
    ログインできない(e.faines)ときは残りを読まない(失敗を重ねるとFAINESのflood制御で入れなくなる) */
 async function scanBooks(ranked, look, ms) {
   const ks = [], end = Date.now() + ms;
