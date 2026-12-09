@@ -154,6 +154,7 @@ exports.fainesFind = functions.region(REGION).runWith({ timeoutSeconds: 120, mem
       gas: cut(b.gas, 10),
       year: Number(b.year) || 0,
       kinds: Array.isArray(b.kinds) ? b.kinds.slice(0, 6).map((k) => cut(k, 12)) : null,
+      loginBad: st.lastOk === false,
     });
     return res.json(out);
   } catch (e) {

@@ -143,9 +143,9 @@ async function items(tenant, kind, makerId) {
 async function htmlOf(tenant, path) {
   const r = await core.fetchPath(tenant, path, null);
   const ct = r.res.headers.get("content-type") || "";
-  if (!/text\/html|text\/plain/i.test(ct)) return { path: r.path, ct: ct, html: "" };
+  if (!/text\/html|text\/plain/i.test(ct)) return { path: r.path, ct: ct, html: "", status: r.res.status };
   const t = await core.readText(r.res);
-  return { path: r.path, ct: ct, html: t.text };
+  return { path: r.path, ct: ct, html: t.text, status: r.res.status };
 }
 /* 相対リンクを絶対に直す */
 function absUrl(href, basePath) {
@@ -192,31 +192,43 @@ function linksIn(html, basePath) {
 
 /* ---------- サービス・データ等: 「車両型式」の一覧から、この車の型式のページへ ----------
    開いた先は 左=型式の一覧 / 右=中身 の作りで、型式は利用者が覚えていない。
-   ページと、その中の窓(frame/iframe)・window.open等の行き先を2段までたどり、
-   文字が型式と同じリンクを探す。見つからなければ今まで通り一覧のページを開く(推測しない)。 */
+   ページと、その中の窓(frame/iframe)の行き先を2段までたどり、型式が同じリンクを探す。
+   見つからなければ今まで通り一覧のページを開く(推測しない)。作りは大きく2通り(2026-12 本物で確認):
+   ・新しい冊子(2015年版〜。いすゞ ギガ 2021 など): toc/frame.html → menu.html に data/kN.html(型式別主要諸元)。
+     定期点検整備基準は同じ番号の data/tN.html(左の窓の切替で開く作り)。
+   ・古い冊子(〜2014年版。日産 AD 2006〜2013 など): toc/frame2.htm → tochtml2.htm に「型式別主要諸元」の下に
+     複数型式をまとめた1ページ([AD] CBE-VAY12 DBF-VY12 …)、「点検整備基準」の下に型式ごとのページ。
+     1990年代の冊子は「点検整備基準」だけ。2015年版は新しい作りで href ="…" と書かれている。
+   国産12社＋輸入車の166冊で確かめた(2026-12)。グレード・変速機・車名で分かれる型式や、排ガス記号だけ違う型式
+   (同じ冊子に NA とターボで並んでいることが多い)は決められないので一覧のまま。 */
 const HOST = "https://faines.jaspa.or.jp";
 const kataKey = (s) => han(s).normalize("NFKC").toUpperCase().replace(/[^0-9A-Z]/g, "");
-/* リンクの行き先。href が javascript:/# の作りは、onclick 等に書かれたページ名を拾う */
+/* ページの中のリンクを書かれた順に(見出しの区切りを見るため)。href が javascript:/# の作りは onclick 等のページ名を拾う */
 function kataLinks(html, basePath) {
-  const out = linksIn(html, basePath);
+  const out = [];
   const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
   let m;
   while ((m = re.exec(html)) && out.length < 4000) {
     const at = m[1];
-    const href = (at.match(/(?:^|\s)href=(["'])([\s\S]*?)\1/i) || [, , ""])[2];
-    if (href && !/^(javascript:|#)/i.test(href)) continue;          // 普通のリンクは linksIn で拾済み
-    const js = (at.match(/onclick=(["'])([\s\S]*?)\1/i) || [, , ""])[2] + " " + href;
-    const p = (js.match(/['"]([^'"\s]+\.(?:html?|php|jsp|pdf)(?:[?#][^'"]*)?)['"]/i) || js.match(/['"](\/enduser\/[^'"\s]+)['"]/) || [, ""])[1];
+    // href ="…"(= の前に空白)や引用符なしの書き方もある(2015年版の冊子)
+    const hm = at.match(/(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i) || [];
+    const href = (hm[1] || hm[2] || hm[3] || "").replace(/&amp;/g, "&");
+    let p = href;
+    if (!href || /^(javascript:|#)/i.test(href)) {
+      const js = (at.match(/onclick\s*=\s*(["'])([\s\S]*?)\1/i) || [, , ""])[2] + " " + href;
+      p = (js.match(/['"]([^'"\s]+\.(?:html?|php|jsp|pdf)(?:[?#][^'"]*)?)['"]/i) || js.match(/['"](\/enduser\/[^'"\s]+)['"]/) || [, ""])[1];
+    }
     const u = p ? absUrl(p, basePath) : "";
     const t = m[2].replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
-    if (u.indexOf(HOST + "/enduser/") === 0 && t) out.push({ t: t.slice(0, 70), u: u });
+    // 長い文は語の切れ目で切る(型式の途中で切ると別の型式に見える: CYZ77S8J → CYZ77S8)
+    if (u.indexOf(HOST + "/enduser/") === 0 && t) out.push({ t: t.length > 300 ? t.slice(0, 300).replace(/\s\S*$/, "") : t, u: u });
   }
   return out;
 }
 /* 次に見るページ(中の窓・window.open・location=)。ログイン/ログアウトには絶対に行かない */
 function subPages(html, basePath) {
   const found = [];
-  [/<i?frame\b[^>]*\bsrc=["']([^"']+)["']/gi, /window\.open\(\s*['"]([^'"]+)['"]/gi, /location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/gi]
+  [/<i?frame\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)/gi, /window\.open\(\s*['"]([^'"]+)['"]/gi, /location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/gi]
     .forEach((re) => { let m; while ((m = re.exec(html))) found.push(m[1]); });
   const out = [];
   found.forEach((h) => {
@@ -227,55 +239,122 @@ function subPages(html, basePath) {
   });
   return out;
 }
-/* 型式が同じリンク。完全一致を優先、無ければ排ガス記号違い(3BF-VR2E26 と CBF-VR2E26)が1つだけのとき */
-function pickKata(links, kata) {
-  const want = kataKey(kata);
-  if (want.length < 4) return null;
-  const uniq = (a) => a.filter((x, i) => a.findIndex((y) => y.l.u === x.l.u) === i);
-  const rows = links.map((l) => {
-    const t = String(l.t).trim();
-    const k = kataKey(t.split(/[\s（(]/)[0]);
-    return { l: l, k: k, plain: kataKey(t) === k };                 // plain = 型式のあとに注記(変速機など)が無い
-  }).filter((x) => x.k);
-  // 同じ型式が注記違いで並ぶとき(2PG-CYY77DU と 2PG-CYY77DU (MEB9P型変速機))は注記なしを取る。決められなければ当てない
-  let ex = uniq(rows.filter((x) => x.k === want));
-  if (ex.length > 1) ex = ex.filter((x) => x.plain);
-  if (ex.length === 1) return Object.assign({}, ex[0].l, { exact: true });
-  if (ex.length > 1) return null;
-  const stem = kataKey(String(kata).split("-").slice(1).join(""));
-  if (stem.length < 4) return null;
-  const near = uniq(rows.filter((x) => x.k !== stem && x.k.endsWith(stem) && x.k.length - stem.length <= 4));
-  return near.length === 1 ? Object.assign({}, near[0].l, { exact: false }) : null;
-}
-/* 冊子の「車両型式」の一覧(標題とURLだけ)。型式によらないので冊子ごとにためる。
-   作り: detail → frame.html(frameset) → 左の窓 menu.html に data/k1.html … が並ぶ(いすゞ ギガ 2021〜2025年で確認) */
-async function kataMenu(tenant, path) {
-  return cached("katamenu__" + String(path).replace(/[^0-9A-Za-z]/g, "_").slice(-120), async () => {
-    let queue = [path];
-    const seen = {}, out = [];
-    for (let depth = 0; depth < 2 && queue.length; depth++) {
-      const pages = await Promise.all(queue.slice(0, 4).filter((p) => !seen[p] && (seen[p] = 1)).map((p) => htmlOf(tenant, p).catch(() => null)));
-      // 最初のページが取れないのは一時的な失敗。「無かった」を7日ためないよう投げる
-      if (depth === 0 && !pages.some((g) => g && g.html)) throw new Error("ページを取れませんでした");
-      const next = [];
-      for (const g of pages) {
-        if (!g || !g.html) continue;
-        kataLinks(g.html, g.path).forEach((l) => { if (out.length < 400) out.push({ t: l.t, u: l.u }); });
-        subPages(g.html, g.path).forEach((p) => next.push(p));
-      }
-      queue = next;
-    }
-    return out;
+/* 見出し(型式別主要諸元／点検整備基準)の下にあるかを付ける。見出しの無い作りは s="" */
+function tagKata(links) {
+  const out = [];
+  let sec = "";
+  links.forEach((l) => {
+    const head = !/[0-9A-Z]-[0-9A-Z]/i.test(l.t) && (/型式別主要諸元/.test(l.t) ? "spec" : /点検整備基準/.test(l.t) ? "ten" : "");
+    if (head) { sec = head; if (head === "ten") out.push({ t: "点検整備基準", u: l.u, s: "tenHead" }); return; }
+    out.push({ t: l.t, u: l.u, s: sec });
   });
+  return out;
 }
-async function kataTarget(tenant, path, kata) {
-  if (kataKey(kata).length < 4 || !path) return null;
-  return pickKata(await kataMenu(tenant, path), kata);
+/* 型式が同じリンク。opt = { stamp: 車台番号の記号(VY12) }
+   1) 型式がそのまま書かれている
+   2) 無ければ、排ガス記号が同じで後ろ半分が車台番号の記号と同じもの(車検証 DBF-CVY12・車台番号 VY12 → DBF-VY12)。
+      排ガス記号が違うもの(DBA-SH5 と CBA-SH5 は NA とターボ)・後ろ半分だけ同じものは別の車なので当てない。
+   同じ型式のページが複数(変速機・グレード・教習車・AD と AD EXPERT など)なら、車検証からは決められないので
+   { amb: true }(推測せず一覧を開く) */
+function pickKata(links, kata, opt) {
+  opt = opt || {};
+  // 手で打った型式の全角・長音の「ー」・空白も区切りに
+  const kn = han(kata).normalize("NFKC").toUpperCase().replace(/[\s\-‐‑‒–—―−ー－]+/g, "-");
+  const want = kataKey(kn);
+  if (want.length < 4) return null;
+  const gas = kataKey(kn.split("-")[0]), ks = kataKey(kn.split("-").slice(1).join("")), sp = kataKey(opt.stamp);
+  const rows = [];
+  links.forEach((l) => {
+    const s = han(l.t).normalize("NFKC").toUpperCase();
+    const toks = s.match(/[0-9A-Z]{1,4}-[0-9A-Z]{3,}/g) || [s.trim().split(/[\s(]/)[0]];
+    toks.forEach((tk) => rows.push({ u: l.u, tk: tk, k: kataKey(tk), g: kataKey(tk.split("-")[0]), st: kataKey(tk.split("-").slice(1).join("")) }));
+  });
+  const one = (cands, exact) => {
+    const us = cands.map((x) => x.u).filter((u, i, a) => a.indexOf(u) === i);
+    return us.length === 1 ? { t: cands[0].tk, u: us[0], exact: exact } : { amb: true };
+  };
+  const ex = rows.filter((x) => x.k === want);
+  if (ex.length) return one(ex, true);
+  // 車台番号の記号が型式の頭だけ(トラック U-NRR32C の NRR32)なら、それと同じ短い型式(U-NRR32)は別の車
+  if (sp.length < 3 || ks.indexOf(sp) === 0) return null;
+  const near = rows.filter((x) => x.g === gas && x.st === sp);
+  return near.length ? one(near, false) : null;
 }
-/* 年ごとの冊子には「その年に出た型式」だけが載る。型式がそのまま載っている冊子を先に、無ければ排ガス記号違い */
+/* 型式別主要諸元のページと、定期点検整備基準のページ(決められなければ点検整備基準の一覧) */
+function kataPick(links, q) {
+  const tens = links.filter((l) => l.s === "ten");
+  const main = pickKata(links.filter((l) => !l.s || l.s === "spec"), q.kata, q);
+  // 点検整備基準しか無い冊子(1990年代)は、その型式の点検のページ
+  if (!main && !links.some((l) => l.s === "spec")) {
+    const t = pickKata(tens, q.kata, q);
+    return t && !t.amb ? Object.assign(t, { ten: "" }) : t;
+  }
+  if (!main || main.amb) return main;
+  let ten = "";
+  if (/\/data\/k\d+\.html$/.test(main.u)) ten = main.u.replace(/\/data\/k(\d+)\.html$/, "/data/t$1.html");
+  else {
+    // 点検は主要諸元で当てた型式そのものの、1つに決まるページだけ(PDG→PKG・AD/AD EXPERT は点検整備基準の一覧)
+    const head = links.find((l) => l.s === "tenHead");
+    const t = pickKata(tens, main.t, q);
+    ten = t && t.exact ? t.u : head ? head.u : "";
+  }
+  return Object.assign(main, { ten: ten });
+}
+/* 冊子の型式の一覧(標題とURLだけ)。ページと中の窓を2段までたどる */
+async function kataMenuRaw(tenant, path) {
+  let queue = [path], failed = false;
+  const seen = {}, out = [];
+  for (let depth = 0; depth < 2 && queue.length; depth++) {
+    const pages = await Promise.all(queue.slice(0, 4).filter((p) => !seen[p] && (seen[p] = 1)).map((p) => htmlOf(tenant, p).catch((e) => { if (e && e.faines) throw e; return null; })));
+    const next = [];
+    for (const g of pages) {
+      // 取れない・エラーの画面・ログイン画面は一時的な失敗
+      if (!g || g.status >= 300 || /\/user\/login/.test(g.path)) { failed = true; continue; }
+      if (!g.html) continue;
+      tagKata(kataLinks(g.html, g.path)).forEach((l) => { if (out.length < 400) out.push(l); });
+      subPages(g.html, g.path).forEach((p) => next.push(p));
+    }
+    queue = next;
+  }
+  // どこかが取れず型式も見つからないときは「無かった」を7日ためないよう投げる(左の一覧の窓だけ失敗した、など)
+  if (failed && !out.length) throw new Error("ページを取れませんでした");
+  return out;
+}
+/* 型式によらないので冊子ごとにためる */
+function kataMenu(tenant, path) {
+  return cached("katamenu3__" + String(path).replace(/[^0-9A-Za-z]/g, "_").slice(-120), () => kataMenuRaw(tenant, path));
+}
+async function kataTarget(tenant, path, q) {
+  if (kataKey(q.kata).length < 4 || !path) return null;
+  return kataPick(await kataMenu(tenant, path), q);
+}
+/* 年ごとの冊子には「その年に出た型式」だけが載る。型式そのままが1つに決まる冊子 → 型式は載っているが決められない
+   冊子(その冊子の一覧を開く。よその冊子には行かない) → 車台番号の記号で当てた冊子 の順 */
 function bestKata(ks) {
   const i = ks.findIndex((k) => k && k.exact);
-  return i >= 0 ? i : ks.findIndex(Boolean);
+  if (i >= 0) return i;
+  const a = ks.findIndex((k) => k && k.amb);
+  return a >= 0 ? a : ks.findIndex((k) => k && k.u);
+}
+/* 時間切れは null(この回は一覧を開く) */
+function within(p, ms) {
+  let t;
+  return Promise.race([p, new Promise((r) => { t = setTimeout(r, ms, null); })]).finally(() => clearTimeout(t));
+}
+/* 上位5冊を1冊ずつ見る(並べると同時に何回もログインしに行く)。型式そのものが1つに決まったら止める。全体で ms まで。
+   ログインできない(e.faines)ときは残りを読まない(失敗を重ねるとFAINESのflood制御で入れなくなる) */
+async function scanBooks(ranked, look, ms) {
+  const ks = [], end = Date.now() + ms;
+  for (const x of ranked.slice(0, 5)) {
+    const left = end - Date.now();
+    if (left <= 0) break;
+    let k = null;
+    try { k = await within(look(x), left); }
+    catch (e) { if (e && e.faines) break; }
+    ks.push(k);
+    if (k && k.exact) break;
+  }
+  return ks;
 }
 
 /* ---------- FAINESが並べているメーカー名から、この車のメーカーを選ぶ ----------
@@ -472,14 +551,16 @@ async function find(tenant, q) {
         } catch (e) { /* 無くても困らない */ }
         row.notice = "FAINESの整備マニュアルは各メーカーの著作物です。転載・改変・商業的な利用はできません。";
       }
-      // サービス・データ等は、いちばん近い候補を「この車の型式を選んだ先」で開く
+      // サービス・データは、いちばん近い候補を「この車の型式を選んだ先」で開く
       // 上位の冊子から、この車の型式が載っているものを先頭に出す(載っていない年の冊子を開くと一覧で止まるため)
-      if (kind !== "manual" && ranked.length && q.kata) {
-        const ks = await Promise.all(ranked.slice(0, 5).map((x) => kataTarget(tenant, x.path, q.kata).catch(() => null)));
+      // 技術情報・燃料噴射・打刻位置・タイミングベルトには型式の一覧が無い(2026-12 本物で確認)ので読みに行かない
+      // 登録のログインが通っていない会社は読みに行かない(fainesGo の自動ログインと同じ扱い)
+      if (kind === "data" && ranked.length && q.kata && !q.loginBad) {
+        const ks = await scanBooks(ranked, (x) => kataTarget(tenant, x.path, q), 8000);
         const i = bestKata(ks);
         if (i >= 0) {
-          const x = ranked[i];
-          x.kataList = x.url; x.url = ks[i].u; x.kataName = ks[i].t;
+          const x = ranked[i], k = ks[i];
+          if (!k.amb) { x.kataList = x.url; x.url = k.u; x.kataName = k.t; if (k.ten) x.kataTen = k.ten; }
           if (i > 0) { ranked.splice(i, 1); ranked.unshift(x); }
         }
       }
@@ -493,4 +574,4 @@ async function find(tenant, q) {
 }
 
 module.exports = { KINDS: KINDS, MAKER_JA: MAKER_JA, find: find, makers: makers, items: items, scoreOf: scoreOf, rank: rank, searchInManual: searchInManual, pickMaker: pickMaker,
-  kataLinks: kataLinks, subPages: subPages, pickKata: pickKata, bestKata: bestKata };
+  kataLinks: kataLinks, subPages: subPages, pickKata: pickKata, bestKata: bestKata, tagKata: tagKata, kataPick: kataPick, kataMenuRaw: kataMenuRaw, scanBooks: scanBooks };
