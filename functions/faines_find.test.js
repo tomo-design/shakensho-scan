@@ -236,23 +236,34 @@ eq([g7a && g7a.ten, g7b && g7b.ten].join(" "), D + "10.htm " + D + "18.htm", "PD
   eq(await f.kataMenuRaw("t", DET).then(() => "返した", (e) => (e.faines ? "faines" : "別")), "faines", "ログインできないエラーは投げる");
   core.fetchPath = keep[0]; core.readText = keep[1];
 
-  /* 上位の冊子は1冊ずつ。分かれている冊子に当たったら止める・ログインできなければ止める・時間切れで止める */
+  /* 上位の冊子は1冊ずつ。分かれている冊子に当たったら止める・ログインできなければ止める・時間切れで止める。
+     読み切れなかったら cut(読めなかった冊子で分かれているかもしれないので、find はページに行かず一覧) */
   const seen = [];
   const look = (ans) => (x) => { seen.push(x.id); const a = ans[x.id]; return a instanceof Error ? Promise.reject(a) : a === "hang" ? new Promise(() => {}) : Promise.resolve(a); };
   const R = [1, 2, 3, 4, 5, 6].map((id) => ({ id: id }));
   const bad = Object.assign(new Error("login"), { faines: true });
+  const cut = (ks) => (ks.cut ? " 読み切れず" : "");
   let ks = await f.scanBooks(R, look({ 1: null, 2: { exact: true, u: "b" }, 3: { exact: true, u: "c" } }), 1000);
-  eq(seen.join(",") + " " + ks.length + " " + bk(ks), "1,2,3,4,5 5 1", "型式が1ページに決まっても、ほかの年の冊子も見る(上位5冊まで)");
+  eq(seen.join(",") + " " + ks.length + " " + bk(ks) + cut(ks), "1,2,3,4,5 5 1", "型式が1ページに決まっても、ほかの年の冊子も見る(上位5冊まで)");
+  // BRZ 2013年の車: 2013年版(1ページ)のあと 2014年版(分かれている)が読めなければ、RA のページに行かない
+  seen.length = 0; ks = await f.scanBooks(R, look({ 1: { exact: true, u: "ra" }, 2: bad }), 1000);
+  eq(seen.join(",") + " " + bk(ks) + cut(ks), "1,2 0 読み切れず", "ログインが通らない(ためてある一覧も無い)冊子があれば読み切れず");
+  seen.length = 0; ks = await f.scanBooks(R, look({ 1: { exact: true, u: "ra" }, 2: "hang" }), 150);
+  eq(seen.join(",") + " " + bk(ks) + cut(ks), "1,2 0 読み切れず", "時間切れで読めなかった冊子があれば読み切れず");
+  seen.length = 0; ks = await f.scanBooks(R, look({ 1: { exact: true, u: "ra" }, 2: new Error("net") }), 1000);
+  eq(seen.join(",") + " " + bk(ks) + cut(ks), "1,2,3,4,5 0 読み切れず", "取れなかった冊子があれば読み切れず");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: { exact: true, u: "a" }, 3: { amb: true, exact: true }, 4: { exact: true, u: "d" } }), 1000);
   eq(seen.join(",") + " " + bk(ks), "1,2,3 0 一覧", "ほかの年の冊子で分かれていれば一覧に決まるので、そこで止める");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: { amb: true, exact: true }, 2: { exact: true, u: "b" } }), 1000);
   eq(seen.join(",") + " " + bk(ks), "1 0 一覧", "型式が載っていて決められない冊子でも止めて、その冊子の一覧");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: null, 2: bad }), 1000);
-  eq(seen.join(",") + " " + ks.length, "1,2 1", "ログインできなければ残りを読まない");
+  eq(seen.join(",") + " " + ks.length + cut(ks), "1,2 1 読み切れず", "ログインできなければ残りを読まない");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: new Error("net"), 2: { exact: false, u: "b" } }), 1000);
-  eq(seen.join(",") + " " + bk(ks), "1,2,3,4,5 1", "取れない冊子は飛ばして続ける(上位5冊まで)");
+  eq(seen.join(",") + " " + bk(ks) + cut(ks), "1,2,3,4,5 1 読み切れず", "取れない冊子は飛ばして続ける(上位5冊まで)");
   seen.length = 0; const t0 = Date.now(); ks = await f.scanBooks(R, look({ 1: "hang" }), 150);
-  eq(seen.join(",") + " " + ks.length + " " + (Date.now() - t0 < 1000), "1 1 true", "応答が無ければ時間切れで止める");
+  eq(seen.join(",") + " " + ks.length + cut(ks) + " " + (Date.now() - t0 < 1000), "1 1 読み切れず true", "応答が無ければ時間切れで止める");
+  seen.length = 0; ks = await f.scanBooks(R.slice(0, 2), look({ 1: { exact: true, u: "a" }, 2: null }), 1000);
+  eq(seen.join(",") + " " + bk(ks) + cut(ks), "1,2 0", "冊子を全部読めれば(載っていない冊子があっても)そのページ");
   console.log(ng ? "\n" + ng + "件 NG" : "\nぜんぶ ok");
   process.exit(ng ? 1 : 0);
 })();

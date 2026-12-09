@@ -342,22 +342,23 @@ function bestKata(ks) {
   if (i < 0) i = ks.findIndex(Boolean);
   return { i: i, list: tier.some((k) => k.amb) };
 }
-/* 時間切れは null(この回は一覧を開く) */
+/* 時間切れは読めなかったのと同じに投げる(null の「載っていない」と分ける) */
 function within(p, ms) {
   let t;
-  return Promise.race([p, new Promise((r) => { t = setTimeout(r, ms, null); })]).finally(() => clearTimeout(t));
+  return Promise.race([p, new Promise((r, j) => { t = setTimeout(() => j(new Error("時間切れ")), ms); })]).finally(() => clearTimeout(t));
 }
 /* 上位5冊を1冊ずつ見る(並べると同時に何回もログインしに行く)。全体で ms まで。型式が1ページに決まった冊子があっても、
    ほかの年の冊子で分かれていないか続けて見る(bestKata)。分かれている冊子に当たったら一覧に決まるので止める。
-   ログインできない(e.faines)ときは残りを読まない(失敗を重ねるとFAINESのflood制御で入れなくなる) */
+   時間切れ・読めない冊子・ログインできない(e.faines)ときは ks.cut を立てる(読めなかった冊子で分かれているかもしれないので、
+   ページには行かず一覧)。ログインできないときは残りを読まない(失敗を重ねるとFAINESのflood制御で入れなくなる) */
 async function scanBooks(ranked, look, ms) {
   const ks = [], end = Date.now() + ms;
   for (const x of ranked.slice(0, 5)) {
     const left = end - Date.now();
-    if (left <= 0) break;
+    if (left <= 0) { ks.cut = true; break; }
     let k = null;
     try { k = await within(look(x), left); }
-    catch (e) { if (e && e.faines) break; }
+    catch (e) { ks.cut = true; if (e && e.faines) break; }
     ks.push(k);
     if (k && k.exact && k.amb) break;
   }
@@ -566,7 +567,7 @@ async function find(tenant, q) {
         const b = bestKata(ks);
         if (b.i >= 0) {
           const x = ranked[b.i], k = ks[b.i];
-          if (!b.list) { x.kataList = x.url; x.url = k.u; x.kataName = k.t; if (k.ten) x.kataTen = k.ten; }
+          if (!b.list && !ks.cut) { x.kataList = x.url; x.url = k.u; x.kataName = k.t; if (k.ten) x.kataTen = k.ten; }
           if (b.i > 0) { ranked.splice(b.i, 1); ranked.unshift(x); }
         }
       }
