@@ -122,3 +122,21 @@ test("brakeBounces: 送った宛先の不達だけ数える", () => {
   expect(brakeBounces([{ email: "A@x.jp" }, { email: "spam@email.cz" }, { email: "b@y.jp" }, {}], sentTo)).toBe(2);
   expect(brakeBounces(undefined, sentTo)).toBe(0);
 });
+
+test("emailOnPage: 書き方がちがっても、載っているアドレスだけ見つける", () => {
+  const { emailOnPage } = require("./pure");
+  expect(emailOnPage('<a href="mailto:Info@Kojo.jp">メール</a>', "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("info＠kojo.jp", "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("info&#64;kojo.jp", "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("info (at) kojo.jp", "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("info［アット］kojo.jp", "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("sales@kojo.jp", "info@kojo.jp")).toBe(false);
+  expect(emailOnPage("info@kojo.jp", "")).toBe(false);
+});
+
+test("contactLinks: 同じサイトの問い合わせ・会社概要のリンクだけ拾う", () => {
+  const { contactLinks } = require("./pure");
+  const html = '<a href="/contact/">x</a><a href="company.html">会社概要</a><a href="/news/">お知らせ</a>' +
+    '<a href="https://other.jp/contact">他社</a><a href="mailto:a@b.jp">お問い合わせ</a><a href="/contact/">重複</a><a href="/p?id=3">アクセス</a>';
+  expect(contactLinks(html, "https://kojo.jp/top/")).toEqual(["https://kojo.jp/contact/", "https://kojo.jp/top/company.html", "https://kojo.jp/p?id=3"]);
+});

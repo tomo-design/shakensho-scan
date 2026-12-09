@@ -177,5 +177,25 @@ function recruitBody(l, link, demandAreas) {
     "ご不要でしたら、このメールにひと言ご返信ください。以後お送りしません。";
 }
 
-module.exports = { recruitSubject, recruitBody, brakeBounces, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
+// 自動の候補集め：メールアドレスがそのページに本当に載っているか（＠・&#64;・(at) の書き方もそろえて見る）
+function emailOnPage(html, email) {
+  const e = String(email || "").trim().toLowerCase();
+  if (!e) return false;
+  return String(html || "").replace(/&#0*64;|&#x0*40;|＠/gi, "@").replace(/\s*[(\[（［]\s*(?:at|アット)\s*[)\]）］]\s*/gi, "@").toLowerCase().includes(e);
+}
+// 同じサイトの「問い合わせ・会社概要・アクセス」らしいページへのリンク（メールが載っていそうなページ）
+const CONTACT_HINT = /contact|inquiry|toiawase|company|about|gaiyo|profile|access|info|問い合わせ|問合せ|会社概要|会社案内|アクセス|店舗/i;
+function contactLinks(html, pageUrl) {
+  const host = new URL(pageUrl).host, out = [];
+  const re = /<a\s[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(String(html || "")))) {
+    let u;
+    try { u = new URL(m[1], pageUrl); } catch (e) { continue; }
+    if (u.host === host && /^https?:$/.test(u.protocol) && CONTACT_HINT.test(m[1] + " " + m[2].replace(/<[^>]+>/g, "")) && out.indexOf(u.href) < 0) out.push(u.href);
+  }
+  return out;
+}
+
+module.exports = { emailOnPage, contactLinks, recruitSubject, recruitBody, brakeBounces, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
   jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub };

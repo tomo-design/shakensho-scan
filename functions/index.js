@@ -3044,6 +3044,24 @@ async function genOmniVideo({ prompt, previousId, aspectRatio, resolution }) {
   return { dataUrl: "data:video/mp4;base64," + base64, interactionId: j.id || "" };
 }
 
+// メールは、出典ページか同じサイト（トップ・問い合わせ・会社概要など、全部で6ページまで）に載っているときだけ使う。
+// 12/3〜12/9 の募集で届かなかった6通のうち5通は公式サイトに載っていないアドレスだった。載っていた37通で届かなかったのは1通（2026-12-09 社長「止めて名簿を直す」）
+async function emailOnSite(email, src) {
+  const seen = new Set(), queue = [src, new URL(src).origin + "/"];
+  let pages = 0;
+  while (queue.length && pages < 6) {
+    const u = queue.shift();
+    if (seen.has(u)) continue;
+    seen.add(u);
+    let html = "";
+    try { const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0" } }); if (r.ok) html = await r.text(); } catch (e) { continue; }
+    pages++;
+    if (pure.emailOnPage(html, email)) return true;
+    if (pages <= 2) pure.contactLinks(html, u).slice(0, 4).forEach((l) => queue.push(l));
+  }
+  return false;
+}
+
 // 店舗リサーチの中核(公開情報のみ・検索グラウンディング)。手動アクションと自動スケジュールで共用。
 // 返り値: {company,area,kind,phone,fax,email,formUrl,source,note} の配列(店名と出典URL必須・捏造は除外)。
 /* allowPaid: 無料キーの検索が全部だめ(2026-12 時点、無料枠の検索グラウンディングは全キー 429)のときだけ、
@@ -3092,7 +3110,7 @@ ${excludeBlock}
   try { const m = rtext.match(/\[[\s\S]*\]/); arr = JSON.parse(m ? m[0] : rtext); } catch (e) { arr = []; }
   if (!Array.isArray(arr)) arr = [];
   const isUrl = (s) => /^https?:\/\//i.test(String(s || ""));
-  return arr.map((x) => ({
+  const list = arr.map((x) => ({
     company: String(x.company || "").slice(0, 200),
     area: String(x.area || "").slice(0, 200),
     address: String(x.address || "").slice(0, 300),
@@ -3104,6 +3122,14 @@ ${excludeBlock}
     source: isUrl(x.source) ? String(x.source).slice(0, 400) : "",
     note: String(x.note || "").slice(0, 500),
   })).filter((x) => x.company && x.source && !exSet.has(rnorm(x.company))).slice(0, count);
+  // AIが書いたメールは公式サイトで確かめてから使う。見つからなければ外す（メールしか連絡手段のない候補は autoResearch で入らなくなる）
+  await Promise.all(list.filter((x) => x.email).map(async (x) => {
+    let ok = false;
+    try { ok = await emailOnSite(x.email, x.source); } catch (e) { console.warn("メールの確認に失敗", x.source, e.message); }
+    x.note = (x.note ? x.note + "\n" : "") + (ok ? "メールは公式サイトで確認済み" : "メールは公式サイトで見つからず外した（" + x.email + "）");
+    if (!ok) x.email = "";
+  }));
+  return list;
 }
 
 exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).region(REGION).https.onRequest(async (req, res) => {
