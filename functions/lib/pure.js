@@ -147,5 +147,35 @@ function brakeBounces(events, sentTo) {
   return (events || []).filter((x) => sentTo.has(String((x && x.email) || "").toLowerCase())).length;
 }
 
-module.exports = { brakeBounces, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
+// ミツカルAIの協力工場の募集メール（2026-12-09 社長が直し案を選んだ：件名A、依頼のある地域は件名C。決まった文面でAIでは作らない）
+// 「依頼が来ています」は、その地域に本当に依頼が来ているとき（salesConfig/main.recruitDemandAreas に地域名がある）だけ
+function recruitLead(l, demandAreas) {
+  const name = String((l && l.company) || "").trim().slice(0, 60);
+  const area = String((l && l.area) || "").trim().slice(0, 30);
+  const demand = !!area && Array.isArray(demandAreas) && demandAreas.some((a) => a && area.includes(String(a)));
+  return { name, area, demand };
+}
+function recruitSubject(l, demandAreas) {
+  const { name, area, demand } = recruitLead(l, demandAreas);
+  if (demand) return area + "で修理の見積もり依頼が来ています｜ミツカルAI";
+  return (name ? name + "様へ｜" : "") + "修理をご希望のお客様をおつなぎする仕組みのご案内" + (name ? "" : "（ミツカルAI）");
+}
+function recruitBody(l, link, demandAreas) {
+  const { name, area } = recruitLead(l, demandAreas);
+  return (name ? name + " ご担当者様" : "ご担当者様") + "\n\n" +
+    "現役整備士の中江です。" + (area || "お近く") + "で「修理を頼める工場」をさがしているお客様を、" + (name ? name + "様" : "貴社") + "におつなぎする仕組みを始めました。\n\n" +
+    "■貴社にとって\n" +
+    "・広告を出さなくても、修理を考えているお客様から見積もりの相談が届きます\n" +
+    "・車種・症状・考えられる原因までまとめてからご連絡するので、聞き取りの手間が少なくて済みます\n" +
+    // 2026-11-30 社長：無料は「登録」だけ。紹介も無料・後から有料にしない、とは書かない
+    "・登録は無料です。解除もいつでもできます\n\n" +
+    "■流れ\n" +
+    "1. お客様がミツカルAIに車の症状を伝える\n" +
+    "2. AIが近くの登録工場にお電話（営業時間内、3分以内。最初にAIであることと録音をお伝えします）\n" +
+    "3. お聞きした見積もりをお客様にお伝えし、来店はお客様と貴社で直接\n\n" +
+    "ご登録はこちら\n" + link + "\n\n" +
+    "ご不要でしたら、このメールにひと言ご返信ください。以後お送りしません。";
+}
+
+module.exports = { recruitSubject, recruitBody, brakeBounces, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
   jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub };

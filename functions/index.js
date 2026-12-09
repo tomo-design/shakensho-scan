@@ -2188,8 +2188,9 @@ exports.recruitDaily = functions.region(REGION).runWith({ timeoutSeconds: 120, m
     if (conf.campaign !== "recruit") { console.log("recruitDaily: 募集中でないためスキップ"); return null; }
     if (!(cfg().sendgrid.key && cfg().sendgrid.from)) { console.log("recruitDaily: SendGrid未設定のためスキップ"); return null; }
     const since = Date.now() - 86400000;
-    const outSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("subject", "company").get();
-    const sentDocs = outSnap.docs.filter((d) => d.get("subject") === RECRUIT_SUBJECT);
+    const outSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("subject", "company", "campaign").get();
+    // 12/9 から件名が工場ごとに変わるので campaign で数える（それより前の分は前の件名で）
+    const sentDocs = outSnap.docs.filter((d) => d.get("campaign") === "recruit" || d.get("subject") === RECRUIT_SUBJECT);
     const sent = sentDocs.length;
     // マルのフォーム営業と同じ工場に二重に送らないよう、送った工場の名前も載せる
     const sentNames = [];
@@ -2198,7 +2199,7 @@ exports.recruitDaily = functions.region(REGION).runWith({ timeoutSeconds: 120, m
     const names = [];
     clSnap.docs.forEach((d) => { const c = String(d.get("company") || "").trim(); if (c && names.indexOf(c) < 0) names.push(c); });
     let totalSent = -1, totalClicked = -1;
-    try { totalSent = (await db.collection("salesOutbound").where("subject", "==", RECRUIT_SUBJECT).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計送信", e.message); }
+    try { totalSent = (await db.collection("salesOutbound").where("subject", "==", RECRUIT_SUBJECT).count().get()).data().count + (await db.collection("salesOutbound").where("campaign", "==", "recruit").count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計送信", e.message); }
     try { totalClicked = (await db.collection("salesLeads").where("recruitClicks", ">", 0).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計クリック", e.message); }
     // 登録の数（mitsumori 関数が mitsumoriShops に書く。registeredAt は ISO の文字列）。2026-12-01 社長「送った数・登録の数を毎朝」
     let regDay = -1, regTotal = -1;
@@ -2322,6 +2323,7 @@ async function checkBrake(db) {
   else if (spam >= 3 || (sent7 >= 200 && spam / sent7 > 0.003)) reason = "迷惑メールの報告が" + spam + "件（直近7日 " + sent7 + "通）";
   return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: !!bv };
 }
+// 12/8 までの募集メールの件名（数えるときだけ使う）
 const RECRUIT_SUBJECT = "【協力工場の募集】修理の見積もり依頼をお届けします（登録無料）";
 // 募集メールの差出人名。アプリ(メカノAI)の案内と分けて、運営元の名前で送る（社長 2026-12-03）
 const RECRUIT_FROM_NAME = "Cablueie";
@@ -2331,26 +2333,7 @@ const RECRUIT_SIGN = "――――――――――――\n" +
   "〒894-0062 鹿児島県奄美市名瀬有屋町36-2\n" +
   "TEL：080-3692-0101　Mail：cablueie.123@gmail.com\n" +
   "――――――――――――";
-// 募集の本文（社長確認の短縮版 2026-11-28。AIで作らず決まった文面）。
-// 「依頼が来ています」は、その地域に本当に依頼が来ているとき（salesConfig/main.recruitDemandAreas に地域名がある）だけ足す
-function recruitBody(l, link, demandAreas) {
-  const name = String((l && l.company) || "").trim().slice(0, 60);
-  const area = String((l && l.area) || "").trim().slice(0, 30);
-  const demand = area && Array.isArray(demandAreas) && demandAreas.some((a) => a && area.includes(String(a)));
-  // shortcut: 対応分野はリードに項目が無いので「車の修理・整備」で固定。リードに分野が入るようになったら差し替える
-  return (name ? name + " ご担当者様" : "ご担当者様") + "\n\n" +
-    "見積もり代行「ミツカルAI」の中江智広です。現役の整備士が運営しています。\n\n" +
-    "ミツカルAIは、車の修理見積もりの取得をAIが代行するサービスです。お客様の車両・症状・原因の候補まで特定したうえで、登録工場へAIが電話し、見積もりをお聞きします。\n\n" +
-    (demand ? "現在、" + area + "で修理の見積もり依頼が来ています。" : "") +
-    (area || "お近く") + "で車の修理・整備に対応できる工場として、" + (name ? name + "様" : "貴社") + "にご登録いただきたく、ご連絡しました。\n\n" +
-    "・電話はAIがかけます。冒頭でAIであることと録音をお伝えします\n" +
-    "・通話は3分以内、営業時間内のみ\n" +
-    // 2026-11-30 社長「後から有料にしない」を消して送る：来店した分だけ工場が払う形（客が来ない件の④）を始めるため、紹介も無料とは書かない
-    "・登録と電話は無料です\n" +
-    "・解除はいつでもできます\n\n" +
-    "登録はこちら\n" + link + "\n\n" +
-    "ご不要の場合はご返信ください。以後お送りしません。";
-}
+// 募集の件名と本文は lib/pure.js（recruitSubject・recruitBody。2026-12-09 社長が直し案を選んだ）
 
 /* ① 営業メールの自動ドリップ送信(1日数件)。毎朝スケジュール実行。
    salesConfig/main.dripEnabled=true のときだけ、salesLeads(status=見込み・email有)へ
@@ -2409,7 +2392,7 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
         "・宛名（例：〇〇 御中）から書き出し、前置きの自己説明は最小限に。";
       let body = "";
       // 登録ページへのリンクは1社ごと（押されたかを数えてから登録ページへ送る）
-      if (recruit) body = recruitBody(l, "https://" + REGION + "-mecanoai.cloudfunctions.net/rgo?l=" + doc.id, conf.recruitDemandAreas);
+      if (recruit) body = pure.recruitBody(l, "https://" + REGION + "-mecanoai.cloudfunctions.net/rgo?l=" + doc.id, conf.recruitDemandAreas);
       else {
         try { const r = await callGeminiModels(freeKeys[0], models, [{ text: prompt }], "flash", false, 2048); if (!r.failed) body = (r.text || "").trim(); }
         catch (e) { console.error("drip生成エラー", e); }
@@ -2418,11 +2401,11 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
       const unsubUrl = "https://" + REGION + "-mecanoai.cloudfunctions.net/unsub?e=" + encodeURIComponent(email);
       const optout = "――――――――――――\n本メールは、貴社が公開されている連絡先へ" + (recruit ? "見積もり依頼をお届けする協力工場の募集" : "整備業向けツール") + "のご案内としてお送りしています。\n今後の配信を希望されない場合は本メールに「配信停止」とご返信いただくか、次のリンクからお手続きください（以後お送りしません）。\n配信停止：" + unsubUrl;
       const text = body + "\n\n" + optout + "\n\n" + (recruit ? RECRUIT_SIGN : MAIL_SIGN);
-      const subject = recruit ? RECRUIT_SUBJECT : "整備現場の“調べ物”を減らすツールのご案内（メカノAI）";
+      const subject = recruit ? pure.recruitSubject(l, conf.recruitDemandAreas) : "整備現場の“調べ物”を減らすツールのご案内（メカノAI）";
       const ok = await sendMail(email, subject, text, replyAddr(), recruit ? RECRUIT_FROM_NAME : "");
       if (ok) {
         await doc.ref.set({ status: "アプローチ中", approachedAt: Date.now(), updatedAt: Date.now() }, { merge: true });
-        await db.collection("salesOutbound").add({ leadId: doc.id, company: l.company || "", email: email, subject: subject, body: text, ts: Date.now() });
+        await db.collection("salesOutbound").add({ leadId: doc.id, company: l.company || "", email: email, subject: subject, body: text, ts: Date.now(), ...(recruit ? { campaign: "recruit" } : {}) });
         sent++;
       }
     }
