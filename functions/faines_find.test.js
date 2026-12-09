@@ -121,7 +121,10 @@ eq((f.pickKata(gl, "2PG-EXD52CD") || {}).amb, true, "同じ型式が2つ並ぶ(�
 eq(f.pickKata(gl, "2PG-CYJ77C"), null, "CYJ77C(前の年の型式)を CYJ77D の冊子で当てない");
 eq(f.bestKata([null, { exact: false, u: "a" }, { exact: true, u: "b" }]), 2, "型式そのままが載っている冊子を、車台番号の記号で当てた冊子より先に");
 eq(f.bestKata([null, { exact: false, u: "a" }]), 1, "車台番号の記号で当てた冊子しか無ければそれ");
-eq(f.bestKata([{ exact: false, u: "a" }, { amb: true }]), 1, "型式は載っているが決められない冊子があれば、その冊子の一覧(よその冊子に行かない)");
+eq(f.bestKata([{ exact: false, u: "a" }, { amb: true, exact: true }]), 1, "型式は載っているが決められない冊子があれば、その冊子の一覧(よその冊子に行かない)");
+// BRZ DBA-ZC6(本物): 2014年版はグレード・変速機で分かれ、2013年版は RA だけの1ページ。2014年の車は 2014年版の一覧
+eq(f.bestKata([{ amb: true, exact: true }, { exact: true, u: "ra" }]), 0, "年式に近い冊子で決められなければ、よその年の冊子の1ページに行かない");
+eq((f.pickKata(gl, "2PG-EXD52CD") || {}).exact, true, "決められないときも、型式そのものが載っていたことは返す");
 eq(f.bestKata([null, null]), -1, "どの冊子にも無ければ一覧のまま");
 const gk = f.kataPick(f.tagKata(gl), { kata: "2PG-CYJ77D" });
 eq(gk && gk.ten, "https://faines.jaspa.or.jp" + TOC + "data/t3.html", "新しい冊子: 定期点検整備基準は同じ番号の tN.html");
@@ -175,6 +178,10 @@ eq(f.pickKata(no, "6BA-JG6", { stamp: "JG6" }), null, "JG6 は JG3/JG4/JG5 に�
 // トラックは車台番号の記号が型式の頭だけ(U-NRR32C の車台番号 NRR32-…)。U-NRR32 しか無い冊子で U-NRR32 に当てない
 const nr = f.kataLinks('<a href="data/4.htm">[エルフ] U-NRR32 U-NKR66E</a>', JK + "menu.html");
 eq(f.pickKata(nr, "U-NRR32C", { stamp: "NRR32" }), null, "車台番号の記号が型式の頭だけのときは、それで当てない");
+// 手で打った・排ガス記号の無い型式でも同じ(全角ハイフン・長音・空白、AIが車種記号だけ答えたとき)
+["U－NRR32C", "UーNRR32C", "U NRR32C", "NRR32C"].forEach((k) => eq(f.pickKata(nr, k, { stamp: "NRR32" }), null, "車台番号の記号が型式の頭だけ: " + k));
+const cr = f.kataLinks('<a href="data/4.htm">[カローラ] UA-NZE120 UA-NZE121 UA-ZZE122</a>', JK + "menu.html");
+["UA－NZE121G", "NZE121G"].forEach((k) => eq(f.pickKata(cr, k, { stamp: "NZE121" }), null, "カローラフィールダー " + k + " をセダン UA-NZE121 に当てない"));
 eq(f.pickKata(nr, "KC-NRR32", { stamp: "NRR32" }), null, "排ガス記号違い(KC と U)にも当てない");
 // 1990年代(スズキ エスクード 1995): 点検整備基準しか無い。その型式の点検ページを開く
 const es = f.tagKata(f.kataLinks(toc([["2.htm", "サービス・データ 1995 国産自動車 スズキ エスクード"], ["3.htm", "点検整備基準"],
@@ -225,6 +232,8 @@ eq([g7a && g7a.ten, g7b && g7b.ten].join(" "), D + "10.htm " + D + "18.htm", "PD
   const bad = Object.assign(new Error("login"), { faines: true });
   let ks = await f.scanBooks(R, look({ 1: null, 2: { exact: true, u: "b" }, 3: { exact: true, u: "c" } }), 1000);
   eq(seen.join(",") + " " + ks.length, "1,2 2", "型式そのものが決まった冊子で止める");
+  seen.length = 0; ks = await f.scanBooks(R, look({ 1: { amb: true, exact: true }, 2: { exact: true, u: "b" } }), 1000);
+  eq(seen.join(",") + " " + f.bestKata(ks), "1 0", "型式が載っていて決められない冊子でも止めて、その冊子の一覧");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: null, 2: bad }), 1000);
   eq(seen.join(",") + " " + ks.length, "1,2 1", "ログインできなければ残りを読まない");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: new Error("net"), 2: { exact: false, u: "b" } }), 1000);
