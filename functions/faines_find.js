@@ -320,27 +320,35 @@ async function kataMenuRaw(tenant, path) {
   if (failed && !out.length) throw new Error("ページを取れませんでした");
   return out;
 }
-/* 型式によらないので冊子ごとにためる */
-function kataMenu(tenant, path) {
-  return cached("katamenu3__" + String(path).replace(/[^0-9A-Za-z]/g, "_").slice(-120), () => kataMenuRaw(tenant, path));
+/* 型式によらないので冊子ごとにためる。登録のログインが通っていない会社(noFetch)は、ためてある一覧だけ使い、
+   FAINESには取りに行かない(fainesGo の自動ログインと同じ扱い。失敗を重ねるとFAINESのflood制御で入れなくなる) */
+function kataMenu(tenant, path, noFetch) {
+  return cached("katamenu3__" + String(path).replace(/[^0-9A-Za-z]/g, "_").slice(-120), () => noFetch
+    ? Promise.reject(Object.assign(new Error("登録のFAINESのログインが通っていません"), { faines: true }))
+    : kataMenuRaw(tenant, path));
 }
 async function kataTarget(tenant, path, q) {
   if (kataKey(q.kata).length < 4 || !path) return null;
-  return kataPick(await kataMenu(tenant, path), q);
+  return kataPick(await kataMenu(tenant, path, !!q.loginBad), q);
 }
-/* 年ごとの冊子には「その年に出た型式」だけが載る。型式そのものが載っている冊子のうち、年式に近い順で最初のもの
-   (1つに決まればそのページ、決められなければその冊子の一覧)。よその年の冊子の1ページには行かない
-   (BRZ DBA-ZC6: 2014・2015年版はグレード・変速機で分かれ、2013年版は RA だけの1ページ)。無ければ車台番号の記号で当てた冊子 */
+/* 年ごとの冊子から、どの冊子をどう開くか。{ i: 冊子の番号(-1 は一覧のまま), list: その冊子の一覧を開く }
+   型式そのものが載っている冊子のうち年式に近い順で最初のもの(無ければ車台番号の記号で当てた冊子)。
+   ただし同じ型式がどれかの冊子でグレード・変速機などに分かれていれば、1ページしか無い冊子でもページには行かない。
+   年ごとの冊子はその年に足されたグレードだけのことがある(本物の BRZ DBA-ZC6: 2013年版は RA だけの1ページ、
+   2014・2015年版はグレード・変速機で6〜7ページ) */
 function bestKata(ks) {
-  const i = ks.findIndex((k) => k && k.exact);
-  return i >= 0 ? i : ks.findIndex(Boolean);
+  let i = ks.findIndex((k) => k && k.exact);
+  const tier = i >= 0 ? ks.filter((k) => k && k.exact) : ks.filter(Boolean);
+  if (i < 0) i = ks.findIndex(Boolean);
+  return { i: i, list: tier.some((k) => k.amb) };
 }
 /* 時間切れは null(この回は一覧を開く) */
 function within(p, ms) {
   let t;
   return Promise.race([p, new Promise((r) => { t = setTimeout(r, ms, null); })]).finally(() => clearTimeout(t));
 }
-/* 上位5冊を1冊ずつ見る(並べると同時に何回もログインしに行く)。型式そのものが載っている冊子に当たったら止める。全体で ms まで。
+/* 上位5冊を1冊ずつ見る(並べると同時に何回もログインしに行く)。全体で ms まで。型式が1ページに決まった冊子があっても、
+   ほかの年の冊子で分かれていないか続けて見る(bestKata)。分かれている冊子に当たったら一覧に決まるので止める。
    ログインできない(e.faines)ときは残りを読まない(失敗を重ねるとFAINESのflood制御で入れなくなる) */
 async function scanBooks(ranked, look, ms) {
   const ks = [], end = Date.now() + ms;
@@ -351,7 +359,7 @@ async function scanBooks(ranked, look, ms) {
     try { k = await within(look(x), left); }
     catch (e) { if (e && e.faines) break; }
     ks.push(k);
-    if (k && k.exact) break;
+    if (k && k.exact && k.amb) break;
   }
   return ks;
 }
@@ -553,14 +561,13 @@ async function find(tenant, q) {
       // サービス・データは、いちばん近い候補を「この車の型式を選んだ先」で開く
       // 上位の冊子から、この車の型式が載っているものを先頭に出す(載っていない年の冊子を開くと一覧で止まるため)
       // 技術情報・燃料噴射・打刻位置・タイミングベルトには型式の一覧が無い(2026-12 本物で確認)ので読みに行かない
-      // 登録のログインが通っていない会社は読みに行かない(fainesGo の自動ログインと同じ扱い)
-      if (kind === "data" && ranked.length && q.kata && !q.loginBad) {
+      if (kind === "data" && ranked.length && q.kata) {
         const ks = await scanBooks(ranked, (x) => kataTarget(tenant, x.path, q), 8000);
-        const i = bestKata(ks);
-        if (i >= 0) {
-          const x = ranked[i], k = ks[i];
-          if (!k.amb) { x.kataList = x.url; x.url = k.u; x.kataName = k.t; if (k.ten) x.kataTen = k.ten; }
-          if (i > 0) { ranked.splice(i, 1); ranked.unshift(x); }
+        const b = bestKata(ks);
+        if (b.i >= 0) {
+          const x = ranked[b.i], k = ks[b.i];
+          if (!b.list) { x.kataList = x.url; x.url = k.u; x.kataName = k.t; if (k.ten) x.kataTen = k.ten; }
+          if (b.i > 0) { ranked.splice(b.i, 1); ranked.unshift(x); }
         }
       }
       row.hits = ranked;

@@ -119,13 +119,16 @@ eq((f.pickKata(gl, "2PG-CYJ77D") || {}).exact, true, "型式そのままは exac
 eq((f.pickKata(gl, "2PG-CYY77DU") || {}).amb, true, "変速機の注記で分かれる型式は決めない(一覧を開く)");
 eq((f.pickKata(gl, "2PG-EXD52CD") || {}).amb, true, "同じ型式が2つ並ぶ(中身が違う)ときは推測しない");
 eq(f.pickKata(gl, "2PG-CYJ77C"), null, "CYJ77C(前の年の型式)を CYJ77D の冊子で当てない");
-eq(f.bestKata([null, { exact: false, u: "a" }, { exact: true, u: "b" }]), 2, "型式そのままが載っている冊子を、車台番号の記号で当てた冊子より先に");
-eq(f.bestKata([null, { exact: false, u: "a" }]), 1, "車台番号の記号で当てた冊子しか無ければそれ");
-eq(f.bestKata([{ exact: false, u: "a" }, { amb: true, exact: true }]), 1, "型式は載っているが決められない冊子があれば、その冊子の一覧(よその冊子に行かない)");
-// BRZ DBA-ZC6(本物): 2014年版はグレード・変速機で分かれ、2013年版は RA だけの1ページ。2014年の車は 2014年版の一覧
-eq(f.bestKata([{ amb: true, exact: true }, { exact: true, u: "ra" }]), 0, "年式に近い冊子で決められなければ、よその年の冊子の1ページに行かない");
+const bk = (ks) => { const b = f.bestKata(ks); return b.i + (b.list ? " 一覧" : ""); };
+eq(bk([null, { exact: false, u: "a" }, { exact: true, u: "b" }]), "2", "型式そのままが載っている冊子を、車台番号の記号で当てた冊子より先に");
+eq(bk([null, { exact: false, u: "a" }]), "1", "車台番号の記号で当てた冊子しか無ければそれ");
+eq(bk([{ exact: false, u: "a" }, { amb: true, exact: true }]), "1 一覧", "型式は載っているが決められない冊子があれば、その冊子の一覧(よその冊子に行かない)");
+// BRZ DBA-ZC6(本物): 2014年版はグレード・変速機で分かれ、2013年版は RA だけの1ページ
+eq(bk([{ amb: true, exact: true }, { exact: true, u: "ra" }]), "0 一覧", "年式に近い冊子で決められなければ、よその年の冊子の1ページに行かない");
+eq(bk([{ exact: true, u: "ra" }, null, { amb: true, exact: true }]), "0 一覧", "年式に近い冊子に1ページしか無くても、ほかの年の冊子で分かれていれば一覧(2013年の BRZ)");
+eq(bk([{ exact: false, u: "a" }, { amb: true, exact: false }]), "0 一覧", "車台番号の記号で当てる型式も、ほかの冊子で分かれていれば一覧");
 eq((f.pickKata(gl, "2PG-EXD52CD") || {}).exact, true, "決められないときも、型式そのものが載っていたことは返す");
-eq(f.bestKata([null, null]), -1, "どの冊子にも無ければ一覧のまま");
+eq(bk([null, null]), "-1", "どの冊子にも無ければ一覧のまま");
 const gk = f.kataPick(f.tagKata(gl), { kata: "2PG-CYJ77D" });
 eq(gk && gk.ten, "https://faines.jaspa.or.jp" + TOC + "data/t3.html", "新しい冊子: 定期点検整備基準は同じ番号の tN.html");
 
@@ -153,6 +156,14 @@ const ad07 = f.tagKata(f.kataLinks(toc([["3.htm", "型式別主要諸元"], ["4.
 const e1 = f.kataPick(ad07, { kata: "DBF-VY12", model: "日産 AD" }), e2 = f.kataPick(ad07, { kata: "DBF-VY12", model: "日産 ADエキスパート" });
 // 車名(店で覚えた推定の名前)は当てにしない。同じ型式が AD と ADエキスパート の別ページなら型式の一覧
 eq([e1 && e1.amb, e2 && e2.amb].join(" "), "true true", "同じ型式が AD と ADエキスパート の別ページなら、車名に頼らず一覧を開く");
+// 本物の BRZ の作り(2013年版: 主要諸元 [BRZ] の1ページ・点検は RA 用の1ページ／2014年版: グレード・変速機で6ページ)
+const BRZ = "/enduser/system/files/maintenance/service/fuji/";
+const brz13 = f.tagKata(f.kataLinks(toc([["3.htm", "型式別主要諸元"], ["4.htm", "[BRZ] DBA-ZC6"], ["5.htm", "点検整備基準"],
+  ["6.htm", "[BRZ（6MT FR）：RA、RA Racing] DBA-ZC6"]]), BRZ + "fus1404/toc/tochtml2.htm"));
+const brz14 = f.kataLinks(["RA", "RA-Racing", "R 6MT", "R 6AT", "S 6MT", "S 6AT"].map((g, i) =>
+  '<a href="data/k' + (i + 1) + '.html">DBA-ZC6(' + g + ')</a>').join(""), BRZ + "fus1408/toc/menu.html");
+const qz = { kata: "DBA-ZC6", stamp: "ZC6" };
+eq(bk([f.kataPick(brz13, qz), f.kataPick(brz14, qz)]), "0 一覧", "BRZ 2013年の車: 2013年版の RA のページに行かず一覧");
 
 /* 166冊の調べ(2026-12)で見つかった作り */
 // 2015年版(日産 ジューク 2014): href ="…" と = の前に空白。全角かっこでグレード
@@ -225,19 +236,21 @@ eq([g7a && g7a.ten, g7b && g7b.ten].join(" "), D + "10.htm " + D + "18.htm", "PD
   eq(await f.kataMenuRaw("t", DET).then(() => "返した", (e) => (e.faines ? "faines" : "別")), "faines", "ログインできないエラーは投げる");
   core.fetchPath = keep[0]; core.readText = keep[1];
 
-  /* 上位の冊子は1冊ずつ。型式そのものが決まったら止める・ログインできなければ止める・時間切れで止める */
+  /* 上位の冊子は1冊ずつ。分かれている冊子に当たったら止める・ログインできなければ止める・時間切れで止める */
   const seen = [];
   const look = (ans) => (x) => { seen.push(x.id); const a = ans[x.id]; return a instanceof Error ? Promise.reject(a) : a === "hang" ? new Promise(() => {}) : Promise.resolve(a); };
   const R = [1, 2, 3, 4, 5, 6].map((id) => ({ id: id }));
   const bad = Object.assign(new Error("login"), { faines: true });
   let ks = await f.scanBooks(R, look({ 1: null, 2: { exact: true, u: "b" }, 3: { exact: true, u: "c" } }), 1000);
-  eq(seen.join(",") + " " + ks.length, "1,2 2", "型式そのものが決まった冊子で止める");
+  eq(seen.join(",") + " " + ks.length + " " + bk(ks), "1,2,3,4,5 5 1", "型式が1ページに決まっても、ほかの年の冊子も見る(上位5冊まで)");
+  seen.length = 0; ks = await f.scanBooks(R, look({ 1: { exact: true, u: "a" }, 3: { amb: true, exact: true }, 4: { exact: true, u: "d" } }), 1000);
+  eq(seen.join(",") + " " + bk(ks), "1,2,3 0 一覧", "ほかの年の冊子で分かれていれば一覧に決まるので、そこで止める");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: { amb: true, exact: true }, 2: { exact: true, u: "b" } }), 1000);
-  eq(seen.join(",") + " " + f.bestKata(ks), "1 0", "型式が載っていて決められない冊子でも止めて、その冊子の一覧");
+  eq(seen.join(",") + " " + bk(ks), "1 0 一覧", "型式が載っていて決められない冊子でも止めて、その冊子の一覧");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: null, 2: bad }), 1000);
   eq(seen.join(",") + " " + ks.length, "1,2 1", "ログインできなければ残りを読まない");
   seen.length = 0; ks = await f.scanBooks(R, look({ 1: new Error("net"), 2: { exact: false, u: "b" } }), 1000);
-  eq(seen.join(",") + " " + f.bestKata(ks), "1,2,3,4,5 1", "取れない冊子は飛ばして続ける(上位5冊まで)");
+  eq(seen.join(",") + " " + bk(ks), "1,2,3,4,5 1", "取れない冊子は飛ばして続ける(上位5冊まで)");
   seen.length = 0; const t0 = Date.now(); ks = await f.scanBooks(R, look({ 1: "hang" }), 150);
   eq(seen.join(",") + " " + ks.length + " " + (Date.now() - t0 < 1000), "1 1 true", "応答が無ければ時間切れで止める");
   console.log(ng ? "\n" + ng + "件 NG" : "\nぜんぶ ok");
