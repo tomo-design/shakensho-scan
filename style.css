@@ -2974,10 +2974,15 @@ body.noCert #secFaines,
 body.noCert .fainesGo{display:none !important}
 
 /* 申し送りはカルテ画面を出さないので、車両画面のこの欄で書く */
-#hoAdd textarea{width:100%;min-height:62px}
-#hoAdd .hoAddRow{display:flex;gap:8px;margin-top:8px}
+/* vhCard は中に余白が無い作りなので、ほかの欄と同じ左右15pxを中身に付ける */
+#hoAdd textarea{display:block;width:calc(100% - 30px);min-height:62px;margin:12px 15px 0}
+#hoAdd .hoAddRow{display:flex;gap:8px;margin:8px 15px 0}
 #hoAdd .hoAddRow input{flex:1;min-width:0}
-#hoAdd .hoAddRow button{flex:none;padding:0 18px}
+#hoAdd .hoAddRow button{flex:none;padding:0 22px;border-radius:10px;background:#fff;border:1px solid var(--line);
+  color:var(--amber);font-size:14px;font-weight:700}
+#hoAdd .hoAddRow button:active{border-color:var(--amber)}
+#hoAdd .hoAddRow button[disabled]{opacity:.5}
+#hoAdd .hint{margin:8px 15px 12px}
 
 #triagePanel{margin:10px 0 4px}
 #triagePanel .tgHd{font:700 13px/1.6 inherit;margin-bottom:6px}
