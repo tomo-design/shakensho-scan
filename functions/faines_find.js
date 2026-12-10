@@ -347,20 +347,30 @@ function within(p, ms) {
   let t;
   return Promise.race([p, new Promise((r, j) => { t = setTimeout(() => j(new Error("時間切れ")), ms); })]).finally(() => clearTimeout(t));
 }
-/* 上位5冊を1冊ずつ見る(並べると同時に何回もログインしに行く)。全体で ms まで。型式が1ページに決まった冊子があっても、
-   ほかの年の冊子で分かれていないか続けて見る(bestKata)。分かれている冊子に当たったら一覧に決まるので止める。
+/* 上位5冊を見る。全体で ms まで。ks[i] が ranked[i] の結果。型式が1ページに決まった冊子があっても、
+   ほかの年の冊子で分かれていないか全部見る(bestKata)。分かれている冊子があれば一覧に決まるので、そこで読むのをやめる。
+   1) peek: ためてある一覧だけ見る(FAINESに行かない)
+   2) ためてない冊子は1冊ずつ読み、1冊読めたら(=ログインが済んだら)残りはまとめて読む。
+      ログイン前に並べて読むと同時に何回もログインしに行く(sessionFor はまとめない)。1冊ずつだと古い冊子のトラックで8秒を超えた
    時間切れ・読めない冊子・ログインできない(e.faines)ときは ks.cut を立てる(読めなかった冊子で分かれているかもしれないので、
    ページには行かず一覧)。ログインできないときは残りを読まない(失敗を重ねるとFAINESのflood制御で入れなくなる) */
-async function scanBooks(ranked, look, ms) {
-  const ks = [], end = Date.now() + ms;
-  for (const x of ranked.slice(0, 5)) {
+async function scanBooks(ranked, look, ms, peek) {
+  const top = ranked.slice(0, 5), end = Date.now() + ms, ks = top.map(() => null);
+  const split = () => ks.some((k) => k && k.exact && k.amb);
+  let todo = top.map((x, i) => i);
+  if (peek) {
+    const got = await Promise.all(top.map((x) => peek(x).then((k) => ({ k: k }), () => null)));
+    todo = todo.filter((i) => { if (got[i]) ks[i] = got[i].k; return !got[i]; });
+  }
+  let alone = true;
+  while (todo.length && !split()) {
     const left = end - Date.now();
     if (left <= 0) { ks.cut = true; break; }
-    let k = null;
-    try { k = await within(look(x), left); }
-    catch (e) { ks.cut = true; if (e && e.faines) break; }
-    ks.push(k);
-    if (k && k.exact && k.amb) break;
+    const now = todo.splice(0, alone ? 1 : todo.length);
+    try {
+      await within(Promise.all(now.map((i) => Promise.resolve(look(top[i])).then((k) => { ks[i] = k; }))), left);
+      alone = false;
+    } catch (e) { ks.cut = true; if (e && e.faines) break; }
   }
   return ks;
 }
@@ -563,7 +573,8 @@ async function find(tenant, q) {
       // 上位の冊子から、この車の型式が載っているものを先頭に出す(載っていない年の冊子を開くと一覧で止まるため)
       // 技術情報・燃料噴射・打刻位置・タイミングベルトには型式の一覧が無い(2026-12 本物で確認)ので読みに行かない
       if (kind === "data" && ranked.length && q.kata) {
-        const ks = await scanBooks(ranked, (x) => kataTarget(tenant, x.path, q), 8000);
+        const ks = await scanBooks(ranked, (x) => kataTarget(tenant, x.path, q), 8000,
+          (x) => kataTarget(tenant, x.path, Object.assign({}, q, { loginBad: true })));
         const b = bestKata(ks);
         if (b.i >= 0) {
           const x = ranked[b.i], k = ks[b.i];
