@@ -10816,6 +10816,7 @@ async function fgReady() {
 /* 欄を出す(たたんだ状態)。タップされたら取りに行く。 */
 async function renderFainesGo(boxId, use) {
   const box = $(boxId); if (!box) return;
+  fgTop(use, null);
   const d = current || {};
   if (!d.type && !d.vin) { toggle(boxId, false); return; }
   if (!(await fgReady())) { toggle(boxId, false); return; }
@@ -10829,6 +10830,7 @@ async function renderFainesGo(boxId, use) {
 
   const draw = (res) => {
     body.innerHTML = fgHtml(res, use);
+    fgTop(use, res);
     // 行き止まりにしない: いつでも探し直せる / メーカーを選び直せる
     tools.innerHTML = '<button type="button" class="fgTool fgAgain">探し直す</button>' +
       (fgMakerName(vehicleKey(current || {})) ? '<button type="button" class="fgTool fgReMk">メーカーを選び直す</button>' : "");
@@ -10847,10 +10849,12 @@ async function renderFainesGo(boxId, use) {
   async function go() {
     tools.innerHTML = "";
     body.innerHTML = '<div class="fgNone">FAINESの一覧から探しています…</div>';
+    fgTop(use, "wait");
     try {
       const r = await fainesCall("fainesFind", Object.assign(fgVehQ(), { kinds: FG_KINDS[use] || FG_KINDS.parts }));
       fgKeep(key, r); draw(r);
     } catch (e) {
+      fgTop(use, null);
       body.innerHTML = '<div class="fgNone">' + esc((e && e.message) || "探せませんでした。") + '</div>' +
         '<button type="button" class="fgGo" style="margin-top:8px">もう一度ためす</button>';
       const again = body.querySelector(".fgGo"); if (again) again.addEventListener("click", go);
@@ -10859,6 +10863,21 @@ async function renderFainesGo(boxId, use) {
   const had = fgTake(key);
   if (had) { draw(had); return; }
   go();   // 押さなくても探す(タップを1つ減らす)。結果はこの端末に一時保存するので、同じ車で何度も取りに行かない
+}
+/* メンテ諸元のいちばん上に出す FAINES の近道。下の FAINES 欄と同じ結果のサービス・データ1番目だけを使う。
+   res: 結果 / "wait": 探し中 / null: 隠す(FAINES を使わない店・見つからないときは出さない) */
+function fgTop(use, res) {
+  const box = $("fainesTopMaint"); if (use !== "maint" || !box) return;
+  const d = res && res !== "wait" && (res.results || []).find(r => r.kind === "data");
+  const x = d && d.hits && d.hits[0];
+  if (res !== "wait" && !x) { toggle("fainesTopMaint", false); return; }
+  const btn = (url, main) => '<a class="fgHit best" href="' + esc(url) + '" rel="noopener external"><span>' + main + '</span><span class="arr">↗</span></a>';
+  const ten = x && x.kataName ? fgTen(x) : "";
+  box.innerHTML = '<div class="fgTopT">FAINESで正式な値を確かめる' + (x && x.kataName ? ' <b>' + esc(x.kataName) + '</b>' : "") + '</div>' +
+    (!x ? '<div class="fgNone">FAINESの一覧から探しています…</div>' :
+     '<div class="fgTopBtns">' + (!x.kataName ? btn(x.url, "型式の一覧から選ぶ")   // 型式が確かでないときは一覧へ(違う車は開かない)
+       : ten ? btn(x.url, "型式別主要諸元") + btn(ten, "定期点検整備基準") : btn(x.url, "この車の型式のページ")) + '</div>');
+  toggle("fainesTopMaint", true);
 }
 /* 探した結果(標題とURLだけ)をこの端末に一時保存する。
    FAINESを開いて戻ってきたときに、もう一度探さなくて済むように。 */
@@ -10950,6 +10969,12 @@ function fgPartsHtml(list) {
       (sub ? '<em>' + esc(sub) + '</em>' : "") + '</span><span class="arr">↗</span></a>';
   }).join("");
 }
+/* 定期点検整備基準のページ。サービス・データは data/kN.html=型式別主要諸元、data/tN.html=定期点検整備基準(左の一覧の切替と同じ番号)。
+   単独で開くとFAINESの画面のタブは左の窓が無くて効かないので、こちらから両方へ直接行けるようにする。
+   古い冊子(型式ごとの点検ページが別にある作り)はサーバーが kataTen で返す */
+function fgTen(x) {
+  return x.kataTen || (/\/data\/k\d+\.html$/.test(x.url) ? x.url.replace(/\/data\/k(\d+)\.html$/, "/data/t$1.html") : "");
+}
 /* 受け取った標題とURLを並べる。開くのはFAINESの画面。 */
 function fgHtml(res, use) {
   const rows = (res && res.results) || [];
@@ -10967,10 +10992,7 @@ function fgHtml(res, use) {
         if (i === 1) h += '<details class="fgMore"><summary>ほかの候補<span class="n">' + (r.hits.length - 1) + '</span></summary>';
         if (x.kataName) {
           // 型式の一覧を飛ばして、この車の型式のページを直接開く。合わなければ一覧へ。
-          // サービス・データは data/kN.html=型式別主要諸元、data/tN.html=定期点検整備基準(左の一覧の切替と同じ番号)。
-          // 単独で開くとFAINESの画面のタブは左の窓が無くて効かないので、こちらから両方へ直接行けるようにする。
-          // 古い冊子(型式ごとの点検ページが別にある作り)はサーバーが kataTen で返す
-          const ten = x.kataTen || (/\/data\/k\d+\.html$/.test(x.url) ? x.url.replace(/\/data\/k(\d+)\.html$/, "/data/t$1.html") : "");
+          const ten = fgTen(x);
           const card = (url, main, sub) => '<a class="fgHit' + (i === 0 ? " best" : "") + '" href="' + esc(url) + '" rel="noopener external"><span>' +
             main + '<em>' + sub + ' <b>' + esc(x.kataName) + '</b></em></span><span class="arr">↗</span></a>';
           // 型式別主要諸元と定期点検整備基準は同じ大きさのボタンで並べる(冊子名は上に1回だけ)
@@ -11333,7 +11355,7 @@ const SUPPORT_KB = [
   "整備マニュアルはその型式の書目ページまで直行する(v787〜)。メーカーによって作りが2通りある。" +
   "サービス・データで型式の一覧が出る作りは、車両データの型式(例 CBF-VR2E26)に合うページを探して、一覧を飛ばして直接開く(v791〜)。候補に『型式別主要諸元』(または『この車の型式のページ』)と型式が出る。違ったときや別の型式を見たいときは、下の『型式の一覧から選ぶ』で一覧を開く。型式が一覧に無い・どれか決められないときは今まで通り一覧が開く。" +
   "年ごとの冊子には『その年に出た型式』だけが載るので、型式が載っている年の冊子を自動で先頭に出す。" +
-  "直接開いたページではFAINES画面上部の『型式別主要諸元／定期点検整備基準』タブが切り替わらない(左の型式一覧の窓とセットで動く作りのため)。定期点検整備基準はメカノAIの候補で『型式別主要諸元』と同じ大きさで並んだ『定期点検整備基準』のボタンから開く(v792〜、v796から同じ大きさのボタン)。" +
+  "直接開いたページではFAINES画面上部の『型式別主要諸元／定期点検整備基準』タブが切り替わらない(左の型式一覧の窓とセットで動く作りのため)。定期点検整備基準はメカノAIの候補で『型式別主要諸元』と同じ大きさで並んだ『定期点検整備基準』のボタンから開く(v792〜、v796から同じ大きさのボタン)。メンテ諸元のいちばん上にも『FAINESで正式な値を確かめる』として同じボタンが出る(v798〜。型式が確かでない車は『型式の一覧から選ぶ』1つ)。" +
   "古い冊子(2014年版まで。左に『型式別主要諸元』『点検整備基準』の目次が出る作り)も、型式別主要諸元のページと、その型式の点検整備基準のページへ直接行く。1990年代の『点検整備基準』だけの冊子は、その型式の点検整備基準のページを開く。2015年版の冊子も直接開く(v793〜。国産12社と輸入車の166冊で確認)。車検証の型式の頭に一覧より文字が多い(例 DBF-CVY12 と DBF-VY12)ときは、排ガス記号(DBF)が同じで車台番号の記号(VY12)と同じ型式のページを開く。後ろに文字が多い(例 UA-NZE121G と UA-NZE121、U-NRR32C と U-NRR32)のは別の車なので一覧を開く。排ガス記号だけ違う型式(例 DBA-SH5 と CBA-SH5。同じ冊子に NA とターボで並んでいることが多い)は別の車として扱い、一覧を開く。点検整備基準は当てた型式そのもののページだけ開き、排ガス記号違い(PDG と PKG など)しか無いときや、同じ型式のページが AD と AD EXPERT のように分かれているときは点検整備基準の一覧を開く。同じ型式がグレード・変速機(M/T・A/T)・ターボの有無・教習車・車名(AD と AD EXPERT、ミニ・ワンとミニ・クーパー など)で別のページに分かれている冊子(例 BRZ、ムーヴ、レヴォーグ)は、車検証からは決められないので型式の一覧が開く(登録の車名でも決めない)。ほかの年の冊子で分かれている型式も、1ページしか無い冊子のページには行かず一覧を開く(例 BRZ の2013年版は RA だけの1ページ)。そのため年式の近い冊子(上位5冊まで)の型式の一覧をぜんぶ読めたときだけページを開き、時間内に読み切れなかった・読めない冊子があったときは一覧を開く(『探し直す』で決め直す)。FAINESの登録のログインが通っていないあいだは、FAINESに型式の一覧を取りに行かない(前に読んだ一覧だけで決め、足りなければ一覧を開く。代表管理者が設定で登録し直すと戻る)。直接開くのはサービス・データだけ(技術情報・燃料噴射・打刻位置・タイミングベルトには型式の一覧が無い)。" +
   "表紙に書目が並ぶ作り(日野など)は『この整備マニュアルの中身』として編(シャシ、エンジン、故障診断 等)を並べ、タップでその編を開く。" +
   "全章が1つの目次になっている作り(いすゞなど)は『この整備マニュアルの中を探す』欄が出る。部品名を入れるとその節(例 リヤアクスルシャフト 取り付け)を探して直接開く。リヤ/リアや全半角の揺れは吸収する。" +
