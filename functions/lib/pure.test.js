@@ -1,4 +1,25 @@
 "use strict";
+const { recruitSubject, recruitBody } = require("./pure");
+describe("ミツカルAIの募集メール", () => {
+  const areas = ["奄美市"];
+  test("件名A：工場名入り／名前なし", () => {
+    expect(recruitSubject({ company: "島田自動車", area: "鹿児島市" }, areas)).toBe("島田自動車様へ｜修理をご希望のお客様をおつなぎする仕組みのご案内");
+    expect(recruitSubject({ area: "鹿児島市" }, areas)).toBe("修理をご希望のお客様をおつなぎする仕組みのご案内（ミツカルAI）");
+  });
+  test("件名C：依頼のある地域だけ", () => {
+    expect(recruitSubject({ company: "島田自動車", area: "鹿児島県奄美市" }, areas)).toBe("鹿児島県奄美市で修理の見積もり依頼が来ています｜ミツカルAI");
+    expect(recruitSubject({ company: "島田自動車", area: "" }, areas)).toContain("様へ｜");
+    expect(recruitSubject({ company: "島田自動車", area: "奄美市" }, undefined)).toContain("様へ｜");
+  });
+  test("本文：宛名・地域・リンク・無料は登録だけ", () => {
+    const b = recruitBody({ company: "島田自動車", area: "鹿児島市" }, "https://x/rgo?l=1", areas);
+    expect(b.startsWith("島田自動車 ご担当者様\n\n現役整備士の中江です。鹿児島市で")).toBe(true);
+    expect(b).toContain("島田自動車様におつなぎする");
+    expect(b).toContain("ご登録はこちら\nhttps://x/rgo?l=1");
+    expect(b).not.toContain("紹介も無料");
+    expect(recruitBody({}, "L", areas)).toContain("お近くで「修理を頼める工場」をさがしているお客様を、貴社に");
+  });
+});
 const { planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth } = require("./pure");
 
 describe("planConfig", () => {
@@ -86,4 +107,36 @@ describe("jstMonth", () => {
   test("UTCとJSTで同月のケース", () => {
     expect(jstMonth(Date.UTC(2026, 5, 15, 3, 0, 0))).toBe("2026-06");
   });
+});
+
+test("brevoMailBody: Brevo の送信本文", () => {
+  const { brevoMailBody } = require("./pure");
+  expect(brevoMailBody("a@x.jp", "メカノAI", "b@y.jp", "件名", "本文", "r@z.jp")).toEqual({
+    sender: { email: "a@x.jp", name: "メカノAI" }, to: [{ email: "b@y.jp" }], subject: "件名", textContent: "本文", replyTo: { email: "r@z.jp" } });
+  expect(brevoMailBody("a@x.jp", "n", "b@y.jp", "s", "t").replyTo).toBeUndefined();
+});
+
+test("brakeBounces: 送った宛先の不達だけ数える", () => {
+  const { brakeBounces } = require("./pure");
+  const sentTo = new Set(["a@x.jp", "b@y.jp"]);
+  expect(brakeBounces([{ email: "A@x.jp" }, { email: "spam@email.cz" }, { email: "b@y.jp" }, {}], sentTo)).toBe(2);
+  expect(brakeBounces(undefined, sentTo)).toBe(0);
+});
+
+test("emailOnPage: 書き方がちがっても、載っているアドレスだけ見つける", () => {
+  const { emailOnPage } = require("./pure");
+  expect(emailOnPage('<a href="mailto:Info@Kojo.jp">メール</a>', "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("info＠kojo.jp", "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("info&#64;kojo.jp", "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("info (at) kojo.jp", "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("info［アット］kojo.jp", "info@kojo.jp")).toBe(true);
+  expect(emailOnPage("sales@kojo.jp", "info@kojo.jp")).toBe(false);
+  expect(emailOnPage("info@kojo.jp", "")).toBe(false);
+});
+
+test("contactLinks: 同じサイトの問い合わせ・会社概要のリンクだけ拾う", () => {
+  const { contactLinks } = require("./pure");
+  const html = '<a href="/contact/">x</a><a href="company.html">会社概要</a><a href="/news/">お知らせ</a>' +
+    '<a href="https://other.jp/contact">他社</a><a href="mailto:a@b.jp">お問い合わせ</a><a href="/contact/">重複</a><a href="/p?id=3">アクセス</a>';
+  expect(contactLinks(html, "https://kojo.jp/top/")).toEqual(["https://kojo.jp/contact/", "https://kojo.jp/top/company.html", "https://kojo.jp/p?id=3"]);
 });

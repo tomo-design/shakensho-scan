@@ -50,17 +50,6 @@ body.personalMode #secAiKey{border:1.5px solid var(--cyan);border-radius:12px;pa
   color:var(--dim);font-size:12.5px;font-weight:600;text-align:left;padding:8px 12px;cursor:pointer}
 .lastVeh b{color:var(--txt);font-weight:700}
 .lastVeh:active{transform:scale(.99);border-color:var(--amber)}
-/* ホームの独立したツールカード(登録・変更の手続き) */
-.homeTool{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:14px 15px;
-  background:var(--panel);border:1px solid var(--line);border-radius:13px;cursor:pointer;
-  font-family:inherit;text-align:left;color:var(--txt)}
-.homeTool:active{transform:scale(.99);border-color:var(--amber)}
-.htIco{flex:none;width:38px;height:38px;border-radius:10px;background:var(--panel2);
-  display:flex;align-items:center;justify-content:center;font-size:19px}
-.htBody{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.htT{font-size:15px;font-weight:700;line-height:1.4}
-.htD{font-size:11.5px;color:var(--dim);line-height:1.6}
-.htArr{flex:none;color:var(--amber);font-family:'Chakra Petch',monospace;font-size:17px}
 /* 修理タブ: 型式(車種記号)コピー */
 .copyKata{display:inline-block;margin-top:10px;background:none;border:1px solid var(--line);border-radius:999px;
   color:var(--dim);font-size:12px;font-weight:600;padding:4px 12px;cursor:pointer}
@@ -84,8 +73,19 @@ body.personalMode #secAiKey{border:1.5px solid var(--cyan);border-radius:12px;pa
   text-decoration:none;font-size:12.5px;line-height:1.6;text-align:left}
 .fgHit:active{border-color:var(--amber)}
 .fgHit.best{border-color:var(--cyan)}
+.fgMore{margin:2px 0 6px}
+.fgMore summary{font-size:12px;color:var(--dim);cursor:pointer;padding:6px 2px;min-height:32px}
+.fgMore summary .n{margin-left:6px}
 .fgHit .arr{color:var(--amber);font-family:'Chakra Petch';flex:none}
 .fgHit em{display:block;font-style:normal;font-size:10.5px;color:var(--dim);margin-top:2px}
+.fgHit em b{color:var(--txt);font-family:'Chakra Petch',sans-serif;letter-spacing:.02em}
+.fgKataT{font-size:12.5px;line-height:1.6;color:var(--txt);margin:0 2px 6px}
+/* メンテ諸元のいちばん上の FAINES の近道(v798)。漢字の語の途中では折り返さない(狭い画面だけ折る) */
+.fgTop{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.fgTopT{font-size:11.5px;font-weight:700;color:var(--dim);margin-bottom:7px}
+.fgTopT b{color:var(--txt);font-family:'Chakra Petch',sans-serif;letter-spacing:.02em}
+.fgTopBtns{display:flex;gap:8px}
+.fgTopBtns .fgHit{flex:1 1 0;min-width:0;margin:0;padding:10px 9px;background:#fff;font-size:13px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
 .fgNone{font-size:12px;color:var(--dim);line-height:1.7}
 .fgHead .fgTools{margin-left:auto;display:flex;gap:6px}
 .fgTool{padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);
@@ -94,9 +94,14 @@ body.personalMode #secAiKey{border:1.5px solid var(--cyan);border-radius:12px;pa
 .fgHit.fgSeen,.fgPart.fgSeen{opacity:.62}
 .fgParts{margin:-2px 0 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;background:var(--panel)}
 .fgPartsLbl{font-size:11px;font-weight:700;color:var(--dim);margin-bottom:5px}
-.fgPart{display:inline-block;margin:0 5px 5px 0;padding:6px 11px;border:1px solid var(--line);border-radius:999px;
-  background:var(--panel2);color:var(--txt);text-decoration:none;font-size:12px}
-.fgPart:active{border-color:var(--amber)}
+.fgPart{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:8px 2px;
+  border-top:1px solid var(--line);color:var(--txt);text-decoration:none;font-size:13px;line-height:1.5}
+.fgPart em{display:block;font-style:normal;font-size:11px;color:var(--dim);margin-top:1px}
+.fgPart .arr{color:var(--amber);font-family:'Chakra Petch';flex:none}
+.fgPart.sub{padding-left:12px;font-size:12.5px}
+.fgPart>span:first-child{word-break:keep-all;overflow-wrap:anywhere}
+.fgPart:active{background:var(--panel2)}
+.fgPartGrp{padding:8px 2px 2px;border-top:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--txt)}
 .fgQRow{display:flex;gap:6px;margin-bottom:6px}
 .fgQ{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;
   background:var(--panel2);color:var(--txt);font-size:13px}
@@ -2946,3 +2951,52 @@ body.fsXL .ikModal,body.fsXL .notifyPop{zoom:.8}
 .kPicView img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 .kPicClose{position:absolute;top:12px;right:14px;width:40px;height:40px;border:none;border-radius:50%;
   background:rgba(255,255,255,.18);color:#fff;font-size:22px;line-height:1;cursor:pointer}
+
+
+/* ===== 使う画面を絞る(全店舗。2026-12-05〜) ==========================
+   使うのは メンテ諸元・故障診断・申し送り・入庫・事務連携・コメント。
+   修理・整備カルテ・車種データの編集・メカ君に教える は出さない。
+   要素とデータは消していない。JSからの移動は switchView で止めている。 */
+#view-parts, [data-go="parts"], #btnGoParts,
+#view-karte, [data-go="karte"], #btnGoKarte,
+#view-know, #secKnowAdmin, .teachCard,
+#view-db, #secVehDb{display:none !important}
+/* AI回答の交換部品は名前だけ残し、「修理で調べる」への導線は消す */
+.imPart{pointer-events:none;cursor:default}
+.imPart .imPartGo{display:none}
+/* カルテ画面を出さないので、車両一覧の「カルテ N」も出さない(申し送りは .hHo で別に出す) */
+.hKarte{display:none !important}
+.hHo{font-size:11px;font-weight:600;border-radius:7px;padding:3px 8px;background:#FBF1D9;color:#7A5A12;flex-shrink:0}
+#rNextInsp{font:inherit;font-size:14px;padding:3px 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--txt);max-width:100%}
+.vhSpecs>.vhInsp{grid-column:1/-1}
+.vhInsp dd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;white-space:normal;overflow:visible}
+.inspHint{flex-basis:100%;font-size:11px;font-weight:400;color:#8C877D}
+.inspAdd.rec{border-color:#3D6184;background:#EAEFF4;color:#2E4A66}
+.inspAdd{font:inherit;font-size:12px;font-weight:600;min-height:32px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--txt)}
+
+/* ===== 認証工場ではない店(ss_nocert) ==================================
+   FAINESはIDを持てないので出さない。振り分けパネルは app.js 側で出す。 */
+body.noCert #secFaines,
+body.noCert .fainesGo{display:none !important}
+
+/* 申し送りはカルテ画面を出さないので、車両画面のこの欄で書く */
+/* vhCard は中に余白が無い作りなので、ほかの欄と同じ左右15pxを中身に付ける */
+#hoAdd textarea{display:block;width:calc(100% - 30px);min-height:62px;margin:12px 15px 0}
+#hoAdd .hoAddRow{display:flex;gap:8px;margin:8px 15px 0}
+#hoAdd .hoAddRow input{flex:1;min-width:0}
+#hoAdd .hoAddRow button{flex:none;padding:0 22px;border-radius:10px;background:#fff;border:1px solid var(--line);
+  color:var(--amber);font-size:14px;font-weight:700}
+#hoAdd .hoAddRow button:active{border-color:var(--amber)}
+#hoAdd .hoAddRow button[disabled]{opacity:.5}
+#hoAdd .hint{margin:8px 15px 12px}
+
+#triagePanel{margin:10px 0 4px}
+#triagePanel .tgHd{font:700 13px/1.6 inherit;margin-bottom:6px}
+#triagePanel .tgOk{font-size:13px;color:#1b7a46;background:#e8f4ed;border-radius:9px;padding:9px 11px}
+#triagePanel .tgRow{background:var(--panel);border:1px solid var(--line);border-left:4px solid #c0392b;
+  border-radius:9px;padding:8px 11px;margin-bottom:6px}
+#triagePanel .tgRow.kakunin{border-left-color:#b8860b}
+#triagePanel .tgRow b{font-size:14px;margin-right:8px}
+#triagePanel .tgTag{font:700 11px/1.5 inherit;color:#c0392b}
+#triagePanel .tgRow.kakunin .tgTag{color:#b8860b}
+#triagePanel .tgWhy{display:block;font-size:12px;opacity:.72;margin-top:3px}

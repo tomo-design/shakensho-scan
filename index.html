@@ -23,6 +23,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js"></script>
+<style>/* 2026-12-03 社長「この2列を1列に」：スマホで最後の1〜3文字だけ次の行に落ちないように。日本語は文節で折り返し、段落の最後の行を短くしない（対応していないブラウザは今まで通り） */
+body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</style>
 </head>
 <body>
 
@@ -160,17 +162,6 @@
     <div id="ibDetail" class="ibDetail"></div>
   </section>
 
-  <!-- 登録・変更の手続き。読み取りの入口とは性格が違う(読み取りと無関係に使う調べ物)ので、
-       フォールバックの列から独立したカードに分けている。 -->
-  <button type="button" id="lnkShowTetsuzuki" class="homeTool">
-    <span class="htIco">📑</span>
-    <span class="htBody">
-      <span class="htT">登録・変更の手続き</span>
-      <span class="htD">名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定</span>
-    </span>
-    <span class="htArr">›</span>
-  </button>
-
   <div id="plateArea" class="hidden">
     <section>
       <h2>車両検索</h2>
@@ -237,6 +228,10 @@
         <div><dt>指定・類別</dt><dd id="rKata">—</dd></div>
         <div class="hidden" id="rExpiryBox"><dt>車検満了</dt><dd id="rExpiry">—</dd></div>
         <div class="hidden" id="rFirstRegBox"><dt>初度登録</dt><dd id="rFirstReg">—</dd></div>
+        <!-- 台数を持つ店(レンタカー等)向け。車両一覧の「点検が近い」に使う -->
+        <div class="vhInsp"><dt>次回の定期点検</dt><dd><input type="date" id="rNextInsp" aria-label="次回の定期点検日">
+          <span class="inspHint">今日点検したら →</span>
+          <button type="button" class="inspAdd" data-m="3">3か月後</button><button type="button" class="inspAdd" data-m="6">6か月後</button><button type="button" class="inspAdd" data-m="12">12か月後</button></dd></div>
       </dl>
       <div class="match" id="rMatch"></div>
     </section>
@@ -280,6 +275,16 @@
         <button class="actCard" id="btnGoKarte" type="button"><span class="actIco green">📋</span><span class="actTtl">整備カルテ</span><span class="actSub">作業記録・社内共有・写真で入力</span></button>
       </div>
       <section class="vhCard vhMemo hidden" id="vhMemo"></section>
+      <!-- 作業の最後に書くものなので、作業の入口(メンテ・診断)と今回の申し送りの下に置く。保存先はカルテと同じ -->
+      <section class="vhCard" id="hoAdd">
+        <h2 class="vhCardTtl">🔔 次回への申し送りを書く</h2>
+        <textarea id="hoText" rows="2" placeholder="例: 次回車検時にブレーキホース交換（ひび割れ）"></textarea>
+        <div class="hoAddRow">
+          <input type="text" id="hoStaff" placeholder="担当者（任意）">
+          <button type="button" id="btnHoSave">保存</button>
+        </div>
+        <div class="hint">次にこの車を読み込んだ人の画面に必ず出ます。対応が済むまで消えません。</div>
+      </section>
     </div>
 
   </div>
@@ -315,6 +320,7 @@
   <section id="secSpec" class="hidden">
     <h2><span class="tag gr">SPEC</span>メンテナンス諸元（参考値）</h2>
     <div class="sec-body">
+      <div id="fainesTopMaint" class="fgTop hidden"></div>
       <div id="specSource" class="hint hidden" style="margin:0 0 8px"></div>
       <dl class="specs" id="specList"></dl>
       <div class="specBtns">
@@ -558,6 +564,8 @@
     </div>
   </section>
 
+  <!-- 認証工場ではない店だけ: 結果に出てくる作業のうち認証が要るものを上に出す -->
+  <div id="triagePanel" class="hidden"></div>
   <div id="diagResults"></div>
   <div id="fainesGoDiag" class="fainesGo hidden"></div>
 
@@ -582,6 +590,8 @@
     <button type="button" class="hxChip on" data-f="all">すべて</button>
     <button type="button" class="hxChip corpOnly" data-f="yard">入庫中</button>
     <button type="button" class="hxChip" data-f="near">満了が近い</button>
+    <button type="button" class="hxChip" data-f="insp">点検が近い</button>
+    <button type="button" class="hxChip" data-f="ho">申し送りあり</button>
   </div>
   <p class="hxNote">タップで車両カードへ。行を左にスワイプすると削除が出ます（管理者のみ）。</p>
   <div id="histList"></div>
@@ -594,7 +604,7 @@
 <div id="view-tetsuzuki" class="view">
   <nav class="pageNav" id="tzNav">
     <div class="pnTop">
-      <button class="navBtn navBack" data-go="scan" aria-label="ホームへ戻る">‹</button>
+      <button class="navBtn navBack" data-go="settings" aria-label="設定へ戻る">‹</button>
       <span class="pnTtl pnTtlFixed">登録・変更の手続き</span>
       <span class="pnCount" id="tzCount"></span>
     </div>
@@ -762,6 +772,12 @@
     <p class="spNote">iPhoneは「ホーム画面に追加」したアプリでのみ動きます（Safariのタブ単体・LINE等のアプリ内ブラウザは不可）。</p>
   </div>
 
+  <!-- 登録・変更の手続き(読み取りと関係なく使う調べ物)。2026-12-08 ホームから設定へ移した -->
+  <h2 class="setGrp">調べもの</h2>
+  <section class="setList">
+    <button type="button" class="setItem" id="rowTetsuzuki"><span class="setIco blue" aria-hidden="true">📑</span>
+      <span class="setTx"><b>登録・変更の手続き</b><span>名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定</span></span><span class="setVal"></span></button>
+  </section>
   <h2 class="setGrp">クラウド同期・ログイン</h2>
   <section id="secCloudSync" style="margin-top:14px">
     <details class="foldSec" open>
@@ -845,6 +861,9 @@
       <span class="setTx"><b>文字の大きさ</b><span>現場で読みやすいサイズに</span></span><span class="setVal" id="valFont">標準</span></button>
     <button type="button" class="setItem corpOnly" id="rowOffice"><span class="setIco purple" aria-hidden="true">🏢</span>
       <span class="setTx"><b>事務用モード</b><span>この端末を入庫管理だけの画面にする（スキャン・AIは非表示）</span></span><span class="setVal">切替</span></button>
+    <div class="setItem"><span class="setIco grey" aria-hidden="true">📋</span>
+      <span class="setTx"><b>認証工場ではない</b><span>整備は外注。診断結果に「自分でできる／外注」を出す</span></span>
+      <button type="button" class="setSw" id="swNoCert" role="switch" aria-label="認証工場ではない"></button></div>
   </section>
   <h2 class="setGrp">作業</h2>
   <section class="setList corpOnly">
@@ -887,9 +906,14 @@
           <button class="btn btn-ghost btn-sm" id="btnFainesTest" type="button">接続を試す</button>
           <button class="btn btn-ghost btn-sm" id="btnFainesClear" type="button">登録を消す</button>
         </div>
+        <!-- 会社ごとのスイッチ。既定OFF。ONにするとメンバーはIDを打たずにFAINESを開ける -->
+        <div class="setItem hidden" id="fainesShareRow" style="margin-top:10px;border:1px solid var(--line);border-radius:10px">
+          <span class="setTx"><b>メンバーも自動でログイン</b><span>メンバーはFAINESのリンクを押すだけで開けます（IDとパスワードの入力なし）</span></span>
+          <button type="button" class="setSw" id="swFainesShare" role="switch" aria-label="メンバーも自動でログイン"></button></div>
         <div class="hint" style="margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:10px">
           <b>預かり方</b><br>
-          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。メンバーにも他店にも見えません。</span><br>
+          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。使えるのは自社のメンバーだけで、他社には見えません。</span><br>
+          <span>「メンバーも自動でログイン」をONにすると、ログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。</span><br>
           <span style="color:var(--alert)">※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。</span><br>
           <span style="color:var(--dim)">ご契約のFAINES利用規約をご確認のうえでご利用ください。</span>
         </div>
@@ -1198,6 +1222,8 @@
 </div>
 
 <script src="track.js"></script>
+<script src="lib/triage.js"></script>
+<script src="lib/tenken.js"></script>
 <script src="app.js"></script>
 <script src="cloud.js"></script>
 <script src="i18n-extra.js"></script>

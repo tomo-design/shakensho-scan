@@ -80,6 +80,7 @@ async function statusOf(tid) {
     lastOk: typeof d.lastOk === "boolean" ? d.lastOk : null,
     lastAt: d.lastAt || null,
     lastWhy: d.lastWhy || "",
+    share: d.share === true,
   };
 }
 async function clearCred(tid) {
@@ -92,6 +93,85 @@ async function noteResult(tid, ok, why) {
       lastOk: !!ok, lastAt: Date.now(), lastWhy: ok ? "" : String(why || "").slice(0, 300),
     }, { merge: true });
   } catch (e) { /* 記録に失敗しても本処理は妨げない */ }
+}
+
+/* ---- メンバーの自動ログイン(会社ごとのスイッチ。既定はOFF) ----
+   ONの会社では、メンバーがFAINESのリンクを押すと、そのスマホのブラウザからFAINESの
+   ログインフォームを送ってページを開く(メンバーはIDを打たない)。
+   ★そのためパスワードが一瞬メンバーのブラウザを通る(画面には出ないが開発者ツールなら読める)。
+     だから既定はOFFで、ONにするのは代表管理者の判断。設定画面にもそう書いてある。
+   手形はメンバー(uid)ごとに1つ、24時間で切れる。使うたびに「その会社の有効なメンバーか」
+   「スイッチがONか」を確かめるので、メンバーを外す・スイッチを切ると、その場で使えなくなる。
+   fainesTickets は firestore.rules に記述が無い=クライアントからは読み書きできない。 */
+const TICKETS = "fainesTickets";
+const TICKET_TTL = 24 * 3600 * 1000;
+async function setShare(tid, on) {
+  await admin.firestore().collection(COL).doc(tid).set({ share: !!on }, { merge: true });
+}
+async function ticketFor(uid, tid) {
+  const ref = admin.firestore().collection(TICKETS).doc(uid);
+  const s = await ref.get();
+  const d = s.exists ? s.data() : null;
+  // 残りが1時間以上ある手形はそのまま返す(スマホとPCで同じ人が使っても互いに無効にしない)
+  if (d && d.tid === tid && d.exp - Date.now() > 3600 * 1000) {
+    try { return { t: uid + "." + open(d.enc).t, exp: d.exp }; } catch (e) { /* 壊れていれば作り直す */ }
+  }
+  const t = crypto.randomBytes(24).toString("base64url");
+  const exp = Date.now() + TICKET_TTL;
+  await ref.set({ enc: seal({ t: t }), tid: tid, exp: exp });
+  return { t: uid + "." + t, exp: exp };
+}
+/* 手形を確かめて、送るIDとパスワードを返す。使えないときは why(利用者に見せる文)だけ。 */
+async function redeemTicket(ticket) {
+  const s = String(ticket || "");
+  const i = s.indexOf(".");
+  const uid = i > 0 ? s.slice(0, i) : "", t = i > 0 ? s.slice(i + 1) : "";
+  const expired = { why: "期限が切れました。メカノAIに戻って、もう一度リンクを押してください。" };
+  if (!/^[\w-]{1,128}$/.test(uid) || !t) return expired;
+  const db = admin.firestore();
+  const ts = await db.collection(TICKETS).doc(uid).get();
+  if (!ts.exists) return expired;
+  const d = ts.data() || {};
+  let want = "";
+  try { want = String(open(d.enc).t || ""); } catch (e) { want = ""; }
+  const a = Buffer.from(t), b = Buffer.from(want);
+  if (!want || a.length !== b.length || !crypto.timingSafeEqual(a, b) || !(d.exp > Date.now())) return expired;
+  const me = (await db.collection("users").doc(uid).get()).data();
+  if (!me || me.active !== true || me.tenantId !== d.tid) return { why: "この会社のメンバーとして確認できませんでした。" };
+  const c = await readCred(d.tid);
+  if (!c || c.doc.share !== true) return { why: "代表管理者が「メンバーも自動でログイン」を切っています。" };
+  // 通らないと分かっている情報で送らない(失敗が続くとFAINES側でそのスマホが止められる)
+  if (c.doc.lastOk === false) return { why: "登録されているFAINESのログイン情報が通っていません。代表管理者に確認してください。" };
+  return { id: c.id, pass: c.pass };
+}
+
+/* メンバーのブラウザでFAINESへ入って、そのページを開く小さなページ。
+   ログイン中の人がログインフォームを送ると、Drupalは「アクセス拒否」を返す。だから
+   ログインして間もない(=入ったまま)なら送らずに直接開く。Chrome系は別サイトからのPOSTに
+   FAINESのCookieを付けない(付くのはCookieができて2分以内だけ)ので、2分半を過ぎたら毎回入り直せば確実。
+   Safari等は付けるので、ログイン後8時間は直接開く。
+   同じページを90秒以内に押し直した(=開けなかった)ときは、前回と逆のやり方で開く。 */
+function handoffHtml(id, pass, dest) {
+  const e = (x) => String(x).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const action = BASE + "/user/login?destination=" + encodeURIComponent(dest.replace(/^\/enduser\//, "")).replace(/%2F/g, "/");
+  const direct = "https://faines.jaspa.or.jp" + dest;
+  return '<!doctype html><html lang="ja"><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' +
+    '<title>FAINESを開いています</title>' +
+    '<body style="font:15px/1.7 system-ui,sans-serif;color:#333;padding:28px 20px">' +
+    '<p>FAINESを開いています…</p>' +
+    '<form id="f" method="post" accept-charset="UTF-8" action="' + e(action) + '">' +
+    '<input type="hidden" name="name" value="' + e(id) + '">' +
+    '<input type="hidden" name="pass" value="' + e(pass) + '">' +
+    '<input type="hidden" name="form_id" value="user_login">' +
+    '<input type="hidden" name="op" value="ログイン">' +
+    '<noscript><button type="submit">FAINESを開く</button></noscript></form>' +
+    '<script>(function(){var D=' + JSON.stringify(direct).replace(/</g, "\\u003c") + ',K="fgIn",now=Date.now(),ua=navigator.userAgent;' +
+    'var lax=/Chrome\\/\\d/.test(ua)&&!/CriOS|FxiOS/.test(ua),s={};' +
+    'try{s=JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(x){}' +
+    'var fresh=!!s.login&&now-s.login<(lax?150000:28800000),retry=s.d===D&&now-(s.at||0)<90000,direct=retry?!s.direct:fresh;' +
+    'try{localStorage.setItem(K,JSON.stringify({d:D,at:now,direct:direct,login:direct?(s.login||0):now}))}catch(x){}' +
+    'if(direct)location.replace(D);else document.getElementById("f").submit();})();</script>';
 }
 
 /* ---- ログイン ---- */
@@ -338,4 +418,4 @@ async function lookAt(tid, path, post, textLimit, opt) {
   return out;
 }
 
-module.exports = { BASE, UA, maskId, saveCred, readCred, statusOf, clearCred, noteResult, login, loginForTenant, cookieHeader, addCookies, sessionFor, safePath, fetchPath, readText, lookAt };
+module.exports = { BASE, UA, maskId, saveCred, readCred, statusOf, clearCred, noteResult, setShare, ticketFor, redeemTicket, handoffHtml, login, loginForTenant, cookieHeader, addCookies, sessionFor, safePath, fetchPath, readText, lookAt };

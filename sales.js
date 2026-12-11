@@ -136,7 +136,7 @@
       show("tab-inbox", tab === "inbox");
       show("tab-issue", tab === "issue");
       if (teamView) setProduct(tab === "pocket" ? "pocket" : "works");
-      if (tab === "camp") { updateCampCount(); loadDripConfig(); }
+      if (tab === "camp") { updateCampCount(); loadDripConfig(); loadShops(); }
       if (tab === "research") loadArConfig();
       if (tab === "inbox") loadInbox();
     };
@@ -701,6 +701,7 @@
     try {
       const j = await api("getConfig"); const c = j.config || {};
       if ($("arEnabled")) $("arEnabled").checked = !!c.arEnabled;
+      if ($("arPaid")) $("arPaid").checked = !!c.arPaid;
       if ($("arAreas")) $("arAreas").value = c.arAreas || "";
       if ($("arKind")) $("arKind").value = c.arKind || "整備工場";
       if ($("arPerRun")) $("arPerRun").value = c.arPerRun || 10;
@@ -720,7 +721,7 @@
       b.disabled = true;
       try {
         await api("setConfig", { config: {
-          arEnabled: $("arEnabled").checked, arAreas: $("arAreas").value,
+          arEnabled: $("arEnabled").checked, arPaid: $("arPaid") ? $("arPaid").checked : undefined, arAreas: $("arAreas").value,
           arKind: $("arKind").value, arPerRun: parseInt($("arPerRun").value, 10) || 10,
           arAreasPerDay: $("arAreasPerDay") ? (parseInt($("arAreasPerDay").value, 10) || 3) : 3,
         } });
@@ -2532,6 +2533,22 @@ ${SNS_HUMAN}`;
   ["cpKind", "cpStatus"].forEach((id) => { const e = $(id); if (e) e.onchange = updateCampCount; });
 
   // ---------- 自動送信(ドリップ)設定 ----------
+  // 登録した協力工場の一覧（工場名・登録日時・どこから）
+  async function loadShops() {
+    const box = $("shopList");
+    $("shopStat").textContent = "";
+    try {
+      const shops = (await api("listShops")).shops || [];
+      if (!shops.length) { box.textContent = "まだ登録はありません。"; return; }
+      const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+      box.innerHTML = '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">工場名</th><th style="text-align:left">登録日時</th><th style="text-align:left">どこから</th></tr></thead><tbody>' +
+        shops.map((s) => '<tr' + (s.cancelled ? ' style="opacity:.5"' : '') + '><td>' + esc(s.name) + (s.cancelled ? '（解除）' : '') + '</td><td>' + esc(when(s.registeredAt)) + '</td><td>' + esc([s.src, s.ref].filter(Boolean).join(" / ") || "—") + '</td></tr>').join("") +
+        '</tbody></table>';
+      $("shopStat").textContent = "全 " + shops.length + " 件（解除 " + shops.filter((s) => s.cancelled).length + " 件）";
+    } catch (e) { box.textContent = "読み込めませんでした：" + e.message; }
+  }
+  $("btnShopReload").onclick = loadShops;
+
   async function loadDripConfig() {
     try {
       const j = await api("getConfig");
@@ -2549,7 +2566,7 @@ ${SNS_HUMAN}`;
           s = !c.recruitUrl ? "⚠ 登録ページのURLが未設定のため、募集メールは送られません"
             : c.rampStart ? "段階的に増やしています：" + (w + 1) + "週目・1日最大" + caps[w] + "通（4週目から400通）"
             : "最初の送信から1日50通で始め、週ごとに倍にします（最大400通）";
-          if (c.brakeLastCheck) s += "／直近7日：送信" + (c.brakeSent7 || 0) + "・届かず" + (c.brakeBounced7 || 0) + "・迷惑メールの報告" + (c.brakeSpam7 || 0) + (c.brakeSgOk === false ? "（SendGridの数字を読めていません）" : "");
+          if (c.brakeLastCheck) s += "／直近7日：送信" + (c.brakeSent7 || 0) + "・届かず" + (c.brakeBounced7 || 0) + "・迷惑メールの報告" + (c.brakeSpam7 || 0) + (c.brakeSgOk === false ? "（Brevoの数字を読めていません）" : "");
           if (c.brakeTripped) s = "⛔ 自動ブレーキで止まっています：" + (c.brakeReason || "");
         }
         $("brakeStat").textContent = s;
