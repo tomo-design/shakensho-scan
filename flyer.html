@@ -2,152 +2,80 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>メカノAI ご案内（営業チラシ）</title>
 <meta name="robots" content="noindex, follow">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="doc.css">
 <style>
-  :root{--blue:#2563EB;--blue2:#1d4ed8;--ink:#1B2530;--dim:#5E6B7C;--line:#D5DDE8;--bg:#F2F5F9;--green:#16a34a;--amber:#f59e0b}
-  *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body{font-family:'Noto Sans JP',sans-serif;color:var(--ink);background:#8a8f98;padding:16px}
-  .page{width:210mm;min-height:297mm;margin:0 auto 16px;background:#fff;position:relative;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25)}
-  .pad{padding:3mm 12mm 3mm}
-  /* hero */
-  .hero{background:linear-gradient(135deg,#2563EB 0%,#1d4ed8 55%,#1e3a8a 100%);color:#fff;padding:5.5mm 12mm 4.5mm;position:relative}
-  .hero .free{position:absolute;top:8mm;right:13mm;background:#facc15;color:#3a2a00;font-weight:900;font-size:12pt;text-align:center;padding:7px 14px;border-radius:999px;transform:rotate(6deg);box-shadow:0 3px 8px rgba(0,0,0,.25);line-height:1.25}
-  .brandrow{display:flex;align-items:center;gap:14px}
-  .brandrow img{width:60px;height:60px;border-radius:15px;background:#fff;padding:3px}
-  .brandrow .nm{font-size:28pt;font-weight:900;letter-spacing:.02em;line-height:1}
-  .brandrow .sub{font-size:9pt;letter-spacing:.25em;opacity:.85;margin-top:4px}
-  .catch{font-size:15pt;font-weight:900;margin-top:8px;line-height:1.4}
-  .catch .hl{color:#facc15}
-  .lead{font-size:9.5pt;opacity:.96;margin-top:7px;line-height:1.65}
-  .heroTags{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
-  .heroTags span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);font-size:8pt;font-weight:700;padding:3px 9px;border-radius:999px}
-  /* section title */
-  .st{font-size:13pt;font-weight:900;color:var(--blue);border-left:6px solid var(--blue);padding-left:10px;margin:2.2mm 0 1.6mm}
-  .st.first{margin-top:1mm}
-  /* pain */
-  .pain{background:#fff7ed;border:1.5px solid #fed7aa;border-radius:12px;padding:3mm 5mm;font-size:9.5pt;line-height:1.65}
-  .pain b{color:#b45309}
-  /* features */
-  .feat{display:grid;grid-template-columns:1fr 1fr;gap:2.5mm}
-  .card{border:1.5px solid var(--line);border-radius:12px;padding:2.5mm 3.5mm;background:var(--bg)}
-  .card .ic{width:28px;height:28px;border-radius:8px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13pt;margin-bottom:3px}
-  .card h3{font-size:10.5pt;font-weight:900;margin-bottom:2px}
-  .card p{font-size:8.5pt;color:var(--dim);line-height:1.5}
-  .card.wide{grid-column:1/3}
-  .card.hl{background:#eef4ff;border-color:#c7d9fb}
-  .card.hl .ic{background:var(--green)}
-  .newtag{display:inline-block;background:var(--amber);color:#fff;font-size:7.5pt;font-weight:900;padding:1px 6px;border-radius:6px;margin-left:6px;vertical-align:middle}
-  /* flow */
-  .flow{display:flex;align-items:center;gap:6px}
-  .step{flex:1;text-align:center;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:3.5mm 2mm}
-  .step .n{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-weight:900;align-items:center;justify-content:center;margin-bottom:5px;font-size:11pt}
-  .step h4{font-size:10.5pt;font-weight:900}
-  .step p{font-size:8.5pt;color:var(--dim);margin-top:3px;line-height:1.5}
-  .arrow{color:var(--blue);font-size:16pt;font-weight:900;flex:0 0 auto}
-  /* merit */
-  .merit{display:grid;grid-template-columns:repeat(4,1fr);gap:3.5mm}
-  .mb{background:#eef4ff;border:1.5px solid #c7d9fb;border-radius:12px;padding:3mm 3mm;text-align:center}
-  .mb .big{font-size:16pt;font-weight:900;color:var(--blue);line-height:1.2}
-  .mb .t{font-size:8.5pt;font-weight:700;margin-top:3px;line-height:1.4}
-  /* who */
-  .who{display:flex;gap:6px;flex-wrap:wrap}
-  .who span{background:#fff;border:1.5px solid var(--line);border-radius:999px;font-size:9pt;font-weight:700;padding:5px 12px}
-  /* cta */
-  .cta{margin-top:3mm;display:flex;gap:6mm;align-items:center;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:3.5mm 6mm}
-  .cta .qr{background:#fff;border-radius:12px;padding:6px;flex:0 0 auto;text-align:center}
-  .cta .qr img{width:116px;height:116px;display:block}
-  .cta .qr small{display:block;color:#1e3a8a;font-weight:900;font-size:8pt;margin-top:3px}
-  .cta .txt h2{font-size:16pt;font-weight:900;line-height:1.45}
-  .cta .txt .url{font-size:10pt;margin-top:6px;word-break:break-all;background:rgba(255,255,255,.14);padding:6px 10px;border-radius:8px;display:inline-block}
-  .cta .txt p{font-size:9pt;opacity:.92;margin-top:6px;line-height:1.6}
-  .badge{display:inline-block;background:var(--green);color:#fff;font-size:8.5pt;font-weight:700;padding:2px 9px;border-radius:999px;margin-left:6px}
-  .price{margin-top:6mm;display:flex;gap:5mm;align-items:stretch}
-  .price .pc{flex:1;border:1.5px solid var(--line);border-radius:13px;padding:5mm;background:var(--bg)}
-  .price .pc h4{font-size:11pt;font-weight:900;color:var(--blue)}
-  .price .pc .amt{font-size:15pt;font-weight:900;margin:3px 0}
-  .price .pc p{font-size:9pt;color:var(--dim);line-height:1.6}
-  .foot{margin-top:3mm;display:flex;justify-content:space-between;align-items:center;font-size:8.7pt;color:var(--dim);border-top:1px solid var(--line);padding-top:2.2mm;gap:10px;flex-wrap:wrap}
-  .foot b{color:var(--ink)}
-  @page{ size:A4; margin:0 }
-  @media print{
-    html,body{background:#fff;padding:0;margin:0}
-    .page{box-shadow:none;width:210mm;min-height:297mm;height:297mm;margin:0;overflow:hidden;page-break-after:avoid}
-    .noprint{display:none}
-  }
-  .noprint{position:fixed;top:8px;left:8px;background:var(--blue);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+/* チラシだけの見た目（1枚もの） */
+.flyer{padding:0;gap:0;background:#fff}
+.fhero{flex:none;background:var(--deep);color:#EDEBE6;padding:11mm 14mm 0;display:grid;grid-template-columns:1fr 62mm;gap:6mm;position:relative;overflow:hidden}
+.fhero .top b{color:#fff}
+.fhero .top small{color:#9AA6B1}
+.fhero h1{font-size:27pt;font-weight:900;line-height:1.28;margin-top:6mm;letter-spacing:.01em}
+.fhero h1 em{font-style:normal;color:#E7C887}
+.fhero .lead{color:#C9D0D7;font-size:10.5pt;margin-top:4mm}
+.fhero .chips{margin-top:5mm}
+.fhero .chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#EDEBE6}
+.fhero .chip.hl{background:#E7C887;border-color:#E7C887;color:#2A2416}
+.fhero .phones{position:relative;height:100%;min-height:98mm}
+.fhero .phones .phone{position:absolute;width:44mm;top:6mm;right:14mm}
+.fhero .phones .phone+.phone{width:36mm;top:40mm;right:0;transform:rotate(4deg)}
+.fbody{padding:6mm 14mm 9mm;display:flex;flex-direction:column;gap:3mm;flex:1;min-height:0}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
+.four .card h3{font-size:10.5pt}
+.wk{display:flex;flex-wrap:wrap;gap:2mm}
+.wk span{font-size:9pt;font-weight:700;padding:1.5mm 3.5mm;border-radius:999px;background:var(--ac-soft);color:var(--ac-d)}
+@media screen and (max-width:820px){.fhero{grid-template-columns:1fr;padding:20px 16px 0}.fhero .phones{display:none}.fbody{padding:18px 16px}.four{grid-template-columns:1fr 1fr}}
 </style>
 </head>
-<body>
-<button class="noprint" onclick="print()">🖨 印刷 / PDFで保存</button>
-<div class="page">
-  <div class="hero">
-    <div class="free">本体<br>0円</div>
-    <div class="brandrow">
-      <img src="icons/icon-512.png" alt="メカノAI">
-      <div>
-        <div class="nm">メカノAI</div>
-        <div class="sub">MECHANO-AI</div>
-      </div>
+<body class="works">
+<div class="tools"><button type="button" onclick="window.print()">印刷 / PDFで保存</button><a href="biz.html">サービスのページへ</a></div>
+
+<section class="sheet flyer">
+  <div class="fhero">
+    <div style="padding-bottom:8mm">
+      <div class="top"><img src="img/lp/logo.webp" alt=""><div><b>メカノAI <span class="ed">Works</span></b><small>MECHANO-AI</small></div></div>
+      <h1><span class="nb">車検証を読むだけで、</span><span class="nb"><em>諸元</em>と<em>故障診断</em>。</span></h1>
+      <p class="lead">自動車・トラックの整備工場向けアプリ。オイル量や締付トルクをすぐ表示し、ダイアグコードや症状から原因を可能性の高い順に。申し送りと入庫状況は、工場のみんなで共有できます。</p>
+      <div class="chips"><span class="chip hl">ご契約から7日間無料</span><span class="chip">スマホ・タブレットで</span><span class="chip">日本語・英語</span></div>
     </div>
-    <div class="catch">車検証を<span class="hl">かざすだけ</span>。<br>整備の「調べる・記録する・共有する」を<span class="hl">まるごとAI化</span>。</div>
-    <div class="lead">自動車整備工場向けの現場スマホツール。車検証QRで車両を即特定し、AIが故障診断・メンテ諸元・修理手順・整備カルテまでサポート。調べた情報も作業記録も会社の全スマホへ自動共有。</div>
+    <div class="phones" aria-hidden="true">
+      <div class="phone"><img src="img/lp/w-vehicle.webp" alt=""></div>
+      <div class="phone"><img src="img/lp/diag.webp" alt=""></div>
+    </div>
   </div>
 
-  <div class="pad">
-    <div class="pain first">
-      <b>“毎回ネットで諸元を検索”“見たことない故障で手が止まる”“整備記録が紙でバラバラ”“ベテランの知識が個人任せ”</b>——メカノAIはこれらを1つのアプリで解決します。
+  <div class="fbody">
+    <h2><span class="k">FEATURES</span>できること</h2>
+    <div class="four">
+      <div class="card"><h3><span class="ico">📷</span>車検証スキャン</h3><p>QRや写真から、型式・車台番号などを読み取り。</p></div>
+      <div class="card"><h3><span class="ico">🔧</span>メンテ諸元</h3><p>オイル量・粘度、締付トルクなどをすぐ表示。</p></div>
+      <div class="card"><h3><span class="ico">🩺</span>AI故障診断</h3><p>コードや症状から、原因を可能性の高い順に。切り分け方つき。</p></div>
+      <div class="card"><h3><span class="ico">🔔</span>申し送り</h3><p>次にその車を開いた人の画面に、必ず出る。</p></div>
     </div>
 
-    <div class="st">できること</div>
-    <div class="feat">
-      <div class="card">
-        <div class="ic">🚗</div>
-        <h3>車検証QRで車両を即特定</h3>
-        <p>型式・車台番号・原動機型式・指定類別を自動読取。ナンバー／使用者名／車種名でも検索。手入力ゼロ。</p>
-      </div>
-      <div class="card">
-        <div class="ic">🩺</div>
-        <h3>AI故障診断（メカ君）</h3>
-        <p>ダイアグコードや症状を、文字・音声・写真・動画・会話で相談。原因候補と切り分け手順をその場で提示。</p>
-      </div>
-      <div class="card wide">
-        <div class="ic">🔧</div>
-        <h3>メンテ諸元・修理手順<span class="newtag">NEW</span></h3>
-        <p>オイル量・締付トルク・交換手順・EPB整備モード等。項目はタップで編集・保持。修理は作業名を入れるだけで<b>取り付け位置・所要時間・部品注文リスト・手順・トルクをまとめて表示</b>。実物写真もワンタップ検索。</p>
-      </div>
-      <div class="card hl wide">
-        <div class="ic">📋</div>
-        <h3>整備カルテ＋社内クラウド共有＋多店舗管理<span class="newtag">NEW</span></h3>
-        <p>車両ごとに作業記録（日付・走行・作業・部品・費用・担当・メモ）を保存。<b>手書きメモの写真をAIが読み取り自動入力</b>。調べたデータもカルテも会社全員のスマホへ<b>リアルタイム自動同期</b>。管理者はメンバー承認・多店舗管理でき、参加申請は<b>プッシュ通知</b>で届きます。</p>
-      </div>
-    </div>
+    <h2><span class="k">WORKS</span>工場のみんなで</h2>
+    <div class="wk"><span>入庫管理ボード</span><span>入出庫カレンダー</span><span>集金の予定を自動で</span><span>新しい入庫をお知らせ</span><span>点検日・満了の管理</span><span>FAINESへすぐ移動 ※</span><span>メンバーと端末の管理</span></div>
 
-    <div class="st">導入メリット ＆ 使い方</div>
-    <div class="merit">
-      <div class="mb"><div class="big">時短</div><div class="t">調べる手間を大幅カット</div></div>
-      <div class="mb"><div class="big">標準化</div><div class="t">知識を全員で共有</div></div>
-      <div class="mb"><div class="big">記録資産化</div><div class="t">整備履歴が探せる財産に</div></div>
-      <div class="mb"><div class="big">¥0導入</div><div class="t">本体は無料で開始</div></div>
+    <h2><span class="k">PRICING</span>料金（月額）</h2>
+    <div class="pricebar">
+      <div><b>NA</b><p class="p">¥7,980</p><small>基本の機能すべて</small></div>
+      <div class="pop"><b>ターボ</b><p class="p">¥12,800</p><small>＋裏取り検索 月500回・高精度モード</small></div>
+      <div><b>ツインターボ</b><p class="p">¥19,800</p><small>＋裏取り検索 無制限・指名席3席</small></div>
     </div>
-    <div style="margin-top:2mm;font-size:9pt;color:var(--dim);line-height:1.55"><b style="color:var(--ink)">使い方は3ステップ：</b>①車検証QRをかざす → ②メンテ／診断／修理／カルテを選ぶ → ③AIが解決、記録は社内で自動共有。</div>
+    <p class="trial">ご契約から<b>7日間は無料</b>。自社のデータで全機能を試せて、初回のご請求は8日目から。訪問営業はありません。</p>
 
-    <div class="cta">
-      <div class="qr"><img id="qr" alt="QR" src="img/appqr.png"><small>スマホで読み取り</small></div>
-      <div class="txt">
-        <h2>このQRから今すぐ体験<span class="badge">登録不要・無料</span></h2>
-        <div class="url">https://mechanoai-cablueie.com/</div>
-        <p>カメラでQRを読むだけ。ホーム画面に追加すればアプリのように使えます（インストール不要のPWA・iPhone/Android対応・オフラインでも動作）。</p>
-      </div>
+    <div class="contact">
+      <div class="qrbox"><img src="img/lp/qr-demo.svg" alt="デモのQRコード"><div><b>登録なしでデモ</b><p>スマホのカメラで読み取ると、すぐに試せます。</p><a class="url" href="https://mechanoai-cablueie.com/?demo=1">mechanoai-cablueie.com/?demo=1</a></div></div>
+      <div class="qrbox"><img src="img/lp/qr-apply.svg" alt="お申し込みフォームのQRコード"><div><b>お申し込み（約1分）</b><p>Cablueie（カブリエ）担当：中江<br>TEL 080-3692-0101</p><p class="url">cablueie.123@gmail.com</p></div></div>
     </div>
-
-    <div class="foot">
-      <div><b>まず無料で</b> アプリ本体・車両特定・AI相談・メンテ諸元は¥0。<b>社内共有・多店舗導入・カスタマイズは要相談。</b></div>
-      <div>お問い合わせ・導入相談：<b>0111repair.garage@gmail.com</b></div>
-    </div>
+    <p class="foot">※ FAINESのご利用には、別途FAINESの会員契約が必要です。年額プラン・税の取り扱い・端末の追加などはお問い合わせください。詳しくは mechanoai-cablueie.com/biz.html　© 2026 Cablueie</p>
   </div>
-</div>
+</section>
 </body>
 </html>
