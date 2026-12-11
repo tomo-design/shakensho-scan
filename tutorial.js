@@ -26,21 +26,18 @@
   //       after=action実行後に吹き出しを差し替える文言
   var STEPS = [
     { center: true, step: "体験モード", title: "メカノAIを触ってみましょう", body: "実際の画面で操作感を体験できます（サンプルの軽バンを読み込み済み・AIはサンプル応答）。光っている場所をタップして進めてください。", cta: "はじめる" },
-    { sel: "#result", ch: 1, title: "車検証を読むと車両情報が出ます", body: "本番では車検証のQR・写真を撮るだけ。今回はサンプル車両（ダイハツ ハイゼットカーゴ）を読み込んでいます。" },
+    // 修理・整備カルテの画面は 2026-12-05(v788)から出していないので案内しない。代わりに車両画面の申し送りを案内する
+    { sel: "#vhInfo", ch: 1, title: "車検証を読むと車両情報が出ます", body: "本番では車検証のQR・写真を撮るだけ。今回はサンプル車両（ダイハツ ハイゼットカーゴ）を読み込んでいます。" },
     { sel: "#btnGoMaint", nav: true, ch: 2, title: "メンテナンス諸元を見る", body: "オイル量・締付トルクなどをすぐ確認できます。この光っているボタンをタップ。" },
-    { sel: "#specList", also: "#btnSpecAI", ch: 3, title: "諸元が即表示", body: "調べ物の時間を短縮。分からないことは「メカ君に聞く」でAIにも質問できます。若手や外国人スタッフでもすぐ戦力に。" },
-    { sel: "diag-nav", nav: true, ch: 4, title: "故障診断を開く", body: "上に並んだメニューから「🩺 診断」をタップ。" },
+    { sel: "#specList .spGrp", ch: 3, title: "諸元が即表示", body: "オイル・締付トルク・冷却水などを種類ごとに表示。分からないことは下の「メカ君に聞く」でAIにも質問できます。若手や外国人スタッフでもすぐ戦力に。" },
+    { sel: "diag-nav", nav: true, ch: 4, title: "故障診断を開く", body: "上のメニューの「診断」をタップ。" },
     { sel: "#diagText", fill: "P0401", ch: 4, title: "症状やコードを入力", body: "例として「P0401」を入力しました。実際はダイアグコードや「エンストする」等の症状でOK。" },
     { sel: "#btnDiagRun", action: true, result: "#diagResults", ch: 4, title: "AIに診断させる", body: "「メカ君に聞く」を押すと、原因候補が可能性の高い順に出ます（デモはサンプル回答）。",
       after: { title: "原因候補が出ました", body: "スクロールすると、理由・切り分け方・改善の見込みを確認できます。" } },
-    { sel: "parts-nav", nav: true, ch: 5, title: "修理（部品・注文）を開く", body: "続いて上のメニューの「🛠 修理」をタップ。必要部品の洗い出しや注文リスト作成ができます。" },
-    { sel: "#qVehText", fill: "ブレーキパッド交換", ch: 5, title: "作業名を入れるだけでOK", body: "例として「ブレーキパッド交換」を入力しました。" },
-    { sel: "#btnVehAsk", action: true, result: "#qVehResult", ch: 5, title: "必要部品・手順を出す", body: "「メカ君に聞く」を押すと、必要な部品や作業手順の目安が出ます（デモはサンプル回答）。",
-      after: { title: "手順とトルクが出ました", body: "見出しをタップすると、部品リスト・交換手順・締付トルクが開きます。" } },
-    { sel: "karte-nav", nav: true, ch: 6, title: "整備カルテを開く", body: "上のメニューの「📋 カルテ」をタップ。作業内容を記録できます。" },
-    { sel: "#btnKarteAdd", also: "#karteList", ch: 6, title: "作業記録を残す", body: "右上のボタンから作業記録を追加。伝票やメモの写真からの入力にも対応しています。" },
-    { sel: "home-tab", nav: true, ch: 7, title: "ホームに戻る", body: "最後に「📷 スキャン」をタップしてホームへ。前回の車両はここからすぐ開けます。" },
-    { center: true, step: "体験おわり", title: "おつかれさまでした！", body: "このままデモを自由に触れます。この体験は個人版 Pocket の内容です（スキャン・諸元・診断・修理・カルテを自分のスマホ1台で）。入庫管理・入出庫カレンダー・社内共有は法人版 Works の機能です。", showApply: true },
+    { sel: "veh-nav", nav: true, ch: 5, title: "車両の画面に戻る", body: "上のメニューの「車両」をタップ。" },
+    { sel: "#hoAdd", ch: 5, title: "次回への申し送りを残す", body: "作業の最後に、次に気をつけることを書いて保存。次にこの車を読み込んだときに必ず表示され、対応が済むまで消えません。" },
+    { sel: "home-tab", nav: true, ch: 6, title: "ホームに戻る", body: "最後に下の「📷 スキャン」をタップしてホームへ。前回の車両はここからすぐ開けます。" },
+    { center: true, step: "体験おわり", title: "おつかれさまでした！", body: "このままデモを自由に触れます。この体験は個人版 Pocket の内容です（スキャン・諸元・診断・申し送りを自分のスマホ1台で）。入庫管理・入出庫カレンダー・社内共有は法人版 Works の機能です。", showApply: true },
   ];
   var CH_TOTAL = STEPS.reduce(function (m, s) { return Math.max(m, s.ch || 0); }, 0);
   function stepLabel(idx) {
@@ -67,8 +64,7 @@
   function targetFor(s) {
     if (!s.sel) return null;
     if (s.sel === "diag-nav") return visible('.navBtn[data-go="diag"]') || $("#btnGoDiag");
-    if (s.sel === "parts-nav") return visible('.navBtn[data-go="parts"]') || $("#btnGoParts");
-    if (s.sel === "karte-nav") return visible('.navBtn[data-go="karte"]') || $("#btnGoKarte");
+    if (s.sel === "veh-nav") return visible('.pnTabs .navBtn[data-go="scan"]');   // 左上の「‹」も data-go="scan" なのでタブに絞る
     if (s.sel === "home-tab") return visible('nav#tabs button[data-view="scan"]');
     return visible(s.sel) || $(s.sel);
   }
@@ -203,6 +199,7 @@
   }
 
   function waitForTarget(s, tries) {
+    if (STEPS[i] !== s || !tip) return;   // 探している間に次へ進んだら、前のステップの続きで吹き出しを動かさない(左にはみ出していた)
     var el = targetFor(s);
     if (el && el.offsetParent !== null) {
       curEl = el;
