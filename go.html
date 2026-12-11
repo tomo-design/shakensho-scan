@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ミツカルAI 協力工場のご登録</title>
+<script>
+// 募集メールの登録リンク（自社のアドレス）。押された数を数える rgo へそのまま送る
+(function(){var l=(new URLSearchParams(location.search).get("l")||"").replace(/[^A-Za-z0-9]/g,"").slice(0,40);
+location.replace("https://asia-northeast1-mecanoai.cloudfunctions.net/rgo?l="+encodeURIComponent(l));})();
+</script></head>
+<body><p>登録ページへ移動しています。進まないときは <a id="a" href="https://asia-northeast1-mecanoai.cloudfunctions.net/rgo">こちら</a> を押してください。</p>
+<script>document.getElementById("a").href+=location.search;</script></body></html>
