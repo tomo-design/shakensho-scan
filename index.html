@@ -6,9 +6,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#F5F4F1">
 <title>メカノAI｜車検証スキャンで諸元・AI故障診断｜整備士アプリ</title>
-<meta name="description" content="車検証をスキャンするだけで、その車両の締付トルク・オイル量などの整備諸元、AI故障診断、修理手順、整備カルテまで。整備士向けアプリ「メカノAI」。7日間無料・登録はメールアドレスだけ。">
+<meta name="description" content="車検証をスキャンするだけで、その車両のオイル量・締付トルクなどの整備諸元と、ダイアグコード・症状からのAI故障診断。次回への申し送りも残せる整備士向けアプリ「メカノAI」。登録なしでデモを試せて、個人版は7日間無料。">
 <link rel="canonical" href="https://mechanoai-cablueie.com/">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mechanoai-cablueie.com/#org","name":"Cablueie","alternateName":"カブリエ","url":"https://mechanoai-cablueie.com/","logo":"https://mechanoai-cablueie.com/icons/icon-512.png","email":"cablueie.123@gmail.com","telephone":"+81-80-3692-0101","address":{"@type":"PostalAddress","addressCountry":"JP","postalCode":"894-0062","addressRegion":"鹿児島県","addressLocality":"奄美市","streetAddress":"名瀬有屋町36-2"}},{"@type":"WebSite","@id":"https://mechanoai-cablueie.com/#site","url":"https://mechanoai-cablueie.com/","name":"メカノAI","inLanguage":"ja","publisher":{"@id":"https://mechanoai-cablueie.com/#org"}},{"@type":"SoftwareApplication","name":"メカノAI Pocket","applicationCategory":"BusinessApplication","operatingSystem":"Web (PWA)","inLanguage":["ja","en"],"url":"https://mechanoai-cablueie.com/","publisher":{"@id":"https://mechanoai-cablueie.com/#org"},"description":"車検証を読み取るだけで、その車両のメンテナンス諸元・AI故障診断・修理手順・整備カルテをまとめて扱える整備士向けアプリ。","offers":{"@type":"Offer","price":"500","priceCurrency":"JPY","url":"https://mechanoai-cablueie.com/?pocket=start","description":"7日間無料のあと月額500円"}}]}</script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="メカノAI">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="メカノAI｜車検証スキャンで諸元・AI故障診断｜整備士アプリ">
+<meta property="og:description" content="車検証をスキャンするだけで、その車両のオイル量・締付トルクなどの整備諸元と、ダイアグコード・症状からのAI故障診断。次回への申し送りも残せる整備士向けアプリ「メカノAI」。登録なしでデモを試せて、個人版は7日間無料。">
+<meta property="og:url" content="https://mechanoai-cablueie.com/">
+<meta property="og:image" content="https://mechanoai-cablueie.com/img/feature-graphic-1024x500.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta property="og:image:alt" content="メカノAI 車検証スキャン × AI整備サポート">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mechanoai-cablueie.com/#org","name":"Cablueie","alternateName":"カブリエ","url":"https://mechanoai-cablueie.com/","logo":"https://mechanoai-cablueie.com/icons/icon-512.png","email":"cablueie.123@gmail.com","telephone":"+81-80-3692-0101","address":{"@type":"PostalAddress","addressCountry":"JP","postalCode":"894-0062","addressRegion":"鹿児島県","addressLocality":"奄美市","streetAddress":"名瀬有屋町36-2"}},{"@type":"WebSite","@id":"https://mechanoai-cablueie.com/#site","url":"https://mechanoai-cablueie.com/","name":"メカノAI","inLanguage":"ja","publisher":{"@id":"https://mechanoai-cablueie.com/#org"}},{"@type":"SoftwareApplication","name":"メカノAI Pocket","applicationCategory":"BusinessApplication","operatingSystem":"Web (PWA)","inLanguage":["ja","en"],"url":"https://mechanoai-cablueie.com/","publisher":{"@id":"https://mechanoai-cablueie.com/#org"},"description":"車検証を読み取るだけで、その車両のメンテナンス諸元(オイル量・締付トルク等)とAI故障診断、次回への申し送りをまとめて扱える整備士向けアプリ。","offers":{"@type":"Offer","price":"500","priceCurrency":"JPY","url":"https://mechanoai-cablueie.com/?pocket=start","description":"7日間無料のあと月額500円"}}]}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -584,7 +595,7 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
 
 <!-- ============ VIEW: HISTORY ============ -->
 <div id="view-history" class="view">
-  <div class="hxHead"><h1>履歴・車両検索</h1><span id="hxCount" class="hxCount"></span></div>
+  <div class="hxHead"><h2>履歴・車両検索</h2><span id="hxCount" class="hxCount"></span></div>
   <input id="hxQ" type="search" class="hxSearch" placeholder="ナンバー・使用者・型式で検索" autocomplete="off">
   <div class="hxFilters">
     <button type="button" class="hxChip on" data-f="all">すべて</button>
@@ -1186,6 +1197,24 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
       <button type="button" class="agBtn agGhost" id="agDemo">🎬 ログインせずにデモを試す</button>
       <a href="apply.html" class="agBtn agGhost" id="agContact" style="text-align:center;text-decoration:none">✉ お問い合わせ・お申し込み</a>
     </div>
+    <!-- 検索から来た人と検索エンジン向けの説明と、中身のページへのリンク。ログインの流れには関わらない(スクロールした先に出る) -->
+    <section class="agAbout" aria-labelledby="agAboutT">
+      <h2 id="agAboutT">メカノAIでできること</h2>
+      <p>メカノAIは、整備士のための車両整備サポートアプリです。車検証を読み取るだけで、その車両の整備に必要な情報をすぐに確認できます。</p>
+      <dl>
+        <dt>車検証スキャン</dt><dd>車検証のQRコードや写真から、型式・車台番号・原動機型式・初度登録などを読み取ります。</dd>
+        <dt>メンテナンス諸元</dt><dd>オイル量・粘度、締付トルク、冷却水量などを、その車両に合わせて表示。定番の故障やリコールも確認できます。</dd>
+        <dt>AI故障診断</dt><dd>ダイアグコード（故障コード）や症状から、考えられる原因を可能性の高い順に。理由と切り分け方、点検の手引きつき。</dd>
+        <dt>次回への申し送り</dt><dd>気づいたことを書いておくと、次にその車を読み込んだ人の画面に必ず表示されます。</dd>
+        <dt>法人版 Works</dt><dd>入庫管理・入出庫カレンダー・社内共有で、工場のみんなで使えます。</dd>
+      </dl>
+      <nav class="agLinks" aria-label="メカノAIの案内">
+        <a href="guide/">整備メモ（故障コード・症状）</a>
+        <a href="shindan.html">故障コード診断（無料・登録不要）</a>
+        <a href="biz.html">整備工場向け（法人版 Works）</a>
+        <a href="faq.html">よくある質問</a>
+      </nav>
+    </section>
   </div>
 </div>
 
