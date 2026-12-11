@@ -2392,8 +2392,8 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
         "・30秒で読める短さ。押し売り・誇張・古い統計の断定はしない。CTAは体験デモ/LPの1つに集約。\n" +
         "・宛名（例：〇〇 御中）から書き出し、前置きの自己説明は最小限に。";
       let body = "";
-      // 登録ページへのリンクは1社ごと（押されたかを数えてから登録ページへ送る）
-      if (recruit) body = pure.recruitBody(l, "https://" + REGION + "-mecanoai.cloudfunctions.net/rgo?l=" + doc.id, conf.recruitDemandAreas);
+      // 登録ページへのリンクは1社ごと（押されたかを数えてから登録ページへ送る）。2026-12-11 社長「替えて」：長い cloudfunctions.net は怪しく見えるので自社のアドレス（go.html が rgo へ送る）
+      if (recruit) body = pure.recruitBody(l, "https://mechanoai-cablueie.com/go.html?l=" + doc.id, conf.recruitDemandAreas);
       else {
         try { const r = await callGeminiModels(freeKeys[0], models, [{ text: prompt }], "flash", false, 2048); if (!r.failed) body = (r.text || "").trim(); }
         catch (e) { console.error("drip生成エラー", e); }
