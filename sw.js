@@ -1,6 +1,6 @@
 "use strict";
 /* Service Worker — オフライン動作(アプリシェル + 車両DBキャッシュ) */
-const CACHE = "shaken-scan-v802";
+const CACHE = "shaken-scan-v803";
 const PRECACHE = [
   "./",
   "./index.html",

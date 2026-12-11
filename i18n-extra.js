@@ -59,6 +59,7 @@ Object.assign(window.I18N_EXTRA.exact, {
   "整備メモ（故障コード・症状）": "Service notes (codes, symptoms)",
   "故障コード診断（無料・登録不要）": "Free trouble code check",
   "整備工場向け（法人版 Works）": "For repair shops (Works)",
+  "整備士個人向け（個人版 Pocket）": "For individual mechanics (Pocket)",
   "この車に合う標題が見つかりませんでした": "No title matching this vehicle was found",
   "メーカーを選んで開く": "Open and choose the manufacturer",
   "この車のメーカーが特定できませんでした": "The manufacturer of this vehicle could not be determined",
