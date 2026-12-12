@@ -3955,7 +3955,7 @@ exports.dailyReport = functions.region(REGION).runWith({ timeoutSeconds: 300, me
 
     // ---- 契約(Firestore) ----
     const tsnap = await db.collection("tenants").limit(2000).get();
-    const c = { active: 0, trial: 0, stopped: 0, activeWorks: 0, activePocket: 0, newYesterday: 0, newWorks: 0, newPocket: 0 };
+    const c = { active: 0, trial: 0, lapsed: 0, stopped: 0, activeWorks: 0, activePocket: 0, newYesterday: 0, newWorks: 0, newPocket: 0 };
     const byCustomer = {};                               // stripeCustomerId → 店舗名
     const expiring = [];                                 // 3日以内に無料期間が終わる先
     tsnap.forEach((d) => {
@@ -3964,9 +3964,13 @@ exports.dailyReport = functions.region(REGION).runWith({ timeoutSeconds: 300, me
       if (t.stripeCustomerId) byCustomer[t.stripeCustomerId] = t.name || d.id;
       if (t.plan === "active") { c.active++; if (personal) c.activePocket++; else c.activeWorks++; }
       else if (t.plan === "trial") {
-        c.trial++;
         const left = pure.trialDaysLeft(t.paidUntil);
-        if (left <= 3) expiring.push({ name: t.name || d.id, personal: personal, left: left, until: jstDateText(t.paidUntil), mailed: Object.keys(t.trialMail || {}).join(",") || "なし" });
+        // 期限が過ぎたのにplanが"trial"のままの先は「お試し中」に数えない(残りがマイナスの先を「3日以内に終わる」に混ぜない)
+        if (left <= 0) c.lapsed++;
+        else {
+          c.trial++;
+          if (left <= 3) expiring.push({ name: t.name || d.id, personal: personal, left: left, until: jstDateText(t.paidUntil), mailed: Object.keys(t.trialMail || {}).join(",") || "なし" });
+        }
       } else if (t.plan) c.stopped++;
       const pv = Number(t.provisionedAt) || 0;
       if (pv >= y.from && pv < y.to) { c.newYesterday++; if (personal) c.newPocket++; else c.newWorks++; }
@@ -3974,6 +3978,7 @@ exports.dailyReport = functions.region(REGION).runWith({ timeoutSeconds: 300, me
     L.push("■ 契約");
     L.push("　有効　　　　 " + c.active + " 件（法人 " + c.activeWorks + " / Pocket " + c.activePocket + "）");
     L.push("　無料お試し中 " + c.trial + " 件");
+    L.push("　お試し期限切れ（未契約） " + c.lapsed + " 件");
     L.push("　停止・失効　 " + c.stopped + " 件");
     L.push("　昨日の新規発行 " + c.newYesterday + " 件（法人 " + c.newWorks + " / Pocket " + c.newPocket + "）");
 
