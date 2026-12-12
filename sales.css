@@ -392,3 +392,6 @@ body.mode-pocket .teamOut .outHead b::before{background:var(--green)}
   .xchk.ng{background:#2a2314;border-color:#4a3f2c;color:#f0d9a8}
   .xchk.ng b{color:#ffcf80}
 }
+/* 新しい版が出たときのお知らせ(sales.js の末尾) */
+.newver{display:block;width:100%;border:0;padding:10px 12px;background:var(--accent);color:#241403;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.newver:hover{background:var(--accent-d)}
