@@ -301,6 +301,8 @@ body.mode-pocket .teamOut .outHead b::before{background:var(--green)}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#15181e;color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.3);pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
 
 /* ================= レスポンシブ ================= */
+/* 画面が低いPCでも、下のサインアウトまで届くように */
+@media(min-width:761px){.side{overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}}
 @media(max-width:760px){
   /* ★min-width:0 を忘れないこと。gridやflexの子は既定が min-width:auto で、
      中身より小さくならない。これが無いと中の長いものに引っ張られて
