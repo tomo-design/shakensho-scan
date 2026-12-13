@@ -2800,3 +2800,19 @@ ${SNS_HUMAN}`;
     finally { $("btnIssueSend").disabled = false; }
   };
 })();
+
+/* 開いたままのタブや、ブラウザが復元したタブは、サーバーに取りに行かず古い画面のまま残る。
+   開いたとき・タブに戻ったときに公開日時を比べ、新しい版があれば知らせる。書きかけが消えるので勝手には読み込み直さない。 */
+(() => {
+  const bar = document.getElementById("newVer");
+  bar.onclick = () => location.reload();
+  const check = async () => {
+    try {
+      // 復元中のページでは cache:"no-store" を付けても手元の古い応答が返る(Chrome)。毎回違うURLにして必ずサーバーに聞く
+      const r = await fetch("sales.html?t=" + Date.now(), { method: "HEAD" });
+      if (r.ok && Date.parse(r.headers.get("last-modified")) > Date.parse(document.lastModified)) bar.classList.remove("hidden");
+    } catch (e) { /* 圏外のときは何もしない */ }
+  };
+  document.addEventListener("visibilitychange", check);
+  check();
+})();
