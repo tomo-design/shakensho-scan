@@ -3,15 +3,16 @@ const { recruitSubject, recruitBody } = require("./pure");
 describe("ミツカルAIの募集メール", () => {
   const areas = ["奄美市"];
   test("件名：地域入り（12/11 社長「送って」）", () => {
-    expect(recruitSubject({ company: "島田自動車", area: "鹿児島市" }, areas)).toBe("鹿児島市の車の修理の見積もり依頼を、貴社へ電話でお届けします（登録無料）");
-    expect(recruitSubject({ company: "島田自動車", area: "" }, areas)).toBe("車の修理の見積もり依頼を、貴社へ電話でお届けします（登録無料）");
+    expect(recruitSubject({ company: "島田自動車", area: "鹿児島市" }, areas)).toBe("鹿児島市の車の修理の見積もり依頼を、貴社へメールでお届けします（登録無料）");
+    expect(recruitSubject({ company: "島田自動車", area: "" }, areas)).toBe("車の修理の見積もり依頼を、貴社へメールでお届けします（登録無料）");
     expect(recruitSubject({ area: "鹿児島県奄美市" }, areas)).toBe("【鹿児島県奄美市】修理の見積もり依頼の受け先を探しています（登録無料）");
     expect(recruitSubject({ area: "奄美市" }, undefined)).not.toContain("【");
   });
-  test("本文：名乗り→用件→リンクが先、無料は登録と電話だけ", () => {
+  test("本文：名乗り→用件→リンクが先、無料は登録とお届けだけ、電話はしない", () => {
     const b = recruitBody({ company: "島田自動車", area: "鹿児島市" }, "https://x/go.html?l=1", areas);
     expect(b.startsWith("島田自動車 ご担当者様\n\nはじめまして。")).toBe(true);
-    expect(b).toContain("島田自動車様へお電話でお届け");
+    expect(b).toContain("島田自動車様へメールでお届け");
+    expect(b).not.toMatch(/お電話し|電話は無料|録音/);
     expect(b.indexOf("▼ 登録はこちら\nhttps://x/go.html?l=1")).toBeLessThan(b.indexOf("ミツカルAIは、"));
     expect(b).not.toContain("紹介も無料");
     expect(recruitBody({ area: "奄美市" }, "L", areas)).toContain("奄美市で車の修理の見積もり依頼が来ており");

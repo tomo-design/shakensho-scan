@@ -4080,8 +4080,8 @@ exports.kojoReply = functions.region(REGION).firestore.document("mitsumoriShops/
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return null;
   const at = new Date(d.registeredAt || Date.now()).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
   const text = (d.person || "ご担当者") + " 様（" + (d.name || "") + "）\n\n"
-    + "見積もり代行 ミツカルAIの協力工場にご登録いただき、ありがとうございます。登録を受け付けました。\n見積もりのご依頼は、このメールアドレスにお届けします（お電話は、メールで連絡が取れないときだけです）。\n\n"
-    + "【受付番号】" + ctx.params.id + "\n【受付日時】" + at + "\n【工場名】" + (d.name || "") + "\n【工場の電話番号】" + (d.phone || "") + "\n"
+    + "見積もり代行 ミツカルAIの協力工場にご登録いただき、ありがとうございます。登録を受け付けました。\n見積もりのご依頼は、このメールアドレスにお届けします。こちらからお電話することはありません。\n\n"
+    + "【受付番号】" + ctx.params.id + "\n【受付日時】" + at + "\n【工場名】" + (d.name || "") + (d.phone ? "\n【工場の電話番号】" + d.phone : "") + "\n"
     + "【対応できる作業】" + [...(d.works || []), d.worksOther].filter(Boolean).join("、") + "\n【営業時間】" + (d.hours || "") + "\n\n"
     + "登録とお届けは無料です。解除はいつでもできます（受付画面に出た解除リンクから、またはこのメールに「解除」と返信してください）。\n"
     + "お心当たりがない場合は、このメールに返信してお知らせください。\n\n見積もり代行 ミツカルAI（運営：Cablueie）";
