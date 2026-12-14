@@ -109,7 +109,6 @@
         if (r && r.isValid) {
           var t = zxwText(r);
           if (t && out.indexOf(t) < 0) out.push(t);
-          if (t && r.sequenceSize > 1 && r.sequenceIndex >= 0 && typeof qrSeq !== "undefined") qrSeq.set(t, { id: String(r.sequenceId || ""), idx: r.sequenceIndex, size: r.sequenceSize });
         }
       });
       return out;
