@@ -502,6 +502,8 @@ Object.assign(window.I18N_EXTRA.exact, {
   // --- 診断 ---
   "不明なコード": "Unknown code",
   "系統:": "System:",
+  "内蔵の表に無いコードです。意味と確かめる順番は、上の「メカ君の見解」の『コードの意味（未確認）』に出ます。": "This code is not in the built-in table. Its meaning and check order appear above in Mecha's view, under \"Code meaning (unconfirmed)\".",
+  "コードの意味（未確認）": "Code meaning (unconfirmed)",
   "車種別資料・FAINESで正式定義を確認": "Check the official definition in model-specific documents / FAINES",
   "下の検索リンクで事例を調査": "Research cases via the search links below",
   "コードまたは症状を入力してください。": "Enter a code or symptom.",

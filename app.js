@@ -6724,6 +6724,7 @@ function renderDiagResults(dtcs, symptoms, vf, text) {
   const typeQ = current.type ? current.type + " " : "";
 
   if (!dtcs.length && !symptoms.length) {
+    if (aiOK() && isImportCar(text)) return;   // 輸入車の独自番号は表に無い。このあと出るメカ君の見解が答える
     box.innerHTML = '<div class="empty">該当するコード・症状が見つかりませんでした。<br>症状は「白煙」「異音」「始動不良」のような言葉を含めると拾いやすくなります。</div>';
     return;
   }
@@ -6739,6 +6740,11 @@ function renderDiagResults(dtcs, symptoms, vf, text) {
     if (d.checks && d.checks.length) {
       const h = document.createElement("div"); h.className = "hint"; h.style.marginTop = "10px"; h.textContent = "確認手順:";
       body.append(h, ulFlat(d.checks, true));
+    }
+    if (!d.exact && aiOK() && !(typeof isDemo === "function" && isDemo())) {   // デモの回答例には意味の欄が無い
+      const h = document.createElement("div"); h.className = "hint"; h.style.marginTop = "10px";
+      h.textContent = "内蔵の表に無いコードです。意味と確かめる順番は、上の「メカ君の見解」の『コードの意味（未確認）』に出ます。";
+      body.append(h);
     }
     findGuidesForCode(code).forEach(g => body.appendChild(guideDetails(g)));
     sec.appendChild(searchLink(typeQ + code + " 原因 修理", "「" + (typeQ ? current.type + "＋" : "") + code + "」で事例検索"));
@@ -7436,6 +7442,32 @@ function diagSearchDirective(withSearch) {
     : "【この回答ではWeb検索は使えない】確実に知っている事実と、一般的な傾向からの推測を区別すること。型式固有の数値・手順・事例で確証が無いものには（要確認）を付ける。知らないことを知っているように書かない。"
       + "検索していないのだから、出典・URL・資料名・『◯◯によると』のような引用元の記載は一切書かないこと(実際に確認していない出典を書くと現場が誤って信用する)。";
 }
+/* 輸入車か: 入力・車種名にメーカー名がある、または車台番号が17桁(国産は「型式-番号」で17桁にならない) */
+const IMPORT_MAKER_RE = /BMW|ベンツ|メルセデス|Mercedes|アウディ|Audi|ワーゲン|\bVW\b|ボルボ|Volvo|ポルシェ|Porsche|プジョー|Peugeot|シトロエン|Citroen|ルノー|Renault|フィアット|\bFiat\b|アバルト|アルファ\s?ロメオ|\bMINI\b|ミニクーパー|ジャガー|Jaguar|ランドローバー|レンジローバー|ジープ|\bJeep\b|シボレー|キャデラック|テスラ|Tesla|輸入車|外車/i;
+function isImportCar(text) {
+  return IMPORT_MAKER_RE.test(zen2han(String(text || "")) + " " + (currentVehicleFacts().model || ""))
+    || /^[A-HJ-NPR-Z0-9]{17}$/.test(String(current.vin || "").replace(/\s/g, "").toUpperCase());
+}
+/* 内蔵の表に無いコード(輸入車などのメーカー独自コード)は、車種と一緒にAIに意味を出させる。
+   公式資料で確かめていないので必ず「未確認」と付けさせる。該当しなければ空文字(今までと同じプロンプト)。 */
+function codeMeaningBlock(text) {
+  const dtcs = extractDTCs(text), imp = isImportCar(text);
+  // BMWの「2A82」のような、英字と数字が混ざった4〜6桁。国産の型式と紛れるので輸入車のときだけ拾う
+  const maker = imp ? (zen2han(text).toUpperCase().match(/\b(?=[A-F]*[0-9])(?=[0-9]*[A-F])[0-9A-F]{4,6}\b/g) || []).filter(c => !dtcs.includes(c)) : [];
+  const unknown = [...new Set(dtcs.filter(c => !lookupDTC(c).exact).concat(maker))];
+  if (!unknown.length && !imp) return "";
+  const f = currentVehicleFacts(), vin = String(current.vin || "").replace(/\s/g, "").toUpperCase();
+  const car = [f.model && "車種 " + f.model, current.type && "型式 " + current.type,
+    current.engine && current.engine !== "—" && "原動機型式 " + current.engine,
+    /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) && "車台番号の頭3桁(製造者) " + vin.slice(0, 3)].filter(Boolean).join(" / ");
+  return [
+    "【コードの意味も答える】" + (unknown.length ? "次のコードは内蔵の表に無い(全部に答える): " + unknown.join(", ") + "。" : "")
+      + (imp ? "輸入車では、P/C/B/Uで始まらないメーカー独自の番号(BMWの16進4〜6桁、VW/アウディの5桁など)も故障コードとして扱う。年式・走行距離・電話番号などの数字はコードとして扱わない。" : ""),
+    "該当するコードがあれば、■原因候補 より前に見出し『■コードの意味（未確認）』を1つ置き、上のコードを1つも省かず、コードごとに1行で『・コード: 意味。確かめる順番: （最初に見る所） → （次） → （その次）』と書くこと。該当するコードが無ければこの見出しは出さない。",
+    "同じコードでもメーカーで意味が違うので、車種が分かればそのメーカーの定義で答え、分からなければ『メーカーが分かると絞れます』と書く。意味を知らないコードは『意味は分かりません。診断機の表示名か整備書で確認』と正直に書き、推測で意味を作らない。",
+    car ? "コードを調べる車: " + car : ""
+  ].filter(Boolean).join("\n");
+}
 function buildDiagPrompt(text, withSearch) {
   const lines = [
     "あなたは『メカ君』。まじめで頼れるロボ整備士(一人称ボク)で、どこかおちゃめな愛嬌もあるが診断は正確第一。下記の形式は守りつつ、各説明は親しみやすく分かりやすい言葉で(冒頭か末尾に軽い一言を添えてもよいが、やりすぎない)。",
@@ -7463,6 +7495,7 @@ function buildDiagPrompt(text, withSearch) {
     "現場で最初にやるべきことを1〜2文で。",
     ""
   ];
+  { const cm = codeMeaningBlock(text); if (cm) lines.push(cm); }
   if (current.type) {
     const code = current.type.includes("-") ? current.type.split("-")[1] : current.type;
     const v = findVehicle(code);
@@ -9743,6 +9776,7 @@ function buildMediaDiagPrompt() {
   { const os = officialSpecsText(); if (os) lines.push(os); }
   { const kc = karteContextBlock(); if (kc) lines.push(kc); }   // この車の整備カルテ
   { const kb = knowhowBlock(extra || ""); if (kb) lines.push(kb); }   // この工場の知見
+  { const cm = codeMeaningBlock(extra); if (cm) lines.push(cm); }
   try { const cmt = ($("diagText") || {}).value || "";
     if (ebsRecoveryRelevant(cmt)) lines.push("\n" + KNORR_EBS_RECOVERY);
     if (smootherTcmRelevant(cmt)) lines.push("\n" + SMOOTHER_TCM_LEARN);
