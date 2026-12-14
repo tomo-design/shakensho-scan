@@ -2370,12 +2370,11 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
     if (!freeKeys.length) { console.log("drip: Geminiキー未設定"); return null; }
     const latest = await latestModels(freeKeys[0]);
     const models = freeModelList(latest);
-    // 対象候補(見込み)を古い順に取得。メールの無い候補(フォーム・FAXだけ)が古い順の先頭に溜まると、
-    // perDay*4 件の窓が全部メール無しで埋まり、新しく集めたメール有りの候補まで届かず毎日0通になった(2026-12-06/07)。
-    // shortcut: 1000件まで読んでメール有りを探す。見込みが1000件を超えて0通になったら、メール有り用の項目で絞る形に変える
-    const snap = await db.collection("salesLeads").where("status", "==", "見込み").orderBy("createdAt", "asc").limit(1000).get();
+    // メール有りの候補だけを読み、見込みを古い順に送る。見込み全部を古い順に読むと、メールの無い候補で件数の上限が埋まり0通になる(2026-12-06/07/14)。
+    // status は読んだあとに絞る（email との組み合わせの索引を作らずに済む）
+    const snap = await db.collection("salesLeads").where("email", ">", "").get();
     let sent = 0;
-    for (const doc of snap.docs) {
+    for (const doc of pure.dripQueue(snap.docs)) {
       if (sent >= perDay) break;
       const l = doc.data(); const email = String(l.email || "").trim().toLowerCase();
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;

@@ -115,6 +115,13 @@ test("brevoMailBody: Brevo の送信本文", () => {
   expect(brevoMailBody("a@x.jp", "n", "b@y.jp", "s", "t").replyTo).toBeUndefined();
 });
 
+test("dripQueue: 見込みだけを古い順に", () => {
+  const { dripQueue } = require("./pure");
+  const doc = (id, status, createdAt) => ({ id, get: (k) => ({ status, createdAt })[k] });
+  const q = dripQueue([doc("new", "見込み", 3), doc("sent", "アプローチ中", 1), doc("old", "見込み", 2), doc("stop", "配信停止", 0)]);
+  expect(q.map((d) => d.id)).toEqual(["old", "new"]);
+});
+
 test("brakeBounces: 送った宛先の不達だけ数える", () => {
   const { brakeBounces } = require("./pure");
   const sentTo = new Set(["a@x.jp", "b@y.jp"]);

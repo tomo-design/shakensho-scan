@@ -147,6 +147,11 @@ function brakeBounces(events, sentTo) {
   return (events || []).filter((x) => sentTo.has(String((x && x.email) || "").toLowerCase())).length;
 }
 
+// 募集・営業メールを送る順：見込みだけを、集めたのが古い順に
+function dripQueue(docs) {
+  return docs.filter((d) => d.get("status") === "見込み").sort((a, b) => (a.get("createdAt") || 0) - (b.get("createdAt") || 0));
+}
+
 // ミツカルAIの協力工場の募集メール（2026-12-09 社長が直し案を選んだ：件名A、依頼のある地域は件名C。決まった文面でAIでは作らない）
 // 「依頼が来ています」は、その地域に本当に依頼が来ているとき（salesConfig/main.recruitDemandAreas に地域名がある）だけ
 function recruitLead(l, demandAreas) {
@@ -197,5 +202,5 @@ function contactLinks(html, pageUrl) {
   return out;
 }
 
-module.exports = { emailOnPage, contactLinks, recruitSubject, recruitBody, brakeBounces, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
+module.exports = { emailOnPage, contactLinks, recruitSubject, recruitBody, brakeBounces, dripQueue, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
   jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub };
