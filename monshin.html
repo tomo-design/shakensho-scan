@@ -124,8 +124,8 @@ html.still .shutter{animation:none}
 <header><b>見積もり代行 ミツカルAI</b><span>問診と診断</span><button type="button" class="still-btn" id="still" aria-pressed="false">動きを止める</button></header>
 <div class="bar" aria-hidden="true"><i id="bar"></i></div>
 <main id="app" aria-live="polite"></main>
-<script src="qr-parse.js?v=1"></script>
-<script src="scan.js?v=1"></script>
+<script src="lib/shaken-parse.js?v=2"></script>
+<script src="scan.js?v=2"></script>
 <script>
 /* 見積もり代行 Phase 0：車検証QR（メカノAIの読み取りを流用）→ 問診 → 有料Geminiで診断 → 近くの整備工場を探す。
    （2026-12-04 社長の指示で、整備士用の答え合わせ（?mode=v1）は使わない。下の v1 の分かれ道は通らない） */
@@ -344,7 +344,7 @@ html.still .shutter{animation:none}
   var scanner = null;
   function fmtFirst(r){ return r && r.firstReg ? r.firstReg.year + '年' + r.firstReg.month + '月' : ''; }
   function renderScan(){
-    var payloads = new Set(), done = false, grace = null, CODE3_WAIT_MS = 4000;
+    var payloads = new Set(), done = false, grace = null, CODE3_WAIT_MS = 8000;
     var msgEl = el('span', { text:'カメラを準備しています…' });
     var setMsg = function(t){ msgEl.textContent = t; };
     var torch = el('button', { type:'button', class:'torch', 'aria-label':'ライト', text:'🔦', hidden:'' });

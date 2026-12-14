@@ -2,7 +2,7 @@
 /*! メカノAI (MECHANO-AI) © 2026 Cablueie. All Rights Reserved. 無断複製・改変・再配布・リバースエンジニアリングを禁じます。 */
 /* =========================================================
    車検証スキャン 整備サポート v1.0
-   - QR読取(jsQR) + 国交省二次元コード仕様パーサ
+   - QR読取(jsQR) + 二次元コード仕様パーサ(lib/shaken-parse.js)
    - 車両ノウハウDB(db/vehicles.json + localStorageカスタム)
    - スキャン履歴 / DB編集 / OCRフォールバック
    ========================================================= */
@@ -470,264 +470,7 @@ function findBuiltinVehicle(typeCode) {
   return null;
 }
 
-/* =========================================================
-   QRパーサ — 国交省「二次元コード項目定義」(2023.1版)準拠
-   区切り: "/"。二次元コード2(=2分割), 3(=3分割)。
-   [二次元コード2] 1:バージョン 2:登録番号(全角) 3:標板コード
-                   4:車台番号 5:原動機型式 6:帳票種別
-   [二次元コード3] 1:バージョン 2:打刻位置 3:型式指定番号類別区分番号
-                   4:有効期間満了日(YYMMDD/999999) 5:初度登録年月(YYMM/9999)
-                   6:型式 7-10:軸重 11:騒音規制 12:近接排気騒音
-                   13:駆動方式 14:オパシ 15:NOxPMモード 16:NOx 17:PM
-                   18:保安基準適用年月日 19:燃料コード
-   物理QRは分割印字のため、読取順に連結して再構成する。
-   ========================================================= */
-
-function reconstructCodes(payloadList) {
-  // 各payloadが "数字/" で始まれば新コードの先頭、そうでなければ直前の続き
-  const codes = [];
-  for (const p of payloadList) {
-    if (/^\d\//.test(p) || codes.length === 0) codes.push(p);
-    else codes[codes.length - 1] += p;
-  }
-  // 連結順が逆だった場合の救済: フィールド数が合わなければ結合順を変えた候補も返す
-  return codes;
-}
-
-/* ===== 分割QRの組み立て(読み取った順序に頼らない) =====
-   車検証の二次元コード2は2個、コード3は3個に分割して印字されている(横に4〜5個並ぶ)。
-   従来は「読み取った順に連結」していたため、読む順番が前後したり、別のコードの断片が間に入ると
-   組み立てが壊れたまま直らず、必要な項目が揃わずにいつまでも読み取りが終わらなかった。
-   → 読めた断片の「すべての並べ方・組み合わせ」を試し、コードとして正しい構造になるものを選んで組み立てる。
-   構造が確認できる分だけ採用し、確認できない断片は従来どおり読み取り順で連結する(従来より悪くならない)。 */
-function scoreCode(str) {
-  const f = String(str).split("/").map(s => s.trim());
-  if (f.length < 5 || !/^\d$/.test(f[0])) return null;
-  if (f.length > 20) return null;                                // 項目が多すぎる=別のコードの断片が余計に付いている
-  if (f.length >= 17) {                                          // 二次元コード3(19項目。最後の断片が欠けて17〜18項目でも可): 満了日・初度登録が決まった形か
-    if (!/^\d{6}$/.test(f[3]) || !/^\d{4}$/.test(f[4])) return null;
-    let sc = 6;
-    if (f[3] === "999999" || parseYYMMDD(f[3])) sc += 2;
-    if (f[4] === "9999" || parseYYMM(f[4])) sc += 2;
-    if (!f[2] || /^\d{5,10}$/.test(f[2]) || isFiller(f[2])) sc += 1;
-    if (/^(?:[0-9A-Z]{2,4}-)?[A-Z][A-Z0-9]{2,11}$/.test(zen2han(f[5] || "").toUpperCase())) sc += 3;   // 型式の形(例 2RG-NKR85AN)
-    if (/^\d{2}$/.test(f[f.length - 1])) sc += 2;                                                       // 最後の項目=燃料コード(2桁)
-    if (f.length === 19) sc += 1;
-    return { kind: 3, score: sc };
-  }
-  if (f.length <= 7) {                                           // 二次元コード2(6項目): 車台番号が決まった形か
-    const vin = zen2han(f[3] || "").toUpperCase();
-    if (!/^[A-Z0-9\[\]\-]{4,23}$/.test(vin) || isFiller(vin)) return null;
-    let sc = 6;
-    if (isValidPlate((f[1] || "").replace(/[　 ]+/g, " ").trim())) sc += 1;
-    const eng = zen2han(f[4] || "").toUpperCase().trim();
-    if (eng && !eng.startsWith("*") && /^[A-Z0-9\-]{2,10}$/.test(eng) && !/^\d+$/.test(eng)) sc += 1;
-    if (f.length === 6) sc += 1;
-    if (/^\d{1,3}$/.test(f[f.length - 1])) sc += 1;                                                     // 最後の項目=帳票種別(短い数字)
-    return { kind: 2, score: sc };
-  }
-  return null;
-}
-const solveCache = new Map();
-const qrSeq = new Map();   // QR本文 → 連結QRの情報 {id, idx, size}(ZXing-C++が読めた時だけ入る)。あれば並び順は確定できる
-function solveCodes(list) {
-  const F = [...new Set(list)];
-  const n = F.length;
-  if (n === 0 || n > 8) return null;                             // 断片が多すぎる(別の車両が混ざった等)ときは従来の連結に任せる
-  const key = F.join("\u0001") + "\u0002" + qrSeq.size;
-  if (solveCache.has(key)) return solveCache.get(key);
-  const groups = [];
-  const rec = (used, seq) => {
-    if (seq.length) {
-      const sc = scoreCode(seq.map(i => F[i]).join(""));
-      let inv = 0; for (let a = 0; a < seq.length; a++) for (let b = a + 1; b < seq.length; b++) if (seq[a] > seq[b]) inv++;   // 読み取り順と逆の並びほど不利(同点の時だけ効く)
-      if (sc) groups.push({ mask: used, seq, kind: sc.kind, score: sc.score - inv * 0.01 });
-    }
-    if (seq.length >= 4) return;
-    for (let i = 0; i < n; i++) if (!(used & (1 << i))) rec(used | (1 << i), seq.concat(i));
-  };
-  rec(0, []);
-  // 連結QR(structured append)の情報が揃っているものは、その順序で確定(最優先)
-  const byId = {};
-  F.forEach((t, i) => { const m = qrSeq.get(t); if (m && m.size > 1) ((byId[m.id + "|" + m.size] = byId[m.id + "|" + m.size] || {})[m.idx] = i); });
-  Object.keys(byId).forEach(k => {
-    const size = +k.split("|").pop(), g = byId[k], seq = [];
-    for (let j = 0; j < size; j++) { if (g[j] == null) return; seq.push(g[j]); }
-    let mask = 0; seq.forEach(i => mask |= 1 << i);
-    const sc = scoreCode(seq.map(i => F[i]).join(""));
-    groups.push({ mask, seq, kind: sc ? sc.kind : 0, score: 100 });
-  });
-  const pop = m => { let c = 0; while (m) { c += m & 1; m >>= 1; } return c; };
-  const memo = new Map();
-  const best = mask => {                                         // mask=まだ使っていない断片。最も多く正しいコードに組み込めるものを選ぶ
-    if (!mask) return { cov: 0, score: 0, picks: [] };
-    if (memo.has(mask)) return memo.get(mask);
-    const low = mask & -mask;
-    let top = best(mask & ~low);
-    for (const g of groups) {
-      if ((g.mask & low) && (g.mask & mask) === g.mask) {
-        const r = best(mask & ~g.mask), cov = r.cov + pop(g.mask), score = r.score + g.score;
-        if (cov > top.cov || (cov === top.cov && score > top.score)) top = { cov, score, picks: r.picks.concat(g) };
-      }
-    }
-    memo.set(mask, top); return top;
-  };
-  const r = best((1 << n) - 1);
-  let usedMask = 0; r.picks.forEach(g => usedMask |= g.mask);
-  const out = { codes: r.picks.map(g => g.seq.map(i => F[i]).join("")), kinds: r.picks.map(g => g.kind), covered: r.cov, rest: F.filter((_, i) => !(usedMask & (1 << i))), n };
-  out.restMask = usedMask;
-  if (solveCache.size > 50) solveCache.clear();
-  solveCache.set(key, out);
-  return out;
-}
-/* 読めたQRの状況(進捗表示用): 何個読めて、そのうち何個がコードとして組み上がったか */
-function qrStatus(payloadSet) {
-  const list = [...payloadSet], sol = solveCodes(list);
-  return { n: list.length, solved: sol ? sol.covered : 0, kinds: sol ? sol.kinds : [] };
-}
-
-const zen2han = s => s.replace(/[Ａ-Ｚａ-ｚ０-９]/g,
-  c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/　/g, " ");
-
-/* フィラー(埋め草)判定: 車検証二次元コードは非該当フィールドを 9999… / 0000… / **** 等で埋める。
-   同一文字の連続(長さ4以上)は「未設定」とみなし、正しい値の位置に誤って固定されるのを防ぐ */
-function isFiller(v) {
-  if (!v) return true;
-  const t = String(v).replace(/[\s\-\[\]]/g, "");
-  if (t.length < 4) return false;
-  return /^(.)\1+$/.test(t) || /^\*+$/.test(t);   // 9999999 / 0000000 / AAAAA / ***** など
-}
-/* 登録番号(ナンバー)の妥当性: 地名(漢字/かな)＋分類番号＋かな＋一連番号。数字のみ/記号のみは不可 */
-function isValidPlate(v) {
-  if (!v) return false;
-  const t = String(v).trim();
-  if (!t) return false;
-  if (/^[\d\s\-ー－]+$/.test(t)) return false;          // 数字(と区切り)だけはナンバーではない
-  return /[぀-ヿ゠-ヿ㐀-鿿一-龠]/.test(t);              // 地名(漢字)またはかなを含むこと
-}
-
-function parseYYMMDD(s) {
-  if (!s || !/^\d{6}$/.test(s) || s === "999999") return null;
-  const yy = +s.slice(0, 2), mm = +s.slice(2, 4), dd = +s.slice(4, 6);
-  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
-  const year = 2000 + yy; // 電子車検証制度上、有効期限が19xxはあり得ない
-  return new Date(year, mm - 1, dd);
-}
-function parseYYMM(s) {
-  if (!s || !/^\d{4}$/.test(s) || s === "9999") return null;
-  const yy = +s.slice(0, 2), mm = +s.slice(2, 4);
-  if (mm < 1 || mm > 12) return null;
-  const now = new Date();
-  // 下2桁の世紀補完: 今年+1より先なら19xx (旧車対応)
-  const year = (2000 + yy <= now.getFullYear() + 1) ? 2000 + yy : 1900 + yy;
-  return { year, month: mm };
-}
-const fmtDate = d => d ? `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}` : null;
-/* 指定・類別の表示整形: 現行=9桁(5-4)/旧=7桁(5-2)/大型・特装・輸入=記載なし(空) */
-function formatKata(k) {
-  if (!k) return null;
-  const s = String(k).replace(/[^0-9]/g, "");
-  if (!s) return null;
-  if (s.length >= 8) return s.slice(0, s.length - 4) + "-" + s.slice(s.length - 4); // 型式指定番号-類別区分番号(4桁)
-  if (s.length >= 6) return s.slice(0, s.length - 2) + "-" + s.slice(s.length - 2); // 旧車: 類別2桁
-  return s;
-}
-
-function parseStructured(codes) {
-  const out = {};
-  for (const code of codes) {
-    const f = code.split("/").map(s => s.trim());
-    if (f.length < 2 || !/^\d$/.test(f[0])) continue;
-
-    // 二次元コード3 (19フィールド): 型式・満了日・初度登録
-    if (f.length >= 17) {
-      const kata = f[2] && /^\d{5,10}$/.test(f[2]) && !isFiller(f[2]) ? f[2] : null;
-      if (kata) out.kataShitei = kata;
-      const exp = parseYYMMDD(f[3]);
-      if (exp) out.expiry = exp;
-      const first = parseYYMM(f[4]);
-      if (first) out.firstReg = first;
-      const type = zen2han(f[5] || "").toUpperCase();
-      if (type && !type.startsWith("*")) out.type = type;
-      const fuel = f[18] || f[f.length - 1];
-      if (/^\d{2}$/.test(fuel)) out.fuelCode = fuel;
-      out.structured = true;
-      out.code3 = true;   // コード3を実際に組み立てた印(OCR・AIの推測値と区別する)
-    }
-    // 二次元コード2 (6フィールド): 登録番号・車台番号・原動機型式
-    else if (f.length >= 5 && f.length <= 7) {
-      const plateRaw = (f[1] || "").replace(/[　 ]+/g, " ").trim();
-      if (isValidPlate(plateRaw)) out.plate = plateRaw;   // 地名(漢字/かな)を含むもののみ。数字のみは不可
-      const vin = zen2han(f[3] || "").toUpperCase();
-      if (/^[A-Z0-9\[\]\-]{4,23}$/.test(vin) && !isFiller(vin)) out.vin = vin;
-      // f[4] = 原動機型式 (位置で確定。空欄/伏字/純数字の帳票種別・フィラーは除外)
-      const eng = zen2han(f[4] || "").toUpperCase().trim();
-      if (eng && !eng.startsWith("*") && /^[A-Z0-9\-]{2,10}$/.test(eng) && !/^\d+$/.test(eng) && !isFiller(eng)) out.engine = eng;
-      out.structured = true;
-    }
-  }
-  return out;
-}
-
-/* ---- 従来ヒューリスティック(維持・フォールバック) ----
-   exclude: 原動機型式など「型式候補にしてはいけない」値の集合 */
-function parseHeuristic(fields, exclude = new Set()) {
-  let type = null, vin = null, plate = null, engine = null;
-  for (const f of fields) {
-    const u = zen2han(f).toUpperCase();
-    if (!vin && /^[A-Z0-9]{2,8}-[0-9]{5,8}$/.test(u)) { vin = u; continue; }
-    // ハイフン付き型式(排ガス記号-車種記号)は型式として確実(エンジン型式と紛れない)
-    if (!type && /^[0-9A-Z]{2,4}-[A-Z][A-Z0-9]{2,8}$/.test(u) && !/^[0-9]+$/.test(u.split("-")[1])) { type = u; continue; }
-    if (!plate && /[぀-ヿ㐀-鿿]/.test(f) && f.length <= 12) { plate = f; continue; }
-    // 単独の短い英数字コード(K6A / EF / 3SZ 等)は原動機型式とみなす。
-    // ※ 型式(車種)には入れない → 型式は車台番号の接頭辞 or コード3で確定させる(原動機型式の誤混入を防止)
-    if (!engine && !exclude.has(u) && /^[A-Z0-9]{2,7}$/.test(u) && /[A-Z]/.test(u) && !/^\d+$/.test(u)) { engine = u; continue; }
-  }
-  return { type, vin, plate, engine };
-}
-
-function parsePayloads(payloadSet) {
-  const list = [...payloadSet];
-  // 構造が確認できた分は順序に関係なく組み立て、残りは従来どおり読み取り順に連結する
-  const sol = solveCodes(list);
-  const codes = sol && sol.covered ? sol.codes.concat(reconstructCodes(sol.rest)) : reconstructCodes(list);
-  const s = parseStructured(codes);
-
-  const rawFields = [], guessFields = [];
-  list.forEach(p => p.split("/").forEach(f => { f = f.trim(); if (f) rawFields.push(f); }));
-  // 推測の対象は「組み上がっていない断片」だけ。組み上がったコードの項目は構造から確定しており、
-  // 含めると別の項目(例: コード3の打刻位置 ABC12)を原動機型式と取り違える
-  (sol && sol.covered ? sol.rest : list).forEach(p => p.split("/").forEach(f => { f = f.trim(); if (f) guessFields.push(f); }));
-  const uniq = [...new Set(rawFields)], guessUniq = [...new Set(guessFields)];
-  // 型式・車台番号・原動機型式(確定済み)はヒューリスティックの再判定から除外
-  const exclude = new Set([s.engine, s.vin, s.type].filter(Boolean).map(x => zen2han(x).toUpperCase()));
-  const h = parseHeuristic(guessUniq, exclude);
-
-  // 型式は コード3(f[5]) 優先 → 無ければ車台番号の接頭辞(例 MK21S-149973 → MK21S) → ハイフン付き型式
-  const vinVal = s.vin || h.vin || null;
-  const vinPref = vinVal ? (vinVal.match(/^([A-Z0-9]{2,8})-\d{3,8}$/) || [])[1] : null;
-  let type   = s.type || vinPref || h.type || null;
-  let engine = s.engine || h.engine || null;
-  // 誤混入是正: 原動機型式が型式欄に入っていたら車台番号接頭辞へ差し替え(無ければ空)
-  if (type && engine && type === engine) type = vinPref || null;
-
-  return {
-    type:     type,
-    vin:      vinVal,
-    plate:    s.plate  || h.plate  || null,
-    engine:   engine,
-    expiry:   s.expiry || null,
-    firstReg: s.firstReg || null,
-    kataShitei: s.kataShitei || null,
-    structured: !!s.structured,
-    code3: !!s.code3,
-    // 二次元コードの項目位置から直接取れた値＝確かな値。推測(ヒューリスティック)より優先する。
-    // 満了日・初度登録もコード3の決まった位置から取るので確定値に含める(OCRの推測に負けないように)。
-    sure: { type: !!s.type, vin: !!s.vin, engine: !!s.engine, plate: !!s.plate, kataShitei: !!s.kataShitei,
-            expiry: !!s.expiry, firstReg: !!s.firstReg },
-    raw: uniq,
-  };
-}
+/* 車検証QRの組み立てと読み取り(parsePayloads・qrStatus・zen2han など)は lib/shaken-parse.js */
 
 /* ================= スキャン(ライブ/写真) ================= */
 const payloads = new Set();
@@ -845,7 +588,6 @@ async function zxwRead(imageData, max) {
     if (r && r.isValid) {
       const t = zxwText(r);
       if (t && out.indexOf(t) < 0) out.push(t);
-      if (t && r.sequenceSize > 1 && r.sequenceIndex >= 0) qrSeq.set(t, { id: String(r.sequenceId || ""), idx: r.sequenceIndex, size: r.sequenceSize });   // 連結QR(○個中○番目)
     }
   });
   return out;
@@ -893,7 +635,7 @@ let scanStartAt = 0;   // スキャン開始時刻(開始直後に重い処理�
 function freshAcc() { return { type: null, vin: null, engine: null, plate: null, expiry: null, firstReg: null, kataShitei: null, rid: null, raw: [] }; }
 let acc = freshAcc();
 let accSure = {};   // 二次元コードの項目位置から確定した項目(推測値より強い)
-let accCode3Read = false;   // 二次元コード3を実際に組み立てて読んだか。OCR・AIの推測値では立たない
+let accCode2Read = false, accCode3Read = false;   // 二次元コード2・3を実際に組み立てて読んだか。OCR・AIの推測値では立たない
 function mergeAcc(d) {
   // 読み取り順に依存せず、正しい値を採用する:
   //  ・フィラー(9999999等)は取り込まない  ・既存がフィラーなら実値で上書き
@@ -909,9 +651,10 @@ function mergeAcc(d) {
     if (fillable.has(k) && isStr && isFiller(nv)) continue;                 // フィラーは無視
     if (k === "plate" && !isValidPlate(nv)) continue;                       // 登録番号は数字のみ不可(地名を含むこと)
     const empty = !acc[k] || (fillable.has(k) && typeof acc[k] === "string" && isFiller(acc[k]));
-    if (sure[k]) { if (empty || !accSure[k]) { acc[k] = nv; accSure[k] = true; } continue; }  // 確定値: 推測値なら上書き
+    if (sure[k]) { acc[k] = nv; accSure[k] = true; continue; }              // 確定値: 読むたびに全部のQRから組み直すので、いちばん新しい値が正しい
     if (empty) acc[k] = nv;                                                 // 推測値: 空いている時だけ
   }
+  if (d.code2) accCode2Read = true;
   if (d.code3) accCode3Read = true;
   if (d.rid && !acc.rid) acc.rid = d.rid;   // 表示中の車両IDを引き継ぐ(同じ車として追記・別レコード化を防ぐ)
   if (d.raw) { const s = new Set(acc.raw); d.raw.forEach(x => x && s.add(x)); acc.raw = [...s]; }
@@ -924,26 +667,19 @@ function hasCode3() { return accCode3Read; }
 /* 読み取り完了。コード2(車台番号・原動機型式)だけで終わらせると有効期間が毎回落ちるので、
    コード3まで揃って初めて「完了」とする。コード3が読めない車検証のために、
    車台番号が取れたあとは下の猶予(CODE3_WAIT_MS)で打ち切る仕組みがあるので止まることはない。 */
-function accComplete() {
-  if (!(acc.vin && acc.engine && hasCode3())) return false;
-  const st = qrStatus(payloads);
-  // コード2・コード3の両方が組み上がって初めて確定とする。
-  // ★以前はここに「読めた断片が全部組み上がっていれば完了」という逃げ道があった。
-  //   コード2の2個だけを読んだ状態でもこれは成立する(2個読んで2個とも組み上がっている)ので、
-  //   横に5個並ぶうちの2個を読んだ時点で「✓読み取り完了」になり、満了日・初度登録が
-  //   OCRの推測値のまま表示されていた。
-  //   コード3が読めない車検証は、別途 CODE3_WAIT_MS の猶予で打ち切るので止まらない。
-  return st.kinds.indexOf(2) >= 0 && st.kinds.indexOf(3) >= 0;
-}
-const CODE3_WAIT_MS = 4000;   // 新しいQRが読めなくなってから、有効期間(コード3)を待つ時間。QRを読むたびに数え直す(横にずらして読み進める間は終わらせない)
+function accComplete() { return accCode2Read && accCode3Read; }
+const CODE3_WAIT_MS = 8000;   // 新しいQRが読めなくなってから、残りのコードを待つ時間。短いと、ずらしている間に終わって型式が空のまま表示される。QRを読むたびに数え直す(横にずらして読み進める間は終わらせない)
 function accResult() {
   return { ...acc, rid: acc.rid || null,
     raw: acc.raw.length ? acc.raw : [acc.type, acc.engine, acc.vin, acc.plate].filter(Boolean),
     // 満了日が二次元コード3から取れた値かどうか。OCR・AIの推測値を確定値の顔で見せないため。
     expirySure: !!accSure.expiry, firstRegSure: !!accSure.firstReg,
+    // QRで読んだのに型式・車台番号が推測(車台番号の前半・文字読み取り・AI)の時は「要確認」を出す
+    vinSure: !payloads.size || !!accSure.vin, typeSure: !payloads.size || !!accSure.type,
+    qrFull: accComplete(),
     qrRaw: [...payloads] };
 }
-function resetScan() { payloads.clear(); acc = freshAcc(); accSure = {}; accCode3Read = false; scanComplete = false; scanOkPending = false; tickBusy = false; nativeBusy = false; lastScanProc = 0; lastNewDataAt = Date.now(); lastOcrAt = 0; lastOcrCand = { type: null, vin: null, expiry: null }; if (typeof scanGrace !== "undefined" && scanGrace) { clearTimeout(scanGrace); scanGrace = null; } toggle("scanOK", false); }
+function resetScan() { payloads.clear(); acc = freshAcc(); accSure = {}; accCode2Read = accCode3Read = false; scanComplete = false; scanOkPending = false; tickBusy = false; nativeBusy = false; lastScanProc = 0; lastNewDataAt = Date.now(); lastOcrAt = 0; lastOcrCand = { type: null, vin: null, expiry: null }; if (typeof scanGrace !== "undefined" && scanGrace) { clearTimeout(scanGrace); scanGrace = null; } toggle("scanOK", false); }
 
 $("btnStart").addEventListener("click", startLiveScan);
 /* 再スキャン: 状態を初期化しカメラを開き直す(検出が固まった時の確実な復帰手段) */
@@ -1151,15 +887,13 @@ function afterScanUpdate(src) {
   if (accComplete()) { finalizeScan(); return; }
   // 安定化: 確実な読取である「車台番号(コード2)」を基準に確定。型式だけの曖昧な状態では完了しない。
   if (acc.vin) {
-    const c3 = hasCode3();
-    setScanMsg(c3 ? "✓ 読み取り中… そのままかざしてください"
+    setScanMsg(hasCode3() ? "あと少し: 車台番号側のQR(横に並んだ別のQR)も写してください"
                   : "✓ 車台番号を読みました。有効期間は別のQRにあります。横にずらして残りのQRも写してください");
     // 車台番号が取れたら猶予を置いて残りQR(コード3=有効期間・初度登録・型式)も拾ってから確定する。
-    // コード3がまだなら長めに待つ(500ミリ秒では実際には間に合わず、有効期間が毎回落ちていた)。
     // 新しい項目が読めるたびに待ち時間を数え直す。車台番号(コード2)を読んだ直後に打ち切ると、
     // 横にずらして残りのQRを読んでいる途中で終わってしまい、有効期間・型式が毎回落ちていた。
     if (scanGrace) clearTimeout(scanGrace);
-    scanGrace = setTimeout(() => { scanGrace = null; if (scanning && acc.vin) finalizeScan(); }, c3 ? 500 : CODE3_WAIT_MS);
+    scanGrace = setTimeout(() => { scanGrace = null; if (scanning && acc.vin) finalizeScan(); }, CODE3_WAIT_MS);
     return;
   }
   // 型式のみ(コード3先読み)の場合は、車台番号(コード2)を必須として待ち続ける。
@@ -1331,7 +1065,7 @@ $("qrPhotoIn").addEventListener("change", async e => {
 function updateScanProgress(d) {
   const box = $("scanProgress");
   const qs = qrStatus(payloads);
-  const qrLine = qs.n ? '<div class="progQR">QR ' + qs.n + '個 読み取り済み' + ((d.vin && hasCode3()) ? "" : ' — 残りのQRも写してください') + '</div>' : "";
+  const qrLine = qs.n ? '<div class="progQR">QR ' + qs.n + '個 読み取り済み' + (accComplete() ? "" : ' — 残りのQRも写してください') + '</div>' : "";
   const items = [
     ["車台番号", d.vin], ["原動機型式", d.engine], ["登録番号", d.plate], ["指定・類別", formatKata(d.kataShitei)],
   ];
@@ -1406,6 +1140,8 @@ function buildQrParsePrompt(rawList) {
     "以下はスマホで読み取った車検証QRコードの生データ(複数のQRを行ごとに記載、フィールドは「/」区切り)です。",
     "車検証の二次元コード仕様(二次元コード2: バージョン/登録番号/標板コード/車台番号/原動機型式/帳票種別。二次元コード3: バージョン/打刻位置/型式指定番号類別区分番号/有効期間満了日(YYMMDD)/初度登録年月(YYMM)/型式/以降に軸重・騒音・燃料種別等)を踏まえ、各データを正しい項目に振り分けてください。",
     "重要(配置ミス防止): kataShitei(型式指定番号・類別区分番号)は『型式指定番号(最大5桁)＋類別区分番号(最大4桁)』を連結した数字で、現行車は9桁・旧車は7桁になる。大型車・特装車・輸入車には存在しない(その場合はnull)。原動機型式や帳票種別の数字をkataShiteiに入れないこと。車台番号は英数字＋ハイフン、原動機型式は短い英数字、登録番号は地名(漢字)を含むことで区別する。各値を取り違えないよう、桁数と文字種で必ず検証すること。",
+    "軽自動車は先頭に K/ が付く(K/22/車両番号/標板コード/車台番号/原動機型式/帳票種別、K/32/打刻位置/型式指定番号類別区分番号/有効期間満了日/初度検査年月/型式/以降に軸重等)。",
+    "データは途中で切れていることがある。途中で切れた値や、どの項目か確かでない値は入れずにnullにすること。",
     "999999や9999は未設定を意味します。日付は西暦に変換(満了日・初度登録年月の下2桁年は20xxと解釈)。",
     "出力は厳密なJSONのみ(前後に文章やコードフェンス不要)。キーは以下、該当データが無ければnull:",
     '{"type":型式, "vin":車台番号, "engine":原動機型式, "plate":登録番号, "kataShitei":型式指定番号類別区分番号(数字のみ連結), "expiry":有効期間満了日(YYYY-MM-DD), "firstRegYear":初度登録の西暦年(数値), "firstRegMonth":初度登録の月(数値), "fuel":燃料種別}',
@@ -1586,6 +1322,7 @@ async function runAiQrParse(fromAuto) {
     const r = await geminiAsk(buildQrParsePrompt(raw), { mode: "flash" });   // 構造抽出はflashで高速
     const obj = extractJson(r.text);
     if (!obj) throw new Error("AIの応答を解釈できませんでした。もう一度お試しください。");
+    if (obj.vin && !/[A-Z\[]/i.test(obj.vin)) obj.vin = null;   // 数字だけ=型式指定番号や満了日との取り違え
     applyAiQr(obj);
     const lines = [];
     if (obj.type) lines.push("型式: " + obj.type);
@@ -1805,7 +1542,8 @@ function extractFromOcrText(text) {
   // パターン抽出 (フォールバック + RAW候補)
   const tokens = norm.match(/[A-Z0-9\-\[\]]{4,23}/g) || [];
   for (const t of [...new Set(tokens)]) {
-    if (/^[A-Z0-9]{2,8}-[0-9]{5,8}$/.test(t)) { if (!vin) vin = t; rawCandidates.push(t); }
+    if (/^(?=[0-9]*[A-Z])[A-Z0-9]{2,8}-[0-9]{5,8}$/.test(t)) { if (!vin) vin = t;   // 英字が無いもの(型式指定番号・電話番号など)は車台番号ではない
+      rawCandidates.push(t); }
     else if (/^[0-9A-Z]{2,4}-[A-Z][A-Z0-9]{2,8}$/.test(t) && !/^[0-9]+$/.test(t.split("-")[1])) { if (!type) type = t; rawCandidates.push(t); }
     else if (/^[A-Z]{2,4}[0-9]{2,3}[A-Z0-9]{0,4}$/.test(t) && t.length <= 9) rawCandidates.push(t);
   }
@@ -1895,6 +1633,7 @@ $("btnVidSave").addEventListener("click", () => {
   current.firstReg = /^\d{4}-\d{2}$/.test(fr) ? { year: +fr.slice(0, 4), month: +fr.slice(5, 7) } : null;
   const ex = $("vidExpiry").value;    // YYYY-MM-DD
   current.expiry = /^\d{4}-\d{2}-\d{2}$/.test(ex) ? new Date(+ex.slice(0, 4), +ex.slice(5, 7) - 1, +ex.slice(8, 10)) : null;
+  current.vinSure = current.typeSure = current.expirySure = true;   // 人が見て直した値なので「要確認」は外す
   // accにも反映
   if (typeof acc !== "undefined") ["type", "engine", "vin", "plate", "kataShitei", "firstReg", "expiry"].forEach(k => acc[k] = current[k]);
   const user = $("vidUser").value.trim();
@@ -2520,17 +2259,20 @@ function showResult(d, opt = {}) {
   // QR生データがあり、未取得項目があればAI解析(自動実行・タップ不要)
   current.qrRaw = d.qrRaw && d.qrRaw.length ? d.qrRaw : (current.qrRaw || []);
   // 表示項目: 車名(分かる時だけ) / 型式 / 車台番号 / 原動機型式 / 登録番号 / 指定・類別 / 使用者
-  const missing = !d.engine || !d.plate || !d.kataShitei;
+  const missing = !d.qrFull && (!d.engine || !d.plate || !d.kataShitei);   // QRを読み切っていれば、空の項目は車検証にも無い(大型・特装の指定類別など)
   toggle("aiQrParse", current.qrRaw.length > 0 && missing);
   toggle("aiQrStatus", false);
   aiQrDone = false;
   // スキャン由来で未取得項目がある時は、メカ君のQR解析を自動で開始(ワンタップ不要)
   if (opt && opt.fromScan && !opt.noAutoAi && current.qrRaw.length > 0 && missing) setTimeout(() => { if (!aiQrDone) runAiQrParse(true); }, 60);
-  setText("rType", han(d.type) || "—");
   setText("rEngine", han(d.engine) || "—");
-  setText("rVin", han(d.vin) || "未検出");
+  [["rType", "型式", d.type, d.typeSure, "—"], ["rVin", "車台番号", d.vin, d.vinSure, "未検出"]].forEach(([id, label, v, sure, none]) => {
+    const el = $(id), dt = el.previousElementSibling, ng = !!v && sure === false;
+    el.textContent = han(v) || none; dt.textContent = label + (ng ? "（要確認）" : "");   // 値の後ろに付けると狭い画面で切れる
+    el.classList.toggle("vhUnsure", ng); dt.classList.toggle("vhUnsure", ng);
+  });
   setText("rPlate", han(d.plate) || "—");
-  setText("rKata", han(formatKata(d.kataShitei)) || "記載なし");
+  setText("rKata", han(formatKata(d.kataShitei)) || (d.qrRaw && d.qrRaw.length && d.qrFull === false ? "未取得" : "記載なし"));   // 読み切れていない時に「記載なし」とは言わない
   // ※ String(Date) をそのまま出していたため「Mon Mar 15 2027 00:00:00 GMT+0900 (日本標準時)」と表示されていた
   const _ex = d.expiry ? fmtYMD(d.expiry) : "";
   // 二次元コード3から読めた値でなければ「要確認」を付ける。券面OCRの推測値を、
@@ -11375,7 +11117,7 @@ const SUPPORT_KB = [
   "",
   "【概要】整備士向けアプリ。車検証をスキャンして車両を識別し、メンテナンス諸元・AI故障診断・次回への申し送りを現場で使える。データは端末内に保存。契約店舗は社内の全端末で自動共有。個人向けの「MECHANO-AI Pocket」(Web版・ブラウザ)は7日無料→月額¥500。法人向けは「MECHANO-AI Works」。",
   "【画面】下タブ=スキャン/車両/履歴/設定。「スキャン」はいつでもホーム(車検証を読み取る画面)、「車両」はいま開いている車両に戻る。車種データの編集(DB編集)は設定の中『車種データの編集』から。車両を開くと上部に 車両/メンテ/診断。PC・タブレット横向き(画面幅1024px以上)では下タブが画面左のサイドメニューになり、診断・修理は左に入力/右にメカ君の回答、メンテは左に諸元/右に定番故障・リコール、カルテは記録を書きながら過去の記録を横に見られる2カラム表示。設定は読みやすい幅の中央1列、メカ君サポートのチャットは画面中央のウィンドウで開く。タブレット縦向きは画面を広く使い、履歴は2列。",
-  "【車検証スキャン】ホームの『車検証を読み取る』にある2枚のカード(QRでScan / 写真でScan)から。その下に『🔎車両検索』『✎手入力』。QRを枠いっぱいに明るく撮る。読めなければ『写真でScan(全体)』。車検証はQRが横に並んでいるが、2枚とも枠に入れたまま数秒かざせば両方読める(v764で、読めたQRを一旦伏せて同じ画面からもう1枚を探すようにした。それ以前は常に同じ片方だけを読み続けて、もう片方が読めなかった)。v766で読み取りを強化した: ①車検証のQRは横に4〜5個並ぶ(コード2が2個・コード3が3個に分割)。読んだ順番がばらばらでも、全部の並べ方を試して正しく組み立てる(従来は読んだ順に連結していたため、順番が前後すると壊れたまま終わらなかった)。2個ずつ横にずらして読み進めてよく、新しいQRが読めるたびに待ち時間を数え直すので途中で打ち切られない。画面に「QR ○個 読み取り済み」と出る。②小さい・薄い・ぼけたQRに強い解読を追加し、対応端末は4Kで撮影、読めない時は2倍に拡大して読み直す。それでも読みにくい時は、ライトを消してピントが合うところまで近づけ、反射が入らないよう車検証の角度を変える。遠い・傾いている・薄い車検証のときは、少し近づけて枠いっぱいにするか、角度を変えてかざし直す。読み取ると車両カードに 車名(分かる場合のみ)・型式・車台番号・原動機型式・登録番号・指定類別・車検満了・初度登録・使用者 が出る。有効期間の満了する日(車検満了)は二次元コードの2枚目に入っているため、車台番号を読んだあとも最大2.5秒はそのままかざして2枚目を読ませる(画面に『有効期間はもう1つの二次元コードにあります』と出る)。読めない車検証でも待ち続けずに確定する。車検満了は『2027/03/15（あと124日）』のように残り日数つきで表示し、過ぎていれば『（切れています）』と出る。履歴では満了が近い車両だけを絞り込める。車名はAIが諸元を取得して特定した時点でも表示される。違っていたら『車両データを修正』で直せる。",
+  "【車検証スキャン】ホームの『車検証を読み取る』にある2枚のカード(QRでScan / 写真でScan)から。その下に『🔎車両検索』『✎手入力』。QRを枠いっぱいに明るく撮る。読めなければ『写真でScan(全体)』。車検証はQRが横に並んでいるが、2枚とも枠に入れたまま数秒かざせば両方読める(v764で、読めたQRを一旦伏せて同じ画面からもう1枚を探すようにした。それ以前は常に同じ片方だけを読み続けて、もう片方が読めなかった)。v766で読み取りを強化した: ①車検証のQRは横に4〜5個並ぶ(コード2が2個・コード3が3個に分割)。読んだ順番がばらばらでも正しく組み立てる。軽自動車はQR2個だけでそろう。v807で、車検証の仕様どおりの形にぴったり合った値だけを採るようにした(以前は、途中までしか読めていない時に型式指定番号や満了日が車台番号に入ったり、軽自動車で項目がそろわないことがあった)。読み切れていない項目は無理に埋めず「未取得」のまま残りのQRを待つ。型式・車台番号に『（要確認）』と付いた時は、その値をQRから読み切れておらず推測なので、現物と見比べるか読み直す。値が違う・いつも読めない時は『車両データを修正』の下の『QR生データをコピー』で中身を送ってもらう。2個ずつ横にずらして読み進めてよく、新しいQRが読めるたびに待ち時間を数え直すので途中で打ち切られない。画面に「QR ○個 読み取り済み」と出る。②小さい・薄い・ぼけたQRに強い解読を追加し、対応端末は4Kで撮影、読めない時は2倍に拡大して読み直す。それでも読みにくい時は、ライトを消してピントが合うところまで近づけ、反射が入らないよう車検証の角度を変える。遠い・傾いている・薄い車検証のときは、少し近づけて枠いっぱいにするか、角度を変えてかざし直す。読み取ると車両カードに 車名(分かる場合のみ)・型式・車台番号・原動機型式・登録番号・指定類別・車検満了・初度登録・使用者 が出る。有効期間の満了する日(車検満了)は二次元コードの2枚目に入っているため、車台番号を読んだあとも最大8秒は残りのQRを待つ(画面に『有効期間は別のQRにあります』と出る)。電子車検証の券面のQRには満了日が入っていないので、空欄で正しい(記録事項の用紙や閲覧アプリのQRには入っている)。読めない車検証でも待ち続けずに確定する。車検満了は『2027/03/15（あと124日）』のように残り日数つきで表示し、過ぎていれば『（切れています）』と出る。履歴では満了が近い車両だけを絞り込める。車名はAIが諸元を取得して特定した時点でも表示される。違っていたら『車両データを修正』で直せる。",
   "【メンテナンス諸元(メンテ)】AIがエンジンオイル量・締付トルク(ホイールナット/前後ハブベアリングナット/アクスルフランジ等)・油脂類・粘度・車台/エンジン打刻位置・OBD検査対象などを取得。国産乗用車のオイル量・粘度はHKS適合表の実データを内蔵し検索なしでも即表示(ターボ/NA・年式・ハイブリッドなどで量や粘度が違う車種は、変種ごとに小さな青い見出し付きで併記)。大型トラック(いすゞ・日野・ふそう・UD)のホイールナット締付トルクは全日本トラック協会の基準表(JIS 6穴/8穴・ISO 10穴)の値を内蔵し、AIなしでも表示(穴数の種類が複数あり得る車型は種類ごとに併記)。商用車などのオイル量・粘度はAIが調べ、変種で違う場合は同じ書式で併記。『最新に更新』で取り直し、各項目右上の🔄で個別取り直し。手動訂正値は緑で固定・保持(ただし油脂量は、その後に整備カルテへ記録した実績量が新しければカルテの値が優先。カルテより後に手入力した値は手入力が優先)。",
   "【はじめの3つ(初回の案内)】初めて使う人には、ホーム上部に『はじめの3つ』が出る。①車検証を1台スキャンする ②申し送りを1件書く ③違っている諸元を訂正して保存する。各項目の『やる』でその画面へ移動する。チェックは自己申告ではなく実際のデータで自動的に付く(カルテの実績量から自動反映された諸元は③に数えない)。3つとも終わると一度だけ完了が出て、以後は表示されない。『閉じる』でいつでも消せる。すでに3つとも済んでいる利用者には最初から表示されない。デモ中は出ない(デモは『体験ガイド』が案内する)。",
   "【ログインできない時】◆ID・パスワードは合っているのに、何も出ずにログイン画面へ戻る: そのIDの版(Works=法人版／Pocket=個人版)と、いま開いている側が違う可能性が高い。IDは版ごとに分かれていて、Pocket用IDでWorks側からは入れない(逆も同じ)。ログイン画面の Works ⇄ Pocket の切り替えを、そのIDの側に合わせてからログインする。新しいブラウザで開くと既定はWorksなので、Pocket用IDだとこれに当たりやすい。◆「ログイン中…」のまま進まない: 通信がこのアプリのデータベースへ届いていない。アプリ内ブラウザ(LINE等のアプリの中で開いた画面)では繋がらないことがあるので、Chrome / Safari で開き直すか、ホーム画面に追加したメカノAIから開く。ログインIDではなくメールアドレスでも試す。20秒たつと画面にも同じ案内が出る。◆ログインは通ったのに社内のデータが出ない: 登録端末の枠(無料2台)を超えている。設定→クラウド同期→登録端末 で使っていない端末を「解除」する。端末はブラウザごとに数えるので、同じスマホでもChromeとFirefoxは別の端末になる。",

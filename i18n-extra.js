@@ -1186,6 +1186,7 @@ Object.assign(window.I18N_EXTRA.exact, { "全閉時に実開度0%に戻れば正
 /* ===== QR読み取りの案内(v766) ===== */
 Object.assign(window.I18N_EXTRA.exact, {
   "✓ 車台番号を読みました。有効期間は別のQRにあります。横にずらして残りのQRも写してください": "✓ Chassis number read. The validity period is in another QR. Slide sideways and scan the remaining QR codes too",
+  "型式（要確認）": "Model (verify)", "車台番号（要確認）": "Chassis (VIN) (verify)",
   "あと少し: 車台番号側のQR(横に並んだ別のQR)も写してください": "Almost there: also scan the chassis-side QR (another QR in the row)",
 });
 window.I18N_EXTRA.ph.push(
