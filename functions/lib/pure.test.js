@@ -87,3 +87,28 @@ describe("jstMonth", () => {
     expect(jstMonth(Date.UTC(2026, 5, 15, 3, 0, 0))).toBe("2026-06");
   });
 });
+
+describe("recruitMail", () => {
+  const { recruitMail } = require("./pure");
+  const l = { company: "テスト自動車", area: "奄美市" };
+  test("案1と案2で件名と書き出しが変わり、リンクと決まりの文は両方に入る", () => {
+    const a = recruitMail(l, "LINK1", [], 1), b = recruitMail(l, "LINK2", [], 2);
+    expect(a.subject).toBe("テスト自動車様｜修理のお客様をご紹介します（登録無料）");
+    expect(b.subject).toBe("奄美市の修理のお客様、受けられますか？｜テスト自動車様");
+    expect(a.body).toContain("現役整備士の中江です。");
+    expect(b.body).toContain("整備士の中江です。\n奄美市で修理の見積もりを頼める工場");
+    for (const [m, k] of [[a, "LINK1"], [b, "LINK2"]]) {
+      expect(m.body.split(k).length - 1).toBe(2);
+      expect(m.body).toContain("・登録と電話は無料です");
+      expect(m.body).not.toContain("紹介は無料");
+      expect(m.body).not.toContain("依頼が来ています");
+    }
+  });
+  test("依頼のある地域だけ一文を足す・名前や地域が無くても崩れない", () => {
+    expect(recruitMail(l, "L", ["奄美"], 1).body).toContain("現在、奄美市で修理の見積もり依頼が来ています。");
+    const e = recruitMail({}, "L", [], 2);
+    expect(e.subject).toBe("お近くの修理のお客様、受けられますか？");
+    expect(e.body.startsWith("ご担当者様")).toBe(true);
+    expect(recruitMail({}, "L", [], 1).subject).toBe("修理のお客様をご紹介します（登録無料）");
+  });
+});

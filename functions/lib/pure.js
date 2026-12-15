@@ -135,5 +135,35 @@ function monthlyAmountFromSub(sub) {
   return Math.round(yen);
 }
 
+// 協力工場の募集メール（2026-12-16 社長OK「進めて」：件名と書き出しを短くした2案を交互に送って比べる）。
+// v=1 得を先に／v=2 問いかけ。書き出しのあとの説明・箇条・登録リンク・不要時の一文は前と同じ。
+// 「依頼が来ています」は、その地域に本当に依頼が来ているとき（demandAreas に地域名がある）だけ足す
+function recruitMail(l, link, demandAreas, v) {
+  const name = String((l && l.company) || "").trim().slice(0, 60);
+  const area = String((l && l.area) || "").trim().slice(0, 30);
+  const demand = area && Array.isArray(demandAreas) && demandAreas.some((a) => a && area.includes(String(a)));
+  const you = name ? name + "様" : "貴社";
+  const where = area || "お近く";
+  const subject = v === 2
+    ? where + "の修理のお客様、受けられますか？" + (name ? "｜" + name + "様" : "")
+    : (name ? name + "様｜" : "") + "修理のお客様をご紹介します（登録無料）";
+  const intro = v === 2
+    ? "整備士の中江です。\n" + where + "で修理の見積もりを頼める工場をさがしています。\n受けていただけるなら、ここから登録できます（無料）。→ " + link
+    : "現役整備士の中江です。\n" + where + "で修理先をさがしているお客様を、" + you + "にご紹介します。\n登録は無料で、いつでも解除できます。→ " + link;
+  // shortcut: 対応分野はリードに項目が無いので「車の修理・整備」で固定。リードに分野が入るようになったら差し替える
+  const body = (name ? name + " ご担当者様" : "ご担当者様") + "\n\n" + intro + "\n\n" +
+    "ミツカルAIは、車の修理見積もりの取得をAIが代行するサービスです。お客様の車両・症状・原因の候補まで特定したうえで、登録工場へAIが電話し、見積もりをお聞きします。\n\n" +
+    (demand ? "現在、" + area + "で修理の見積もり依頼が来ています。" : "") +
+    where + "で車の修理・整備に対応できる工場として、" + you + "にご登録いただきたく、ご連絡しました。\n\n" +
+    "・電話はAIがかけます。冒頭でAIであることと録音をお伝えします\n" +
+    "・通話は3分以内、営業時間内のみ\n" +
+    // 2026-11-30 社長：紹介も無料とは書かない（無料なのは登録と電話だけ）
+    "・登録と電話は無料です\n" +
+    "・解除はいつでもできます\n\n" +
+    "登録はこちら\n" + link + "\n\n" +
+    "ご不要の場合はご返信ください。以後お送りしません。";
+  return { subject: subject, body: body };
+}
+
 module.exports = { planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
-  jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub };
+  jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub, recruitMail };
