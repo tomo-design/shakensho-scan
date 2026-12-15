@@ -6,9 +6,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#F5F4F1">
 <title>メカノAI｜車検証スキャンで諸元・AI故障診断｜整備士アプリ</title>
-<meta name="description" content="車検証をスキャンするだけで、その車両の締付トルク・オイル量などの整備諸元、AI故障診断、修理手順、整備カルテまで。整備士向けアプリ「メカノAI」。7日間無料・登録はメールアドレスだけ。">
+<meta name="description" content="車検証をスキャンするだけで、その車両のオイル量・締付トルクなどの整備諸元と、ダイアグコード・症状からのAI故障診断。次回への申し送りも残せる整備士向けアプリ「メカノAI」。登録なしでデモを試せて、個人版は7日間無料。">
 <link rel="canonical" href="https://mechanoai-cablueie.com/">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mechanoai-cablueie.com/#org","name":"Cablueie","alternateName":"カブリエ","url":"https://mechanoai-cablueie.com/","logo":"https://mechanoai-cablueie.com/icons/icon-512.png","email":"cablueie.123@gmail.com","telephone":"+81-80-3692-0101","address":{"@type":"PostalAddress","addressCountry":"JP","postalCode":"894-0062","addressRegion":"鹿児島県","addressLocality":"奄美市","streetAddress":"名瀬有屋町36-2"}},{"@type":"WebSite","@id":"https://mechanoai-cablueie.com/#site","url":"https://mechanoai-cablueie.com/","name":"メカノAI","inLanguage":"ja","publisher":{"@id":"https://mechanoai-cablueie.com/#org"}},{"@type":"SoftwareApplication","name":"メカノAI Pocket","applicationCategory":"BusinessApplication","operatingSystem":"Web (PWA)","inLanguage":["ja","en"],"url":"https://mechanoai-cablueie.com/","publisher":{"@id":"https://mechanoai-cablueie.com/#org"},"description":"車検証を読み取るだけで、その車両のメンテナンス諸元・AI故障診断・修理手順・整備カルテをまとめて扱える整備士向けアプリ。","offers":{"@type":"Offer","price":"500","priceCurrency":"JPY","url":"https://mechanoai-cablueie.com/?pocket=start","description":"7日間無料のあと月額500円"}}]}</script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="メカノAI">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="メカノAI｜車検証スキャンで諸元・AI故障診断｜整備士アプリ">
+<meta property="og:description" content="車検証をスキャンするだけで、その車両のオイル量・締付トルクなどの整備諸元と、ダイアグコード・症状からのAI故障診断。次回への申し送りも残せる整備士向けアプリ「メカノAI」。登録なしでデモを試せて、個人版は7日間無料。">
+<meta property="og:url" content="https://mechanoai-cablueie.com/">
+<meta property="og:image" content="https://mechanoai-cablueie.com/img/feature-graphic-1024x500.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta property="og:image:alt" content="メカノAI 車検証スキャン × AI整備サポート">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mechanoai-cablueie.com/#org","name":"Cablueie","alternateName":"カブリエ","url":"https://mechanoai-cablueie.com/","logo":"https://mechanoai-cablueie.com/icons/icon-512.png","email":"cablueie.123@gmail.com","telephone":"+81-80-3692-0101","address":{"@type":"PostalAddress","addressCountry":"JP","postalCode":"894-0062","addressRegion":"鹿児島県","addressLocality":"奄美市","streetAddress":"名瀬有屋町36-2"}},{"@type":"WebSite","@id":"https://mechanoai-cablueie.com/#site","url":"https://mechanoai-cablueie.com/","name":"メカノAI","inLanguage":"ja","publisher":{"@id":"https://mechanoai-cablueie.com/#org"}},{"@type":"SoftwareApplication","name":"メカノAI Pocket","applicationCategory":"BusinessApplication","operatingSystem":"Web (PWA)","inLanguage":["ja","en"],"url":"https://mechanoai-cablueie.com/","publisher":{"@id":"https://mechanoai-cablueie.com/#org"},"description":"車検証を読み取るだけで、その車両のメンテナンス諸元(オイル量・締付トルク等)とAI故障診断、次回への申し送りをまとめて扱える整備士向けアプリ。","offers":{"@type":"Offer","price":"500","priceCurrency":"JPY","url":"https://mechanoai-cablueie.com/?pocket=start","description":"7日間無料のあと月額500円"}}]}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -23,6 +34,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js"></script>
+<style>/* 2026-12-03 社長「この2列を1列に」：スマホで最後の1〜3文字だけ次の行に落ちないように。日本語は文節で折り返し、段落の最後の行を短くしない（対応していないブラウザは今まで通り） */
+body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</style>
 </head>
 <body>
 
@@ -160,17 +173,6 @@
     <div id="ibDetail" class="ibDetail"></div>
   </section>
 
-  <!-- 登録・変更の手続き。読み取りの入口とは性格が違う(読み取りと無関係に使う調べ物)ので、
-       フォールバックの列から独立したカードに分けている。 -->
-  <button type="button" id="lnkShowTetsuzuki" class="homeTool">
-    <span class="htIco">📑</span>
-    <span class="htBody">
-      <span class="htT">登録・変更の手続き</span>
-      <span class="htD">名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定</span>
-    </span>
-    <span class="htArr">›</span>
-  </button>
-
   <div id="plateArea" class="hidden">
     <section>
       <h2>車両検索</h2>
@@ -237,6 +239,10 @@
         <div><dt>指定・類別</dt><dd id="rKata">—</dd></div>
         <div class="hidden" id="rExpiryBox"><dt>車検満了</dt><dd id="rExpiry">—</dd></div>
         <div class="hidden" id="rFirstRegBox"><dt>初度登録</dt><dd id="rFirstReg">—</dd></div>
+        <!-- 台数を持つ店(レンタカー等)向け。車両一覧の「点検が近い」に使う -->
+        <div class="vhInsp"><dt>次回の定期点検</dt><dd><input type="date" id="rNextInsp" aria-label="次回の定期点検日">
+          <span class="inspHint">今日点検したら →</span>
+          <button type="button" class="inspAdd" data-m="3">3か月後</button><button type="button" class="inspAdd" data-m="6">6か月後</button><button type="button" class="inspAdd" data-m="12">12か月後</button></dd></div>
       </dl>
       <div class="match" id="rMatch"></div>
     </section>
@@ -280,6 +286,16 @@
         <button class="actCard" id="btnGoKarte" type="button"><span class="actIco green">📋</span><span class="actTtl">整備カルテ</span><span class="actSub">作業記録・社内共有・写真で入力</span></button>
       </div>
       <section class="vhCard vhMemo hidden" id="vhMemo"></section>
+      <!-- 作業の最後に書くものなので、作業の入口(メンテ・診断)と今回の申し送りの下に置く。保存先はカルテと同じ -->
+      <section class="vhCard" id="hoAdd">
+        <h2 class="vhCardTtl">🔔 次回への申し送りを書く</h2>
+        <textarea id="hoText" rows="2" placeholder="例: 次回車検時にブレーキホース交換（ひび割れ）"></textarea>
+        <div class="hoAddRow">
+          <input type="text" id="hoStaff" placeholder="担当者（任意）">
+          <button type="button" id="btnHoSave">保存</button>
+        </div>
+        <div class="hint">次にこの車を読み込んだ人の画面に必ず出ます。対応が済むまで消えません。</div>
+      </section>
     </div>
 
   </div>
@@ -315,6 +331,7 @@
   <section id="secSpec" class="hidden">
     <h2><span class="tag gr">SPEC</span>メンテナンス諸元（参考値）</h2>
     <div class="sec-body">
+      <div id="fainesTopMaint" class="fgTop hidden"></div>
       <div id="specSource" class="hint hidden" style="margin:0 0 8px"></div>
       <dl class="specs" id="specList"></dl>
       <div class="specBtns">
@@ -486,8 +503,8 @@
 
   <div id="qVehResult" class="ai-answer hidden"></div>
   <div id="fainesGoParts" class="fainesGo hidden"></div>
-  <div id="fainesHints" class="fainesHints hidden"></div>
-  <a class="linkbtn" id="lnkFaines" href="https://faines.jaspa.or.jp/enduser/user/login" target="fainesWin" rel="noopener external" style="margin-top:10px">📗 FAINESで正式な整備手順・品番・トルクを確認<span class="arr">↗</span></a>
+  <div id="fainesHints" class="fainesHints corpOnly hidden"></div>
+  <a class="linkbtn corpOnly" id="lnkFaines" href="https://faines.jaspa.or.jp/enduser/user/login" target="fainesWin" rel="noopener external" style="margin-top:10px">📗 FAINESで正式な整備手順・品番・トルクを確認<span class="arr">↗</span></a>
   <div class="hint safetyNote" style="margin-top:10px">⚠ 作業手順・締付トルク・分解要領は<b>必ずメーカー整備書で最終確認</b>を。ブレーキ・足回り・エアバッグ等の保安に関わる作業は、自信のない場合は無理に行わず有資格者・専門店へ。手順どおりでも車両状態により結果は異なります。最終判断は作業者の責任で行ってください。</div>
 
   <div id="repairHistPanel" class="histPanel hidden">
@@ -558,6 +575,8 @@
     </div>
   </section>
 
+  <!-- 認証工場ではない店だけ: 結果に出てくる作業のうち認証が要るものを上に出す -->
+  <div id="triagePanel" class="hidden"></div>
   <div id="diagResults"></div>
   <div id="fainesGoDiag" class="fainesGo hidden"></div>
 
@@ -576,12 +595,14 @@
 
 <!-- ============ VIEW: HISTORY ============ -->
 <div id="view-history" class="view">
-  <div class="hxHead"><h1>履歴・車両検索</h1><span id="hxCount" class="hxCount"></span></div>
+  <div class="hxHead"><h2>履歴・車両検索</h2><span id="hxCount" class="hxCount"></span></div>
   <input id="hxQ" type="search" class="hxSearch" placeholder="ナンバー・使用者・型式で検索" autocomplete="off">
   <div class="hxFilters">
     <button type="button" class="hxChip on" data-f="all">すべて</button>
     <button type="button" class="hxChip corpOnly" data-f="yard">入庫中</button>
     <button type="button" class="hxChip" data-f="near">満了が近い</button>
+    <button type="button" class="hxChip" data-f="insp">点検が近い</button>
+    <button type="button" class="hxChip" data-f="ho">申し送りあり</button>
   </div>
   <p class="hxNote">タップで車両カードへ。行を左にスワイプすると削除が出ます（管理者のみ）。</p>
   <div id="histList"></div>
@@ -594,7 +615,7 @@
 <div id="view-tetsuzuki" class="view">
   <nav class="pageNav" id="tzNav">
     <div class="pnTop">
-      <button class="navBtn navBack" data-go="scan" aria-label="ホームへ戻る">‹</button>
+      <button class="navBtn navBack" data-go="settings" aria-label="設定へ戻る">‹</button>
       <span class="pnTtl pnTtlFixed">登録・変更の手続き</span>
       <span class="pnCount" id="tzCount"></span>
     </div>
@@ -762,6 +783,12 @@
     <p class="spNote">iPhoneは「ホーム画面に追加」したアプリでのみ動きます（Safariのタブ単体・LINE等のアプリ内ブラウザは不可）。</p>
   </div>
 
+  <!-- 登録・変更の手続き(読み取りと関係なく使う調べ物)。2026-12-08 ホームから設定へ移した -->
+  <h2 class="setGrp">調べもの</h2>
+  <section class="setList">
+    <button type="button" class="setItem" id="rowTetsuzuki"><span class="setIco blue" aria-hidden="true">📑</span>
+      <span class="setTx"><b>登録・変更の手続き</b><span>名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定</span></span><span class="setVal"></span></button>
+  </section>
   <h2 class="setGrp">クラウド同期・ログイン</h2>
   <section id="secCloudSync" style="margin-top:14px">
     <details class="foldSec" open>
@@ -845,6 +872,9 @@
       <span class="setTx"><b>文字の大きさ</b><span>現場で読みやすいサイズに</span></span><span class="setVal" id="valFont">標準</span></button>
     <button type="button" class="setItem corpOnly" id="rowOffice"><span class="setIco purple" aria-hidden="true">🏢</span>
       <span class="setTx"><b>事務用モード</b><span>この端末を入庫管理だけの画面にする（スキャン・AIは非表示）</span></span><span class="setVal">切替</span></button>
+    <div class="setItem"><span class="setIco grey" aria-hidden="true">📋</span>
+      <span class="setTx"><b>認証工場ではない</b><span>整備は外注。診断結果に「自分でできる／外注」を出す</span></span>
+      <button type="button" class="setSw" id="swNoCert" role="switch" aria-label="認証工場ではない"></button></div>
   </section>
   <h2 class="setGrp">作業</h2>
   <section class="setList corpOnly">
@@ -887,9 +917,14 @@
           <button class="btn btn-ghost btn-sm" id="btnFainesTest" type="button">接続を試す</button>
           <button class="btn btn-ghost btn-sm" id="btnFainesClear" type="button">登録を消す</button>
         </div>
+        <!-- 会社ごとのスイッチ。既定OFF。ONにするとメンバーはIDを打たずにFAINESを開ける -->
+        <div class="setItem hidden" id="fainesShareRow" style="margin-top:10px;border:1px solid var(--line);border-radius:10px">
+          <span class="setTx"><b>メンバーも自動でログイン</b><span>メンバーはFAINESのリンクを押すだけで開けます（IDとパスワードの入力なし）</span></span>
+          <button type="button" class="setSw" id="swFainesShare" role="switch" aria-label="メンバーも自動でログイン"></button></div>
         <div class="hint" style="margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:10px">
           <b>預かり方</b><br>
-          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。メンバーにも他店にも見えません。</span><br>
+          <span>パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。使えるのは自社のメンバーだけで、他社には見えません。</span><br>
+          <span>「メンバーも自動でログイン」をONにすると、ログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。</span><br>
           <span style="color:var(--alert)">※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。</span><br>
           <span style="color:var(--dim)">ご契約のFAINES利用規約をご確認のうえでご利用ください。</span>
         </div>
@@ -1162,6 +1197,25 @@
       <button type="button" class="agBtn agGhost" id="agDemo">🎬 ログインせずにデモを試す</button>
       <a href="apply.html" class="agBtn agGhost" id="agContact" style="text-align:center;text-decoration:none">✉ お問い合わせ・お申し込み</a>
     </div>
+    <!-- 検索から来た人と検索エンジン向けの説明と、中身のページへのリンク。ログインの流れには関わらない(スクロールした先に出る) -->
+    <section class="agAbout" aria-labelledby="agAboutT">
+      <h2 id="agAboutT">メカノAIでできること</h2>
+      <p>メカノAIは、整備士のための車両整備サポートアプリです。車検証を読み取るだけで、その車両の整備に必要な情報をすぐに確認できます。</p>
+      <dl>
+        <dt>車検証スキャン</dt><dd>車検証のQRコードや写真から、型式・車台番号・原動機型式・初度登録などを読み取ります。</dd>
+        <dt>メンテナンス諸元</dt><dd>オイル量・粘度、締付トルク、冷却水量などを、その車両に合わせて表示。定番の故障やリコールも確認できます。</dd>
+        <dt>AI故障診断</dt><dd>ダイアグコード（故障コード）や症状から、考えられる原因を可能性の高い順に。理由と切り分け方、点検の手引きつき。</dd>
+        <dt>次回への申し送り</dt><dd>気づいたことを書いておくと、次にその車を読み込んだ人の画面に必ず表示されます。</dd>
+        <dt>法人版 Works</dt><dd>入庫管理・入出庫カレンダー・社内共有で、工場のみんなで使えます。</dd>
+      </dl>
+      <nav class="agLinks" aria-label="メカノAIの案内">
+        <a href="guide/">整備メモ（故障コード・症状）</a>
+        <a href="shindan.html">故障コード診断（無料・登録不要）</a>
+        <a href="biz.html">整備工場向け（法人版 Works）</a>
+        <a href="pocket.html">整備士個人向け（個人版 Pocket）</a>
+        <a href="faq.html">よくある質問</a>
+      </nav>
+    </section>
   </div>
 </div>
 
@@ -1198,6 +1252,9 @@
 </div>
 
 <script src="track.js"></script>
+<script src="lib/shaken-parse.js"></script>
+<script src="lib/triage.js"></script>
+<script src="lib/tenken.js"></script>
 <script src="app.js"></script>
 <script src="cloud.js"></script>
 <script src="i18n-extra.js"></script>

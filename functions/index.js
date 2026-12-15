@@ -259,18 +259,32 @@ const cfg = () => ({
     notify: process.env.INQUIRY_NOTIFY || "cablueie.123@gmail.com",
     // 返信の受け口(SendGrid Inbound Parse用サブドメインのアドレス)。未設定ならnotify(Gmail)へ返信が届く従来動作。
     reply: process.env.REPLY_INBOUND || "",
+    // あれば送信は Brevo で行う（SendGrid の無料枠切れ 2026-12-03）。受信(Inbound Parse)は SendGrid のまま
+    brevoKey: process.env.BREVO_API_KEY || "",
   },
 });
 // 送信メールの Reply-To。Inbound Parse用アドレスがあればそちら(=AI自動返信の受け口)、無ければ運営Gmail。
 const replyAddr = () => cfg().sendgrid.reply || cfg().sendgrid.notify;
-/* SendGrid でメール送信(依存ライブラリ不要・HTTP API直叩き)。成功でtrue。 */
-async function sendMail(to, subject, text, replyTo) {
+/* SendGrid でメール送信(依存ライブラリ不要・HTTP API直叩き)。成功でtrue。fromName を渡すと差出人名をそれにする */
+async function sendMail(to, subject, text, replyTo, fromName) {
   const sg = cfg().sendgrid;
+  const name = fromName || sg.fromName;
+  if (sg.brevoKey && sg.from) {
+    try {
+      const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": sg.brevoKey, "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(pure.brevoMailBody(sg.from, name, to, subject, text, replyTo)),
+      });
+      if (!r.ok) { console.error("Brevo送信失敗", r.status, await r.text().catch(() => "")); return false; }
+      return true;
+    } catch (e) { console.error("Brevo例外", e); return false; }
+  }
   if (!sg.key || !sg.from) { console.error("SendGrid未設定のため送信スキップ"); return false; }
   try {
     const body = {
       personalizations: [{ to: [{ email: to }] }],
-      from: { email: sg.from, name: sg.fromName },
+      from: { email: sg.from, name: name },
       subject: subject,
       content: [{ type: "text/plain", value: text }],
     };
@@ -1431,7 +1445,7 @@ async function issueContractAccount(db, info) {
     "下記の情報で、すぐにご利用いただけます。\n\n" +
     "▼ログインID\n" + loginId + "\n（メールアドレス " + email + " でもログインできます）\n\n" +
     "▼初期パスワード\n" + pw + "\n（安全のため、初回ログイン後に『設定 → クラウド同期 → 🔑パスワード変更』で任意のパスワードへ変更してください）\n\n" +
-    "▼店舗コード（従業員の参加用）\n" + storeCode + "\n（従業員の方は、アプリの『設定 → クラウド同期 → 会社に参加』で、この店舗コードとご自身のメール・パスワードを入力して参加を申請します。代表管理者であるあなたが承認すると、車両データやカルテが社内メンバー全員で共有されます）\n\n" +
+    "▼店舗コード（従業員の参加用）\n" + storeCode + "\n（従業員の方は、アプリの『設定 → クラウド同期 → 会社に参加』で、この店舗コードとご自身のメール・パスワードを入力して参加を申請します。代表管理者であるあなたが承認すると、車両データや申し送りが社内メンバー全員で共有されます）\n\n" +
     "▼ご契約プラン\n" + planLabel + "（お申し込みから7日間は無料でお試しいただけます。初回のご請求は8日目からで、請求書をメールでお送りします）\n\n" +
     "▼アプリを開く\n" + corpUrl + "\n" +
     "　スマホで下のQRコードを読み取っても開けます（社内メンバーへの参加案内にもお使いいただけます）:\n" + qrUrl + "\n\n" +
@@ -2009,7 +2023,7 @@ exports.stripeWebhook = functions.region(REGION).https.onRequest(async (req, res
               "▼ ご利用の始め方\n" +
               "1. アプリを開く　https://mechanoai-cablueie.com/\n" +
               "2. 代表管理者のメール・パスワードでログイン\n" +
-              "3. 車検証をスキャン → 諸元・故障診断・整備カルテがすぐ使えます\n" +
+              "3. 車検証をスキャン → 諸元・故障診断・申し送りがすぐ使えます\n" +
               "　（従業員は『会社に参加』で店舗コードを入力し申請 → あなたが承認。1人2端末まで。車両DB・記録は社内で自動共有されます）\n\n" +
               "▼ 無料トライアル\n" +
               "お申し込みから7日間は無料です。自社の実データのまま全機能をお試しください（初回請求は8日目以降）。\n\n" +
@@ -2159,7 +2173,7 @@ exports.rgo = functions.region(REGION).runWith({ timeoutSeconds: 30, memory: "12
         if (!l.recruitClickedAt) patch.recruitClickedAt = Date.now();
         await ref.set(patch, { merge: true });
         const v = parseInt((req.query && req.query.v) || "", 10);
-        await db.collection("recruitClicks").add(Object.assign({ leadId: id, company: l.company || "", ts: Date.now() }, v === 1 || v === 2 ? { v: v } : {}));
+        await db.collection("recruitClicks").add({ leadId: id, company: l.company || "", ts: Date.now(), ...(v === 1 || v === 2 ? { v: v } : {}) });
       }
     }
   } catch (e) { console.error("rgo", e.message); }
@@ -2175,9 +2189,9 @@ exports.recruitDaily = functions.region(REGION).runWith({ timeoutSeconds: 120, m
     if (conf.campaign !== "recruit") { console.log("recruitDaily: 募集中でないためスキップ"); return null; }
     if (!(cfg().sendgrid.key && cfg().sendgrid.from)) { console.log("recruitDaily: SendGrid未設定のためスキップ"); return null; }
     const since = Date.now() - 86400000;
-    const outSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("subject", "company", "recruitV").get();
-    // 2026-12-16から件名が2案（recruitV=1/2）。前の件名の分も数える
-    const sentDocs = outSnap.docs.filter((d) => d.get("subject") === RECRUIT_SUBJECT || d.get("recruitV"));
+    const outSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("subject", "company", "campaign").get();
+    // 12/9 から件名が工場ごとに変わるので campaign で数える（それより前の分は前の件名で）
+    const sentDocs = outSnap.docs.filter((d) => d.get("campaign") === "recruit" || d.get("subject") === RECRUIT_SUBJECT);
     const sent = sentDocs.length;
     // マルのフォーム営業と同じ工場に二重に送らないよう、送った工場の名前も載せる
     const sentNames = [];
@@ -2186,31 +2200,33 @@ exports.recruitDaily = functions.region(REGION).runWith({ timeoutSeconds: 120, m
     const names = [];
     clSnap.docs.forEach((d) => { const c = String(d.get("company") || "").trim(); if (c && names.indexOf(c) < 0) names.push(c); });
     let totalSent = -1, totalClicked = -1;
-    try { totalSent = (await db.collection("salesOutbound").where("subject", "==", RECRUIT_SUBJECT).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計送信", e.message); }
-    // 2案の比べ（12/16からの累計）。送信は recruitV、クリックは recruitClicks の v で数える
+    try { totalSent = (await db.collection("salesOutbound").where("subject", "==", RECRUIT_SUBJECT).count().get()).data().count + (await db.collection("salesOutbound").where("campaign", "==", "recruit").count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計送信", e.message); }
+    // 2案の比べ（12/16からの累計）。送信は salesOutbound の recruitV、クリックは recruitClicks の v で数える
     const ab = [];
     for (const v of [1, 2]) {
       let n = -1, c = -1;
       try { n = (await db.collection("salesOutbound").where("recruitV", "==", v).count().get()).data().count; } catch (e) { console.warn("recruitDaily 案" + v, e.message); }
       try { c = (await db.collection("recruitClicks").where("v", "==", v).count().get()).data().count; } catch (e) { console.warn("recruitDaily 案" + v + "クリック", e.message); }
-      if (n > 0 && totalSent >= 0) totalSent += n;
       ab.push("案" + v + " 送信" + (n < 0 ? "不明" : n + "通") + "・クリック" + (c < 0 ? "不明" : c + "回"));
     }
     try { totalClicked = (await db.collection("salesLeads").where("recruitClicks", ">", 0).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計クリック", e.message); }
     // 登録の数（mitsumori 関数が mitsumoriShops に書く。registeredAt は ISO の文字列）。2026-12-01 社長「送った数・登録の数を毎朝」
     let regDay = -1, regTotal = -1;
     try { regDay = (await db.collection("mitsumoriShops").where("registeredAt", ">=", new Date(since).toISOString()).count().get()).data().count; } catch (e) { console.warn("recruitDaily 登録", e.message); }
-    try { regTotal = (await db.collection("mitsumoriShops").where("cancelled", "==", false).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計登録", e.message); }
+    let regNames = [];
+    try { const rs = await db.collection("mitsumoriShops").where("cancelled", "==", false).select("name").get(); regTotal = rs.size; regNames = rs.docs.map((d) => String(d.get("name") || "").trim()).filter(Boolean); } catch (e) { console.warn("recruitDaily 累計登録", e.message); }
     const day = pure.jstDay(Date.now());
     const text = [
       "協力工場の募集の数字（" + day + " 4:55 時点・過去24時間）",
       "送信：" + sent + "通",
-      "登録：" + (regDay < 0 ? "不明" : regDay + "社") + "（累計" + (regTotal < 0 ? "不明" : regTotal + "社") + "・解除をのぞく）",
+      "登録（過去24時間）：" + (regDay < 0 ? "不明" : regDay + "社"),
       "登録ページへのクリック：" + clSnap.size + "回・" + names.length + "社",
       "クリックした工場：" + (names.length ? names.slice(0, 30).join("、") : "なし"),
       "メールを送った工場：" + (sentNames.length ? sentNames.slice(0, 400).join("、") : "なし"),
-      "累計：送信" + (totalSent < 0 ? "不明" : totalSent + "通") + "・クリックした工場" + (totalClicked < 0 ? "不明" : totalClicked + "社"),
+      "累計：送信" + (totalSent < 0 ? "不明" : totalSent + "通") + "・クリックした工場" + (totalClicked < 0 ? "不明" : totalClicked + "社") + "・登録した工場" + (regTotal < 0 ? "不明" : regTotal + "社（解除をのぞく）"),
+      // クリックは募集メールのリンクだけを数える。フォーム営業や検索から来た登録はクリック0のまま増える
       "2案の比べ（12/16から）：" + ab.join("／"),
+      "登録した工場：" + (regNames.length ? regNames.slice(0, 50).join("、") : "なし"),
       "1日の上限：" + rampCap(conf) + "通" + (conf.brakeTripped ? "（自動ブレーキで停止中：" + (conf.brakeReason || "") + "）" : ""),
       "※クリック数には、メールの安全確認の自動アクセスが混じることがあります",
     ].join("\n");
@@ -2245,7 +2261,7 @@ exports.autoResearch = functions.region(REGION).runWith({ timeoutSeconds: 540, m
     let added = 0;
     for (const area of areas) {
       let cands = [];
-      try { cands = await researchCandidates(area, kind, perRun, existNames); }
+      try { cands = await researchCandidates(area, kind, perRun, existNames, conf.arPaid === true); }
       catch (e) { console.error("autoResearch検索エラー", area, e.message); continue; }
       for (const c of cands) {
         if (existSet.has(norm(c.company))) continue;
@@ -2273,7 +2289,7 @@ exports.autoResearch = functions.region(REGION).runWith({ timeoutSeconds: 540, m
 /* 協力工場の募集（見積もり代行の受け皿）。salesConfig/main.campaign="recruit" のときは、メカノAIアプリの案内を送らず、募集の文面だけを送る。
    ・登録ページのURL(recruitUrl)が無いときは1通も送らない（受け皿が先）
    ・増やし方：最初に送った日(rampStart)から 1週目50通・2週目100通・3週目200通・4週目から400通／日（dripPerDay がそれより小さければ dripPerDay）
-   ・自動ブレーキ：直近7日の送信に対して、SendGridの「届かなかった」が5%を超えた、または迷惑メールの報告が3件以上・0.3%超（200通以上のとき）
+   ・自動ブレーキ：直近7日の送信に対して、Brevoの「届かなかった」が5%を超えた、または迷惑メールの報告が3件以上・0.3%超（200通以上のとき）
      → 自動送信を止めて(brakeTripped)運営に知らせる。解除は営業コンソールのボタンから
    ・FAXは募集用の文面ができるまで送らない（faxSend 側で止める） */
 const RAMP_CAPS = [50, 100, 200, 400];
@@ -2283,36 +2299,53 @@ function rampCap(conf) {
   const w = Math.floor((Date.now() - st) / (7 * 86400000));
   return RAMP_CAPS[Math.min(Math.max(w, 0), RAMP_CAPS.length - 1)];
 }
-// SendGrid の止められたアドレスの数（bounces / blocks / invalid_emails / spam_reports）。読めなければ null
-async function sgSuppressCount(kind, sinceSec) {
-  const key = cfg().sendgrid.key;
+// Brevo の直近7日の「届かなかった」と「迷惑メールの報告」。Brevo 以外のメールも含む（多めに数える側）。読めなければ null
+// 「届かなかった」は募集・営業で送った宛先(sentTo)の分だけ数える。迷惑メールの報告は全体の数のまま（多めに数える側）
+async function brevoBrakeCounts(sentTo) {
+  const key = cfg().sendgrid.brevoKey;
   if (!key) return null;
   try {
-    const r = await fetch("https://api.sendgrid.com/v3/suppression/" + kind + "?start_time=" + sinceSec + "&limit=500", { headers: { Authorization: "Bearer " + key } });
-    if (!r.ok) { console.warn("SendGrid " + kind + " を読めません: " + r.status); return null; }
+    const H = { "api-key": key, "Accept": "application/json" };
+    const r = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=7", { headers: H });
+    if (!r.ok) { console.warn("Brevo の集計を読めません: " + r.status); return null; }
     const j = await r.json();
-    return Array.isArray(j) ? j.length : null;
-  } catch (e) { console.warn("SendGrid " + kind + " を読めません", e.message); return null; }
+    let bounced = 0;
+    // shortcut: 7日で2500件を超える不達は数えきれない。送信が1日400通を超えたら offset で続きを読む
+    for (const ev of ["hardBounces", "blocked", "invalid"]) {
+      const e = await fetch("https://api.brevo.com/v3/smtp/statistics/events?days=7&limit=2500&event=" + ev, { headers: H });
+      if (!e.ok) { console.warn("Brevo の不達を読めません: " + e.status); return null; }
+      bounced += pure.brakeBounces((await e.json()).events, sentTo);
+    }
+    return { bounced: bounced, spam: j.spamReports || 0 };
+  } catch (e) { console.warn("Brevo の集計を読めません", e.message); return null; }
 }
-async function checkBrake(db) {
-  const since = Date.now() - 7 * 86400000;
-  const sentSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("email").get();
-  const sent7 = sentSnap.docs.filter((d) => d.get("email")).length;
-  const sinceSec = Math.floor(since / 1000);
-  const counts = await Promise.all(["bounces", "blocks", "invalid_emails", "spam_reports"].map((k) => sgSuppressCount(k, sinceSec)));
-  const bounced = (counts[0] || 0) + (counts[1] || 0) + (counts[2] || 0), spam = counts[3] || 0;
+async function checkBrake(db, brakeFrom) {
+  // salesConfig/main.brakeFrom より前の送信は数えない。名簿を直す前（公式サイトに無いアドレス）の不達で、直した後の送信まで止めないため（2026-12-10 社長「直した後から数えて戻す」）
+  const since = Math.max(Date.now() - 7 * 86400000, Number(brakeFrom) || 0);
+  const sentSnap = await db.collection("salesOutbound").where("ts", ">=", since).select("email", "kind").get();
+  // info@ に来たメール（迷惑メールを含む）への自動返信は数えない。12/4 の迷惑メールへの返信の不達3件で、募集は3.8%なのに6.7%と数え、12/9 朝に止まるところだった（2026-12-08）
+  const mine = sentSnap.docs.filter((d) => d.get("email") && d.get("kind") !== "auto-reply");
+  const sent7 = mine.length;
+  // 送信は 2026-12-03 から全部 Brevo。SendGrid の鍵は止めたアドレスを読めない（403）ので見ない（2026-12-08）
+  const bv = await brevoBrakeCounts(new Set(mine.map((d) => String(d.get("email")).toLowerCase())));
+  const bounced = bv ? bv.bounced : 0, spam = bv ? bv.spam : 0;
   let reason = "";
   if (sent7 >= 50 && bounced / sent7 > 0.05) reason = "届かなかったメールが" + Math.round(bounced / sent7 * 100) + "%（直近7日 " + bounced + "／" + sent7 + "通）";
   else if (spam >= 3 || (sent7 >= 200 && spam / sent7 > 0.003)) reason = "迷惑メールの報告が" + spam + "件（直近7日 " + sent7 + "通）";
-  return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: counts.some((x) => x != null) };
+  return { reason: reason, sent7: sent7, bounced: bounced, spam: spam, sgOk: !!bv };
 }
+// 12/8 までの募集メールの件名（数えるときだけ使う）
 const RECRUIT_SUBJECT = "【協力工場の募集】修理の見積もり依頼をお届けします（登録無料）";
+// 募集メールの差出人名。アプリ(メカノAI)の案内と分けて、運営元の名前で送る（社長 2026-12-03）
+const RECRUIT_FROM_NAME = "Cablueie";
 const RECRUIT_SIGN = "――――――――――――\n" +
   "ミツカルAI／中江智広\n" +
   "（運営：Cablueie）\n" +
   "〒894-0062 鹿児島県奄美市名瀬有屋町36-2\n" +
   "TEL：080-3692-0101　Mail：cablueie.123@gmail.com\n" +
   "――――――――――――";
+// 募集の件名と本文は lib/pure.js（recruitSubject・recruitBody。2026-12-09 社長が直し案を選んだ）
+
 /* ① 営業メールの自動ドリップ送信(1日数件)。毎朝スケジュール実行。
    salesConfig/main.dripEnabled=true のときだけ、salesLeads(status=見込み・email有)へ
    AI生成のコールドメール(配信停止＋署名つき)を dripPerDay 件送り、状況を「アプローチ中」に更新。 */
@@ -2330,7 +2363,7 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
     if (recruit) {
       if (!conf.rampStart) { conf.rampStart = Date.now(); await db.collection("salesConfig").doc("main").set({ rampStart: conf.rampStart }, { merge: true }); }
       perDay = Math.min(perDay, rampCap(conf));
-      const br = await checkBrake(db);
+      const br = await checkBrake(db, conf.brakeFrom);
       await db.collection("salesConfig").doc("main").set({ brakeLastCheck: Date.now(), brakeSent7: br.sent7, brakeBounced7: br.bounced, brakeSpam7: br.spam, brakeSgOk: br.sgOk }, { merge: true });
       if (br.reason) {
         await db.collection("salesConfig").doc("main").set({ dripEnabled: false, brakeTripped: true, brakeReason: br.reason, brakeAt: Date.now() }, { merge: true });
@@ -2347,11 +2380,11 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
     if (!freeKeys.length) { console.log("drip: Geminiキー未設定"); return null; }
     const latest = await latestModels(freeKeys[0]);
     const models = freeModelList(latest);
-    // 対象候補(見込み・メール有)を古い順に多めに取得(スキップ分の余裕を持たせる)
-    const snap = await db.collection("salesLeads").where("status", "==", "見込み").orderBy("createdAt", "asc").limit(perDay * 4).get();
+    // メール有りの候補だけを読み、見込みを古い順に送る。見込み全部を古い順に読むと、メールの無い候補で件数の上限が埋まり0通になる(2026-12-06/07/14)。
+    // status は読んだあとに絞る（email との組み合わせの索引を作らずに済む）
+    const snap = await db.collection("salesLeads").where("email", ">", "").get();
     let sent = 0;
-    let abSeq = parseInt(conf.recruitAbSeq, 10) || 0;
-    for (const doc of snap.docs) {
+    for (const doc of pure.dripQueue(snap.docs)) {
       if (sent >= perDay) break;
       const l = doc.data(); const email = String(l.email || "").trim().toLowerCase();
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
@@ -2368,14 +2401,10 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
         "・30秒で読める短さ。押し売り・誇張・古い統計の断定はしない。CTAは体験デモ/LPの1つに集約。\n" +
         "・宛名（例：〇〇 御中）から書き出し、前置きの自己説明は最小限に。";
       let body = "";
-      // 登録ページへのリンクは1社ごと（押されたかを数えてから登録ページへ送る）
-      // 2案を送る順に交互に（v=1/2。押された数を案ごとに数える）
-      let rm = null, rv = 0;
-      if (recruit) {
-        rv = (abSeq % 2) + 1;
-        rm = pure.recruitMail(l, "https://" + REGION + "-mecanoai.cloudfunctions.net/rgo?l=" + doc.id + "&v=" + rv, conf.recruitDemandAreas, rv);
-        body = rm.body;
-      }
+      // 登録ページへのリンクは1社ごと（押されたかを数えてから登録ページへ送る）。2026-12-11 社長「替えて」：長い cloudfunctions.net は怪しく見えるので自社のアドレス（go.html が rgo へ送る）
+      // 2026-12-16 2案を送る順に交互に（v=1/2。押された数を案ごとに数える）
+      const rv = recruit ? (abSeq % 2) + 1 : 0;
+      if (recruit) body = pure.recruitBody(l, "https://mechanoai-cablueie.com/go.html?l=" + doc.id + "&v=" + rv, conf.recruitDemandAreas, rv);
       else {
         try { const r = await callGeminiModels(freeKeys[0], models, [{ text: prompt }], "flash", false, 2048); if (!r.failed) body = (r.text || "").trim(); }
         catch (e) { console.error("drip生成エラー", e); }
@@ -2384,11 +2413,11 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
       const unsubUrl = "https://" + REGION + "-mecanoai.cloudfunctions.net/unsub?e=" + encodeURIComponent(email);
       const optout = "――――――――――――\n本メールは、貴社が公開されている連絡先へ" + (recruit ? "見積もり依頼をお届けする協力工場の募集" : "整備業向けツール") + "のご案内としてお送りしています。\n今後の配信を希望されない場合は本メールに「配信停止」とご返信いただくか、次のリンクからお手続きください（以後お送りしません）。\n配信停止：" + unsubUrl;
       const text = body + "\n\n" + optout + "\n\n" + (recruit ? RECRUIT_SIGN : MAIL_SIGN);
-      const subject = recruit ? rm.subject : "整備現場の“調べ物”を減らすツールのご案内（メカノAI）";
-      const ok = await sendMail(email, subject, text, replyAddr());
+      const subject = recruit ? pure.recruitSubject(l, conf.recruitDemandAreas, rv) : "整備現場の“調べ物”を減らすツールのご案内（メカノAI）";
+      const ok = await sendMail(email, subject, text, replyAddr(), recruit ? RECRUIT_FROM_NAME : "");
       if (ok) {
         await doc.ref.set({ status: "アプローチ中", approachedAt: Date.now(), updatedAt: Date.now() }, { merge: true });
-        await db.collection("salesOutbound").add(Object.assign({ leadId: doc.id, company: l.company || "", email: email, subject: subject, body: text, ts: Date.now() }, recruit ? { recruitV: rv } : {}));
+        await db.collection("salesOutbound").add({ leadId: doc.id, company: l.company || "", email: email, subject: subject, body: text, ts: Date.now(), ...(recruit ? { campaign: "recruit", recruitV: rv } : {}) });
         sent++;
         if (recruit) abSeq++;
       }
@@ -2441,6 +2470,7 @@ exports.faxSend = functions.region(REGION).runWith({ timeoutSeconds: 300, memory
     const models = freeModelList(latest);
     const snap = await db.collection("salesLeads").where("status", "==", "見込み").orderBy("createdAt", "asc").limit(perDay * 6).get();
     let sent = 0;
+    let abSeq = parseInt(conf.recruitAbSeq, 10) || 0;
     for (const doc of snap.docs) {
       if (sent >= perDay) break;
       const l = doc.data();
@@ -2662,34 +2692,36 @@ const PRODUCT_KB = `【製品】メカノAI（MECHANO-AI）— 自動車・ト�
 【アプリURL】https://mechanoai-cablueie.com/ ← これは"アプリ本体"のURL（体験・紹介用）。★お問い合わせ先ではない。
 【重要】このURLを文面に載せるときは「アプリ体験・詳細はこちら」等と書く。絶対に「お問い合わせ先」「連絡先」として書かない。
 問い合わせ・申込みの宛先は、営業担当自身の署名欄（[会社名/担当者名/電話/メール]のプレースホルダ）を使うこと。
-【主な機能】※先頭の「故障診断の一括検索」＋「修理手順の提示」がメカノAI最大の売り。営業では必ずこの2つを主役に据える。
+【主な機能】※「故障診断の一括検索」＋「車検証を読むだけで出る諸元」がメカノAIの主役。続けて「次回への申し送り」と工場内の共有。
+★修理タブ(修理手順の提示)・整備カルテ・メカ君に教える(現場の知見の登録) は2026-12-05から画面に出していないので、営業文には書かない。
 ・★故障診断の一括検索（最大の売り）: 故障コード(DTC)や「エンジンがかからない/警告灯が点いた」等の症状を入力するだけで、考えられる原因・点検すべき箇所・対処法をAIが一括で提示。これまで整備書・過去事例・ネットを何本も横断して調べていた"原因の切り分け"が、一度の検索でまとまって出る。裏取り検索にも対応。若手やベテラン不在時でも診断の当たりを素早くつけられる（＝人手不足・若手育成にも直結）。
-・★修理手順の提示（もう一つの主役）: 原因の特定で終わらず、その先の"どう直すか"＝作業手順・交換部品・注意点・締付トルク等の実作業ステップまでAIが提示。診断→修理までを一気通貫でサポートするので、経験の浅いスタッフでも段取りに迷わず作業に入れる。手順は自社のやり方に直して保存でき、使うほど自社標準の手順書として蓄積する。
-・★現場の知見をAIに覚えさせる(技術継承): 整備士が気づいたこと・自社の直し方を、文字/音声/写真/動画でその場で登録。AIが対象車両と突き合わせ「この車両だけ/同じ型式・車種/全車共通」を判断して整理し、以後の診断・修理の回答に反映する。使うほど"その工場の経験"が貯まり、ベテランの勘が形として残って若手がすぐ使える。店舗内は全端末で共有。
+・★点検の手引き（診断の続き）: 原因候補ごとに『点検手引書』を開くと、どこを・どう確かめるかを順番に示す。可能性の高い順・理由・切り分け方・改善の見込みつきなので、経験の浅いスタッフでも当たりをつけて点検に入れる。
+・★次回への申し送り(引き継ぎ漏れを防ぐ): 次に気をつけること(例: 次回車検時にブレーキホース交換)を書いておくと、次にその車を読み込んだ人の画面の一番上に必ず出る。対応済みにするまで消えない。店舗内は全端末で共有するので、担当者が替わっても伝わる。
 ・車検証をQR/カメラでスキャン → 車両情報を即取得(車両カードに車名・型式・車台番号・原動機型式などを表示)
 ・メンテナンス諸元(締付トルク・オイル粘度/量・各種容量)をAIが即表示
-・整備カルテ(作業記録・写真・担当者管理。カルテは担当者のみ編集可)
+・点検日・満了の管理(次回の定期点検日を記録。車両の一覧で「満了が近い」「点検が近い」「申し送りあり」を絞り込める)
+・FAINESへすぐ移動(FAINES(日整連の整備情報システム)をご契約の工場は、車両の画面から該当ページへ移動できる。★別途FAINESの会員契約が必要。FAINESの中身がメカノAIに入っているわけではないので、そう書かない)
 ・法人向けクラウド同期(店舗内で車両DB・記録を共有。席指名・端末管理)
-・入庫管理ボード(車検証スキャン時に「車検/点検/修理/事故」の入庫区分を選ぶだけで色分けボードに自動表示。費用回収=未回収/回収済/自社立替やコメントも記録。事務は"入庫管理だけの専用モード"で使え、新規入庫は音とポップで全端末に通知・自動同期。事務と工場の連携がスムーズに)
+・入庫管理ボード(車検証スキャン時に「車検/定期点検/一般修理/板金」の入庫区分を選ぶだけで色分けボードに自動表示。費用回収=未回収/回収済/自社立替やコメントも記録。事務は"入庫管理だけの専用モード"で使え、新規入庫は音とポップで全端末に通知・自動同期。事務と工場の連携がスムーズに)
 ・入出庫カレンダー(社内共有。入庫/出庫の実績と入庫予定/出庫予定を月カレンダーで一覧。会社メンバー全員が閲覧可)。★集金の自動記録＋通知: 入庫車両の申し送りコメントに「◯日集金」等と書くだけで、AIが集金日を判別してカレンダーに💰集金予定を自動登録。「キャンセル」「集金済み」等と書けば予定を自動で取り消し。さらに集金日当日、指定した担当メンバー(管理者がメンバー管理で選ぶ)だけにプッシュ通知(午後→13時/午前→9時/時刻明記→その時刻/記載なし→9時)。未回収代金の集金忘れを防ぐ。
 ・申し送りコメント(入庫車両ごとにコメントを残すと全端末に通知。未読は小さな赤丸で表示)
 【料金(法人)】3プラン。①NA: 月¥7,980/年¥86,000(AI検索なし)。②ターボ: 月¥12,800/年¥138,000(月500回検索)。③ツインターボ: 月¥19,800/年¥198,000(検索無制限・指名3席、4席目〜+¥3,000/月)。端末追加も可。年額は約2か月分お得。
 【無料トライアル】法人はご契約から7日間無料。期間中は自社の実データで全機能を試せ、初回請求は8日目から。カード登録なしでも開始できる（クロージングの後押しに使える強力な材料）。
 【プラン変更と日割り精算(よくある質問)】設定タブ→プランを変更する、で NA↔ターボ↔ツインターボ をいつでも変更できる。★変更しても契約は1本のまま(新規契約が二重に増えない)。①無料トライアル中(契約7日以内)に変えた場合＝まだ¥0なので請求は起きず、トライアル終了後は"変更後プラン"の料金で初回請求。②有料期間に入ってから変えた場合＝Stripeが「元プランの残り日数分」と「新プランの残り日数分」を日割りで自動計算し、その差額を次回の請求書にまとめて計上(その場で即請求されるわけではない)。アップグレード(例:NA→ターボ)は差額が加算、ダウングレード(例:ツインターボ→NA)は使わなかった分がクレジット(次回請求から自動で差し引き)になる。支払い間隔(月額↔年額)の変更も同じく日割りで次回請求に反映。
 【支払い方法(よくある質問)】お支払いは請求書リンクから、カード払い（分割払い可）または銀行振込に対応。コンビニ払い・PayPayは現在準備中(未対応)。請求書は各サイクルで自動的に契約者のメールへ送付され、メール内のリンク(請求書ページ)から支払える。★銀行振込の場合＝請求書ページを開くと専用の振込先口座(Stripeが発行する仮想口座)と振込金額が表示され、そこへ振り込むと自動で入金照合・支払い完了になる(手作業の消込は不要)。カード払いの人も同じ請求書ページでその場でカード入力して支払える。支払い期限は請求書発行から14日。無料トライアル中(最初の7日)は¥0のため請求書は送られず、8日目の初回請求から送付が始まる。
-【決済・セキュリティ(よくある質問・安心材料)】決済処理は世界標準の決済会社Stripe(ストライプ)が行い、通信は暗号化(SSL/TLS)される。★カード番号や振込情報はStripe側で厳重に管理され、メカノAI(当社)のサーバーやアプリにカード番号が保存されることは一切ない(Stripeは国際的なカード業界セキュリティ基準PCI DSSに準拠)。請求書や振込先口座は必ず正規のStripeドメイン(buy.stripe.com / 請求書URL)で表示されるので、そこ以外で口座やカードを入力しないよう案内してよい。整備データ(車両情報・カルテ等)は決済情報とは別に管理され、決済で外部に渡ることはない。特定商取引法に基づく表記・プライバシーポリシーも公開済み(https://mechanoai-cablueie.com/tokushoho.html ／ /privacy.html)。
+【決済・セキュリティ(よくある質問・安心材料)】決済処理は世界標準の決済会社Stripe(ストライプ)が行い、通信は暗号化(SSL/TLS)される。★カード番号や振込情報はStripe側で厳重に管理され、メカノAI(当社)のサーバーやアプリにカード番号が保存されることは一切ない(Stripeは国際的なカード業界セキュリティ基準PCI DSSに準拠)。請求書や振込先口座は必ず正規のStripeドメイン(buy.stripe.com / 請求書URL)で表示されるので、そこ以外で口座やカードを入力しないよう案内してよい。整備データ(車両情報・申し送り等)は決済情報とは別に管理され、決済で外部に渡ることはない。特定商取引法に基づく表記・プライバシーポリシーも公開済み(https://mechanoai-cablueie.com/tokushoho.html ／ /privacy.html)。
 【解約(よくある質問)】設定タブ→プランを変更する→「解約する」からいつでも解約可。解約後も、契約済み期間の満了までは利用できる。
-【体験デモ】ログイン不要で操作を体験できる無料デモがある → https://mechanoai-cablueie.com/?demo=1 （サンプルの軽バン=ダイハツ ハイゼットカーゴで、車両情報→メンテ諸元→故障診断→修理→整備カルテ→入庫状況 を7ステップのガイド付きで実際に触れる。診断は『P0401』で原因候補(可能性の高い順・理由・切り分け・改善の見込み)と点検手引書、修理は『ブレーキパッド交換』で部品・手順・締付トルクのサンプルが出る。デモのAIは固定のサンプル回答で、この2つ以外の入力には案内文が返る。最後の画面から法人向けの詳細(biz.html)へ進める）。営業文では「まず無料で触ってみてください」と案内可。
+【体験デモ】ログイン不要で操作を体験できる無料デモがある → https://mechanoai-cablueie.com/?demo=1 （サンプルの軽バン=ダイハツ ハイゼットカーゴで、車両情報→メンテ諸元→故障診断→申し送り を6ステップのガイド付きで実際に触れる。診断は『P0401』で原因候補(可能性の高い順・理由・切り分け・改善の見込み)と点検手引書のサンプルが出る。デモのAIは固定のサンプル回答で、それ以外の入力には案内文が返る。最後の画面から『個人で使う（7日間無料）』=Pocketの無料登録、『会社で導入する』=法人向けの詳細(biz.html)へ進める）。営業文では「まず無料で触ってみてください」と案内可。
 【お申し込み専用フォーム】1分で申し込める短いフォーム → https://mechanoai-cablueie.com/apply.html 。★メールで「申し込む・話を進めたい」相手にはLPではなくこのフォームへ誘導する（本文で説明済みなので、行動導線はフォームに集約）。?plan=turbo 等でプラン事前選択も可。
 【申込→アカウント自動発行(重要・最新仕様)】申込フォーム(apply.html)や問い合わせで「契約手続きを進めたい(contract)」を送ると、テナント＋7日間トライアル＋ログインID・初期パスワードがその場で自動発行され、申込者へ自動返信メール(ログインID・初期パスワード・店舗コード・アプリQR・導入ガイド入り)が即時届く。運営の手作業はゼロ。※安全のため、既に登録済みのメールアドレスは自動発行せず既存ログインを保護する（その場合は受付のみ返信）。営業では「お申し込み後すぐにIDとパスワードが自動で届き、その日から使えます」と案内してよい。
 【整備メモ(無料の公開ページ)】ログイン不要で読める点検メモ集 → https://mechanoai-cablueie.com/guide/ 。点検の手引き16・症状別31・故障コード別65の計112ページ。例: DPF/DPD/DPR点検 → https://mechanoai-cablueie.com/guide/tebiki/dpf.html ／ 尿素SCR系統点検 → https://mechanoai-cablueie.com/guide/tebiki/scr.html ／ エアブレーキ系統点検(大型) → https://mechanoai-cablueie.com/guide/tebiki/air-brake.html 。★使い方: 相手の業種や関心に合うページを1つだけ「現場で使える参考資料」として添えると、売り込みでなく役立つ情報として読まれやすい(運送会社・大型車を扱う工場には大型車系のページ)。各ページ末尾からデモや申込に進める。内容は参考情報で、数値・手順は整備要領書で確認する旨はページにも明記してある。誇張して「これだけで直せる」等とは書かない。
 【法人向けLP】機能・料金・導入の流れ・FAQをまとめたページ → https://mechanoai-cablueie.com/biz.html （じっくり検討したい人向けの詳細ページ。まだ迷っている相手のみ案内）。
 【サービス紹介資料】そのまま送れる資料ページ（印刷・PDF化も可）→ https://mechanoai-cablueie.com/shiryou.html 。★「資料請求」への返信では、この資料リンクを必ず案内する（相手はここで機能・料金・会社概要をまとめて確認できる）。
 【MECHANO-AI Pocket（個人向け）】提供中。基本無料・7日間無料→月¥500。Web版(ブラウザ)で提供中。ログイン画面の「Pocket ＞ 7日間無料ではじめる」でメール入力→Pocket専用ID・初期パスワードを自動発行・自動返信。スマホのブラウザからそのまま使え、ホーム画面に追加すればアプリのように起動できる。※App Store/Google Playのストア版は現在準備中のため、案内には出さない。※法人向けは「MECHANO-AI Works」。
-【育てるコンセプト（重要な価値・差別化）】メカノAIのAI回答（諸元・トルク値など）は"参考値"。もし違っていても、その場で正しい値に訂正して保存でき、次回からは自社の正しい値が上書き表示される。作業中にカルテを更新すれば、その値が自動で反映・保存され二度手間がない。つまり使うほど"自社仕様の正しい知識"が蓄積し、メカ君が"もう一人の従業員"のように育つ。直した知識は社内で共有され、若手や外国人スタッフも同じ正解に到達できる。営業では『人手不足の解消・若手/外国人の育成』に加えて、この"メカ君も一緒に育つ／使うほど自社だけの資産になる"を前向きな価値として伝える。同時に「AIは参考値、最終確認は整備書で」という誠実な姿勢も必ず併記する。
+【育てるコンセプト（重要な価値・差別化）】メカノAIのAI回答（諸元・トルク値など）は"参考値"。もし違っていても、その場で正しい値に訂正して保存でき、次回からは自社の正しい値が上書き表示される。つまり使うほど"自社仕様の正しい数値"が蓄積する。直した数値は社内で共有され、若手や外国人スタッフも同じ正解に到達できる。営業では『人手不足の解消・若手/外国人の育成』に加えて、この"使うほど自社だけの資産になる"を前向きな価値として伝える。同時に「AIは参考値、最終確認は整備書で」という誠実な姿勢も必ず併記する。
 【多言語対応】画面は日本語・英語に対応。外国人スタッフや技能実習生でも使え、人手不足の現場で戦力化しやすい（人手不足の訴求と直結する強み）。
 【安心材料】特定商取引法に基づく表記・プライバシーポリシーを公開済み。訪問営業や電話勧誘はしない方針（問い合わせは相手が選んだ手段のみ）。
-【強み】故障診断の一括検索で"原因の切り分け"が一発、さらに"どう直すか"の修理手順まで提示。診断→修理を一気通貫。現場の紙作業・調べ物を削減。車検証から一気通貫。最新Geminiで高精度。整備士目線のUI。`;
+【強み】車検証を読むだけで諸元が出て、故障診断の一括検索で"原因の切り分け"が一発。気づいたことは申し送りで次の人へ必ず伝わる。現場の紙作業・調べ物を削減。最新Geminiで高精度。整備士目線のUI。`;
 
 // 時事ネタ(営業トークのフック)。使えるものだけ自然に織り込ませる。誇張・古い断定はしない。
 const NEWS_KB = `【営業に使える時事の背景(2026年時点)】
@@ -2727,7 +2759,7 @@ TEL：080-3692-0101　Mail：cablueie.123@gmail.com
 const POCKET_KB = `【製品】MECHANO-AI Pocket — 整備士“個人”向けのアプリ（Web版・スマホ対応。ブラウザで使え、ホーム画面に追加すればアプリのように起動）。メカノAIの個人版。★App Store/Google Playのストア版は現在準備中で未提供のため、営業文では「ストアで検索/ダウンロード」とは書かない。
 【提供元】Cablueie（読み: カブリエ）。
 【ターゲット】整備工場勤務の整備士個人、若手/見習い、副業・出張整備、趣味で整備する人など“ひとりで使う”人。会社契約ではなく個人が自分のスマホで使う。
-【できること】車検証スキャン→車両情報取得／メンテナンス諸元(締付トルク・オイル粘度/量・各種容量)を即表示／AI故障診断・修理サポート／整備カルテ(端末内に保存)／自分の気づき・経験をAIに覚えさせて次の診断・修理に効かせる「メカ君に教える」／日本語・英語。
+【できること】車検証スキャン→車両情報取得／メンテナンス諸元(締付トルク・オイル粘度/量・各種容量)を即表示／AI故障診断(ダイアグコードや症状から原因を可能性の高い順に。理由・切り分け方・点検の手引きつき)／次回への申し送り(気づいたことを書いておくと、次にその車を読み込んだときに必ず表示。端末内に保存)／日本語・英語。★修理タブ(修理のやり方)・整備カルテ・メカ君に教える は2026-12-05から画面に出していないので、営業文には書かない。
 【データ】記録は端末内のみに保存し外部に送らない。プライバシーに安心。
 【AI(重要)】AIはユーザー自身のGoogle無料APIキーで動く（クレジットカード登録不要・通常利用なら無料枠に収まる）。設定タブの案内どおり取得して貼り付けるだけ。
 【料金】ダウンロード無料。最初の7日間は全機能無料。8日目以降は月額¥500。いつでも解約可。
@@ -2736,9 +2768,10 @@ const POCKET_KB = `【製品】MECHANO-AI Pocket — 整備士“個人”向け
 【ID/パス自動発行・自動返信(重要)】Web版の申込は運営の手作業ゼロで即時発行・即時メール返信。※発行されるIDは個人版(Pocket)専用で、法人版(Works)ではログインできない。既に登録済みのメールは保護のため自動発行せず、既存ID/パスでのログイン案内を返す。
 【登録の直通リンク】https://mechanoai-cablueie.com/?pocket=start を開くと、Pocketの無料登録フォーム(メールアドレス入力)がそのまま出る。SNS投稿・紹介文・返信メールで「ここから7日間無料で始められます」と案内するときは、このリンクを使ってよい。
 【整備メモ(無料の公開ページ)】ログイン不要で読める点検メモ集 → https://mechanoai-cablueie.com/guide/ （点検の手引き16・症状別31・故障コード別65）。各ページ末尾の「個人で使う（7日間無料）」からPocketの無料登録に進める。SNS投稿や紹介文で「現場で使える無料の点検メモ」として紹介してよい。内容は参考情報で、最終確認は整備要領書で、という姿勢は保つ。
-【デモについての注意(混同防止)】登録不要のデモ(?demo=1)は法人版Worksの画面で動く。ガイドの最後(STEP7)に出る入庫状況・入出庫カレンダーはWorksだけの機能で、Pocketには無い。Pocketで使えるのは スキャン・メンテ諸元・AI故障診断・修理サポート・整備カルテ。デモの最後の画面の「個人で使う（7日間無料）」からPocketの無料登録に進める。
-【体験デモ】登録不要: https://mechanoai-cablueie.com/?demo=1 ／ よくある質問: https://mechanoai-cablueie.com/faq.html?v=personal ／ ご案内資料(サービス詳細・料金・始め方): https://mechanoai-cablueie.com/haifu-personal.html 。★『サービス詳細・資料はこちら』の類はこのPocketご案内資料を使う。法人LP(biz.html)は個人向けでは使わない。
-【核メッセージ（訴求の中心・重要）】価値は複数あり、特定の機能に偏らせない。次を"横並びの主役"として扱う: ①AI故障診断(症状の問診やダイアグコードDTCから原因を切り分け) ②修理のやり方(部品の外し方・交換手順・必要な工具SST・締付トルク・所要時間) ③メンテナンス諸元の即表示(締付トルク・オイル粘度/量など) ④整備カルテ(端末内保存) ⑤日本語/英語対応。共通の芯は「ベテランに聞けなくても、一人で作業を前に進められる」。文面ごとにテーマに合う切り口を選び、毎回トルク/オイルの話に偏らないこと(診断・修理のやり方も同等に前面に出す)。ワンコイン(¥500/月)で全機能、まずは7日間無料。
+【デモについての注意(混同防止)】登録不要のデモ(?demo=1)は個人版Pocketとして動く。入庫状況・入出庫カレンダー・社内共有はWorksだけの機能なので、デモには出ない。Pocketで使えるのは スキャン・メンテ諸元・故障診断・申し送り。デモの最後の画面の「個人で使う（7日間無料）」からPocketの無料登録に進める。
+【個人版LP】できること・料金・始め方・よくある質問をまとめたページ → https://mechanoai-cablueie.com/pocket.html 。『サービス詳細はこちら』と案内するときはこのリンクを使う。
+【体験デモ】登録不要: https://mechanoai-cablueie.com/?demo=1 ／ よくある質問: https://mechanoai-cablueie.com/faq.html?v=personal ／ ご案内資料(サービス詳細・料金・始め方): https://mechanoai-cablueie.com/haifu-personal.html 。★印刷して渡す資料・PDFがほしい相手にはこのPocketご案内資料を使う。法人LP(biz.html)は個人向けでは使わない。
+【核メッセージ（訴求の中心・重要）】価値は複数あり、特定の機能に偏らせない。次を"横並びの主役"として扱う: ①AI故障診断(症状の問診やダイアグコードDTCから原因を切り分け) ②メンテナンス諸元の即表示(締付トルク・オイル粘度/量など) ③次回への申し送り(気づいたことを残すと、次にその車を読み込んだときに必ず出る。端末内保存) ④日本語/英語対応。共通の芯は「ベテランに聞けなくても、一人で作業を前に進められる」。文面ごとにテーマに合う切り口を選び、毎回トルク/オイルの話に偏らないこと(診断も同等に前面に出す)。ワンコイン(¥500/月)で全機能、まずは7日間無料。
 【法人版との違い】店舗内クラウド共有・入庫管理ボード(入庫区分の選択)・入出庫カレンダー・メンバー/端末管理・プラン課金は法人向け「MECHANO-AI Works」の機能。Pocketではスキャンしても入庫区分は聞かれない。Pocketは個人1台・端末内で完結。`;
 
 // Pocket(個人向け)文面のルール。SIGNATURE(法人署名)やコールドメール法規則の代わりに使う。
@@ -3029,9 +3062,29 @@ async function genOmniVideo({ prompt, previousId, aspectRatio, resolution }) {
   return { dataUrl: "data:video/mp4;base64," + base64, interactionId: j.id || "" };
 }
 
+// メールは、出典ページか同じサイト（トップ・問い合わせ・会社概要など、全部で6ページまで）に載っているときだけ使う。
+// 12/3〜12/9 の募集で届かなかった6通のうち5通は公式サイトに載っていないアドレスだった。載っていた37通で届かなかったのは1通（2026-12-09 社長「止めて名簿を直す」）
+async function emailOnSite(email, src) {
+  const seen = new Set(), queue = [src, new URL(src).origin + "/"];
+  let pages = 0;
+  while (queue.length && pages < 6) {
+    const u = queue.shift();
+    if (seen.has(u)) continue;
+    seen.add(u);
+    let html = "";
+    try { const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0" } }); if (r.ok) html = await r.text(); } catch (e) { continue; }
+    pages++;
+    if (pure.emailOnPage(html, email)) return true;
+    if (pages <= 2) pure.contactLinks(html, u).slice(0, 4).forEach((l) => queue.push(l));
+  }
+  return false;
+}
+
 // 店舗リサーチの中核(公開情報のみ・検索グラウンディング)。手動アクションと自動スケジュールで共用。
 // 返り値: {company,area,kind,phone,fax,email,formUrl,source,note} の配列(店名と出典URL必須・捏造は除外)。
-async function researchCandidates(area, kind, count, excludeNames) {
+/* allowPaid: 無料キーの検索が全部だめ(2026-12 時点、無料枠の検索グラウンディングは全キー 429)のときだけ、
+   有料キーで1回だけ検索する。salesConfig/main.arPaid === true のときだけ true にする(既定は使わない)。 */
+async function researchCandidates(area, kind, count, excludeNames, allowPaid) {
   area = String(area || "").trim().slice(0, 80);
   kind = String(kind || "整備工場").trim().slice(0, 40);
   count = Math.min(Math.max(parseInt(count, 10) || 10, 1), 20);
@@ -3067,13 +3120,15 @@ ${excludeBlock}
     const start = Math.floor(Math.random() * freeKeys.length);
     for (let i = 0; i < freeKeys.length; i++) { rout = await callGeminiModels(freeKeys[(start + i) % freeKeys.length], models, rparts, "flash", true, 8192); if (!rout.failed) break; }
   }
-  if (rout.failed) throw new Error("AIが混みあっています。");
+  const paidKey = cfg().geminiPaid && cfg().geminiPaid.key;
+  if (rout.failed && allowPaid && paidKey) rout = await callGeminiModels(paidKey, models, rparts, "flash", true, 8192);
+  if (rout.failed) throw new Error(rout.quota ? "無料の検索の枠がありません（有料の検索を使う設定が切）。" : "AIが混みあっています。");
   let rtext = String(rout.text || "").trim();
   let arr = [];
   try { const m = rtext.match(/\[[\s\S]*\]/); arr = JSON.parse(m ? m[0] : rtext); } catch (e) { arr = []; }
   if (!Array.isArray(arr)) arr = [];
   const isUrl = (s) => /^https?:\/\//i.test(String(s || ""));
-  return arr.map((x) => ({
+  const list = arr.map((x) => ({
     company: String(x.company || "").slice(0, 200),
     area: String(x.area || "").slice(0, 200),
     address: String(x.address || "").slice(0, 300),
@@ -3085,6 +3140,14 @@ ${excludeBlock}
     source: isUrl(x.source) ? String(x.source).slice(0, 400) : "",
     note: String(x.note || "").slice(0, 500),
   })).filter((x) => x.company && x.source && !exSet.has(rnorm(x.company))).slice(0, count);
+  // AIが書いたメールは公式サイトで確かめてから使う。見つからなければ外す（メールしか連絡手段のない候補は autoResearch で入らなくなる）
+  await Promise.all(list.filter((x) => x.email).map(async (x) => {
+    let ok = false;
+    try { ok = await emailOnSite(x.email, x.source); } catch (e) { console.warn("メールの確認に失敗", x.source, e.message); }
+    x.note = (x.note ? x.note + "\n" : "") + (ok ? "メールは公式サイトで確認済み" : "メールは公式サイトで見つからず外した（" + x.email + "）");
+    if (!ok) x.email = "";
+  }));
+  return list;
 }
 
 exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).region(REGION).https.onRequest(async (req, res) => {
@@ -3127,13 +3190,19 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
   }
 
   // ---- 自動送信(ドリップ)の設定 ----
+  // ---- 登録した協力工場の一覧（kojo.html → mitsumori 関数が mitsumoriShops に保存）。2026-12-04 社長「確認して、なければ作って」 ----
+  if (action === "listShops") {
+    const snap = await db.collection("mitsumoriShops").orderBy("registeredAt", "desc").limit(300).get();
+    return res.json({ shops: snap.docs.map((d) => { const s = d.data(); return { id: d.id, name: s.name || "", registeredAt: s.registeredAt || "", src: s.src || "", ref: s.ref || "", cancelled: !!s.cancelled }; }) });
+  }
+
   if (action === "getConfig") {
     const c = (await db.collection("salesConfig").doc("main").get()).data() || {};
     const sgReady = !!(cfg().sendgrid.key && cfg().sendgrid.from);
     return res.json({
       config: {
         dripEnabled: !!c.dripEnabled, dripPerDay: c.dripPerDay || 3,
-        arEnabled: !!c.arEnabled, arAreas: c.arAreas || "", arKind: c.arKind || "整備工場", arPerRun: c.arPerRun || 10,
+        arEnabled: !!c.arEnabled, arPaid: c.arPaid === true, arAreas: c.arAreas || "", arKind: c.arKind || "整備工場", arPerRun: c.arPerRun || 10,
         arLastRun: c.arLastRun || 0, arLastAdded: typeof c.arLastAdded === "number" ? c.arLastAdded : null,
         faxEnabled: !!c.faxEnabled, faxPerDay: c.faxPerDay || 3, faxToAddr: c.faxToAddr || "",
         faxLastRun: c.faxLastRun || 0, faxLastSent: typeof c.faxLastSent === "number" ? c.faxLastSent : null,
@@ -3155,6 +3224,7 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
     if ("recruitUrl" in c) { const u = String(c.recruitUrl || "").trim().slice(0, 300); patch.recruitUrl = /^https:\/\/[^\s"<>]+$/.test(u) ? u : ""; }
     if (c.brakeReset) { patch.brakeTripped = false; patch.brakeReason = ""; }
     if ("arEnabled" in c) patch.arEnabled = !!c.arEnabled;
+    if ("arPaid" in c) patch.arPaid = !!c.arPaid;   // 無料の検索が全部だめな日だけ、有料キーで1地域1回探す（2026-12-04 社長「使う」）
     if ("arAreas" in c) patch.arAreas = String(c.arAreas || "").slice(0, 6000);
     if ("arAreasPerDay" in c) patch.arAreasPerDay = Math.min(Math.max(parseInt(c.arAreasPerDay, 10) || 3, 1), 10);
     if ("arKind" in c) patch.arKind = String(c.arKind || "整備工場").slice(0, 40);
@@ -3281,7 +3351,8 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
   if (action === "research") {
     if (!String(data.area || "").trim()) return res.status(400).json({ error: "地域(都道府県・市区町村など)を入力してください。" });
     try {
-      const candidates = await researchCandidates(data.area, data.kind, data.count, data.exclude);
+      const sc = (await db.collection("salesConfig").doc("main").get()).data() || {};
+      const candidates = await researchCandidates(data.area, data.kind, data.count, data.exclude, sc.arPaid === true);
       return res.json({ candidates: candidates, found: candidates.length });
     } catch (e) { return res.status(503).json({ error: e.message || "リサーチに失敗しました。" }); }
   }
@@ -3300,12 +3371,12 @@ exports.salesRoom = functions.runWith({ timeoutSeconds: 480, memory: "1GB" }).re
     ? "行動導線ルール: 個人向けなので、会社署名や法人の申込フォームは付けない。案内は『https://mechanoai-cablueie.com/ を開き、ログイン画面の Pocket＞7日間無料ではじめる でメール入力→ID・パスが自動で届く』『まず7日間無料・以降 月¥500』を用いる。スマホはブラウザで開いてホーム画面に追加すればアプリのように使える、と添えてよい。★App Store/Google Playのストア版は現在準備中で未提供のため『ストアで検索/ダウンロード』とは絶対に書かない。"
     : "署名ルール: メール・DM・手紙を作る時は、末尾に必ず上記SIGNATUREの実データ署名（メカノAI／Cablueie（カブリエ）／担当:中江／TEL:080-3692-0101／Mail:cablueie.123@gmail.com／URL）をそのまま入れる。[会社名][担当者名][電話番号][メールアドレス] のようなプレースホルダは絶対に使わない。";
   const angleRule = product === "pocket"
-    ? "訴求の主軸: 個人の整備士に向けて、特定の機能に偏らせない。次を横並びの価値として扱う——①AI故障診断(症状の問診・ダイアグコードDTCから原因の切り分け) ②修理のやり方(部品の外し方・交換手順・工具SST・締付トルク・所要時間) ③メンテナンス諸元の即表示(締付トルク・オイル粘度/量など) ④整備カルテ ⑤日本語/英語。共通の芯は『ベテランに聞けなくても一人で作業を前に進められる』。その文面/投稿のテーマに合う切り口を選び、毎回トルク・オイルの話に偏らせない(診断・修理のやり方も同等に主役として扱う)。ワンコイン(¥500/月)・7日間無料・自分の無料APIキー(クレカ不要)も添える。誇張はしない。"
-    : "訴求の主軸: 特に別の指定がない限り、まず『故障診断の一括検索』＋『修理手順の提示』の2つをメカノAI最大の売りとして前面に出す（DTCや症状を入れるだけで原因・点検箇所・対処を一度にまとめて提示し、さらに『どう直すか』の作業手順・交換部品・注意点・締付トルクまで出る＝診断から修理まで一気通貫）。その上で、これが『整備士の人手不足の解消』と『若手を即戦力化できる（ベテラン不在でも診断の当たりをつけて手順に迷わず作業に入れる）』にどう効くかへ着地させる。冒頭で現場の課題（診断・調べ物の負担）に触れ、解決策としてこの『診断→修理の一括サポート』を提示する流れにする。諸元・トルクの即表示はあくまで補助的な強みとして添える程度に留め、主役は故障診断一括検索と修理手順。ただし誇張や虚偽は書かない。";
+    ? "訴求の主軸: 個人の整備士に向けて、特定の機能に偏らせない。次を横並びの価値として扱う——①AI故障診断(症状の問診・ダイアグコードDTCから原因の切り分け) ②メンテナンス諸元の即表示(締付トルク・オイル粘度/量など) ③次回への申し送り ④日本語/英語。修理のやり方・整備カルテは今は画面に出していないので書かない。共通の芯は『ベテランに聞けなくても一人で作業を前に進められる』。その文面/投稿のテーマに合う切り口を選び、毎回トルク・オイルの話に偏らせない(診断も同等に主役として扱う)。ワンコイン(¥500/月)・7日間無料・自分の無料APIキー(クレカ不要)も添える。誇張はしない。"
+    : "訴求の主軸: 特に別の指定がない限り、まず『故障診断の一括検索』＋『車検証を読むだけで出る諸元』の2つをメカノAIの主役として前面に出す（DTCや症状を入れるだけで、考えられる原因を可能性の高い順に、理由・切り分け方・点検の手引きつきで提示。オイル量・締付トルクなどは車検証を読むだけで表示）。その上で、これが『整備士の人手不足の解消』と『若手を即戦力化できる（ベテラン不在でも診断の当たりをつけて点検に入れる）』にどう効くかへ着地させる。冒頭で現場の課題（診断・調べ物の負担）に触れ、解決策としてこの2つを提示する流れにする。『次回への申し送り』と工場内の共有(入庫管理ボード・カレンダー)は、相手に合うものを1つ添える。修理手順の提示・整備カルテ・メカ君に教える は今は画面に出していないので書かない。誇張や虚偽は書かない。";
   // ★製品(Works/Pocket)の機能・概念を絶対に混同させないための最重要ガード。混在はトラブルの元。
   const mixRule = product === "pocket"
     ? "★製品混同の絶対禁止(最重要): 今回はPocket(個人向け)。Pocketは『整備士ひとりが自分のスマホ1台・端末内で完結して使う』アプリ。したがって『社内共有／チーム共有／店舗共有／複数人・複数端末での共有』『入庫管理ボード』『メンバー管理・端末管理』『会社契約・代表管理者』『プラン(NA/ターボ/ツインターボ)』などは一切ない —— これらは全て法人版Works専用の機能。これらの語・概念を文章に絶対に入れない。データは端末内のみで、『社内で共有される』とは決して書かない。『使うほど育つ／自分仕様の資産になる』を書く場合も『自分専用の相棒として育ち、自分の記録が蓄積する』に限定し、共有・チーム・社内には触れない。宛先は『あなた(個人の整備士)』であり、会社宛・店舗宛の口調にしない。★リンク・導線も個人向けのみ: 法人向けの 法人LP(biz.html)・法人申込フォーム(apply.html)・法人サービス紹介資料(shiryou.html)・会社署名(担当:中江…) は絶対に載せない。『サービス詳細・資料はこちら』のようにアプリ紹介の資料URLを載せる場合は、必ず Pocketのご案内資料 https://mechanoai-cablueie.com/haifu-personal.html を使う(Worksのbiz.htmlは絶対に使わない)。案内してよいURLは次の4つのみ: ①Pocketのはじめ方=mechanoai-cablueie.com のログイン画面『Pocket＞7日間無料ではじめる』 ②体験デモ=mechanoai-cablueie.com/?demo=1 ③Pocketご案内資料=mechanoai-cablueie.com/haifu-personal.html ④Pocketのよくある質問=mechanoai-cablueie.com/faq.html?v=personal。★もう一方の版の『存在』だけは伝えてよい: 主役はPocketのまま、文末に1文だけ『店舗・チームで共有して使いたい場合は法人版の MECHANO-AI Works もあります』程度でさりげなく案内する(Worksの機能詳細は書かない・Pocketの説明にWorks機能を混ぜない)。短すぎる媒体(短文投稿・返信)では省略してよい。"
-    : "★製品混同の絶対禁止(最重要): 今回はWorks(法人向け)。個人版Pocket特有の文脈(『個人1台・端末内のみで完結』『会社で共有しない』等)と混同しない。Worksは店舗・チームで車両データ/整備記録/入庫管理を共有できるのが価値。★もう一方の版の『存在』だけは伝えてよい: 主役はWorksのまま、文末に1文だけ『整備士が個人のスマホ1台で使いたい場合は個人版の MECHANO-AI Pocket もあります』程度でさりげなく案内する(Pocketの機能詳細は書かない・Worksの説明にPocket機能を混ぜない)。短すぎる媒体(短文投稿・返信)では省略してよい。";
+    : "★製品混同の絶対禁止(最重要): 今回はWorks(法人向け)。個人版Pocket特有の文脈(『個人1台・端末内のみで完結』『会社で共有しない』等)と混同しない。Worksは店舗・チームで車両データ/申し送り/入庫管理を共有できるのが価値。★もう一方の版の『存在』だけは伝えてよい: 主役はWorksのまま、文末に1文だけ『整備士が個人のスマホ1台で使いたい場合は個人版の MECHANO-AI Pocket もあります』程度でさりげなく案内する(Pocketの機能詳細は書かない・Worksの説明にPocket機能を混ぜない)。短すぎる媒体(短文投稿・返信)では省略してよい。";
 
   const prompt = `${staff.sys}
 
@@ -3658,15 +3729,16 @@ function buildTrialMail(t, stage, appUrl, invoiceUrl, tid) {
     }
     if (stage === "onboard3") {
       return {
-        subject: "【メカノAI Pocket】故障コードと部品交換の手順も調べられます",
+        subject: "【メカノAI Pocket】故障コードの調べ方と、次回への申し送り",
         body: who + "\n\nメカノAI Pocket の、スキャン以外の使い方をご案内します。\n\n" +
           "▼故障コードから調べる\n" +
           "「診断」で P0401 のようなコードを入れると、意味・点検の順番・切り分けが出ます。\n" +
           "コードが分からないときは、症状の言葉（白煙が出る、かかりが悪い等）でも調べられます。\n" +
           "診断機の画面を撮った写真から読み取ることもできます。\n\n" +
-          "▼部品交換の手順\n" +
-          "「部品交換の手順を調べる」に部品名を入れると、工具・手順・締付トルク・注意点が出ます。\n" +
-          "参考になる動画・ページのリンクも一緒に出ます。\n\n" +
+          "▼点検の手引き\n" +
+          "診断で出た原因候補から『点検手引書』を開くと、どこをどう確かめるかが順番に出ます。\n\n" +
+          "▼次回への申し送り\n" +
+          "車両の画面で「次回への申し送りを書く」に残すと、次に同じ車を読み込んだとき、画面の上に必ず出ます。\n\n" +
           "▼整備メモ（登録なしで読めます）\n" + appUrl + "guide/\n" +
           "　DPF・SCR・エアブレーキなど、よくある故障の点検手引きをまとめています。\n\n" +
           "▼お願い\n" +
@@ -3762,22 +3834,22 @@ function buildTrialMail(t, stage, appUrl, invoiceUrl, tid) {
         "▼② 従業員の方を追加する\n" +
         "従業員の方にアプリを開いてもらい、『設定 → クラウド同期 → 会社に参加』で\n" +
         "店舗コード（" + (tid || "") + "）を入力して申請 → 代表管理者の方が承認すると追加されます。\n" +
-        "追加すると、車両データ・整備カルテが社内全員で自動的に共有されます。\n\n" + support + "\n" + MAIL_SIGN,
+        "追加すると、車両データ・申し送りが社内全員で自動的に共有されます。\n\n" + support + "\n" + MAIL_SIGN,
     };
   }
   if (stage === "onboard3") {
     return {
-      subject: "【メカノAI】故障コード・部品交換の手順・整備カルテ",
+      subject: "【メカノAI】故障コード・点検の手引き・次回への申し送り",
       body: who + "\n\n平素より大変お世話になっております。\n" +
         "メカノAI（" + planLabel + "プラン）の、スキャン以外の使い方をご案内します。\n\n" +
         "▼故障コードから調べる\n" +
         "「診断」で P0401 のようなコードを入れると、意味・点検の順番・切り分けが出ます。\n" +
         "症状の言葉（白煙が出る、かかりが悪い等）でも調べられます。診断機の画面の写真からも読み取れます。\n\n" +
-        "▼部品交換の手順\n" +
-        "部品名を入れると、工具・手順・締付トルク・注意点が出ます。\n\n" +
-        "▼整備カルテ\n" +
-        "診断の結果や入庫の内容を車両ごとに残せます。次に同じ車が入ったとき、前回の内容がそのまま出ます。\n" +
-        "社内で共有されるので、担当者が替わっても引き継ぎが要りません。\n\n" +
+        "▼点検の手引き\n" +
+        "診断で出た原因候補から『点検手引書』を開くと、どこをどう確かめるかが順番に出ます。\n\n" +
+        "▼次回への申し送り\n" +
+        "車両の画面で「次回への申し送りを書く」に残すと、次に同じ車を読み込んだとき、画面の上に必ず出ます。\n" +
+        "社内で共有されるので、担当者が替わっても伝わります。\n\n" +
         "▼お願い\n" +
         "「この車種が出ない」「ここが使いにくい」など、何でも本メールにご返信ください。\n\n" + support + "\n" + MAIL_SIGN,
     };
@@ -3788,7 +3860,7 @@ function buildTrialMail(t, stage, appUrl, invoiceUrl, tid) {
       subject: "【メカノAI】その後、現場はいかがですか",
       body: who + "\n\n平素より大変お世話になっております。\n" +
         "以前メカノAI（" + planLabel + "プラン）をお試しいただき、ありがとうございました。\n\n" +
-        "お試しのときに登録された車両データ・整備カルテは、そのまま残しております。\n" +
+        "お試しのときに登録された車両データ・申し送りは、そのまま残しております。\n" +
         "ご再開いただければ、同じID・パスワードで、消さずに続きからお使いいただけます。\n\n" +
         "▼アプリを開く\n" + appUrl + "?corp=1\n\n" +
         "▼もしよろしければ\n" +
@@ -3897,7 +3969,7 @@ exports.dailyReport = functions.region(REGION).runWith({ timeoutSeconds: 300, me
 
     // ---- 契約(Firestore) ----
     const tsnap = await db.collection("tenants").limit(2000).get();
-    const c = { active: 0, trial: 0, stopped: 0, activeWorks: 0, activePocket: 0, newYesterday: 0, newWorks: 0, newPocket: 0 };
+    const c = { active: 0, trial: 0, lapsed: 0, stopped: 0, activeWorks: 0, activePocket: 0, newYesterday: 0, newWorks: 0, newPocket: 0 };
     const byCustomer = {};                               // stripeCustomerId → 店舗名
     const expiring = [];                                 // 3日以内に無料期間が終わる先
     tsnap.forEach((d) => {
@@ -3906,9 +3978,13 @@ exports.dailyReport = functions.region(REGION).runWith({ timeoutSeconds: 300, me
       if (t.stripeCustomerId) byCustomer[t.stripeCustomerId] = t.name || d.id;
       if (t.plan === "active") { c.active++; if (personal) c.activePocket++; else c.activeWorks++; }
       else if (t.plan === "trial") {
-        c.trial++;
         const left = pure.trialDaysLeft(t.paidUntil);
-        if (left <= 3) expiring.push({ name: t.name || d.id, personal: personal, left: left, until: jstDateText(t.paidUntil), mailed: Object.keys(t.trialMail || {}).join(",") || "なし" });
+        // 期限が過ぎたのにplanが"trial"のままの先は「お試し中」に数えない(残りがマイナスの先を「3日以内に終わる」に混ぜない)
+        if (left <= 0) c.lapsed++;
+        else {
+          c.trial++;
+          if (left <= 3) expiring.push({ name: t.name || d.id, personal: personal, left: left, until: jstDateText(t.paidUntil), mailed: Object.keys(t.trialMail || {}).join(",") || "なし" });
+        }
       } else if (t.plan) c.stopped++;
       const pv = Number(t.provisionedAt) || 0;
       if (pv >= y.from && pv < y.to) { c.newYesterday++; if (personal) c.newPocket++; else c.newWorks++; }
@@ -3916,6 +3992,7 @@ exports.dailyReport = functions.region(REGION).runWith({ timeoutSeconds: 300, me
     L.push("■ 契約");
     L.push("　有効　　　　 " + c.active + " 件（法人 " + c.activeWorks + " / Pocket " + c.activePocket + "）");
     L.push("　無料お試し中 " + c.trial + " 件");
+    L.push("　お試し期限切れ（未契約） " + c.lapsed + " 件");
     L.push("　停止・失効　 " + c.stopped + " 件");
     L.push("　昨日の新規発行 " + c.newYesterday + " 件（法人 " + c.newWorks + " / Pocket " + c.newPocket + "）");
 
@@ -4017,12 +4094,16 @@ exports.kojoReply = functions.region(REGION).firestore.document("mitsumoriShops/
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return null;
   const at = new Date(d.registeredAt || Date.now()).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
   const text = (d.person || "ご担当者") + " 様（" + (d.name || "") + "）\n\n"
-    + "見積もり代行 ミツカルAIの協力工場にご登録いただき、ありがとうございます。登録を受け付けました。\n\n"
-    + "【受付番号】" + ctx.params.id + "\n【受付日時】" + at + "\n【工場名】" + (d.name || "") + "\n【AIがおかけする電話】" + (d.phone || "") + "\n"
+    + "見積もり代行 ミツカルAIの協力工場にご登録いただき、ありがとうございます。登録を受け付けました。\n見積もりのご依頼は、このメールアドレスにお届けします。こちらからお電話することはありません。\n\n"
+    + "【受付番号】" + ctx.params.id + "\n【受付日時】" + at + "\n【工場名】" + (d.name || "") + (d.phone ? "\n【工場の電話番号】" + d.phone : "") + "\n"
     + "【対応できる作業】" + [...(d.works || []), d.worksOther].filter(Boolean).join("、") + "\n【営業時間】" + (d.hours || "") + "\n\n"
-    + "登録は無料です。解除はいつでもできます（受付画面に出た解除リンクから、またはこのメールに「解除」と返信してください）。\n"
+    + "登録とお届けは無料です。解除はいつでもできます（受付画面に出た解除リンクから、またはこのメールに「解除」と返信してください）。\n"
     + "お心当たりがない場合は、このメールに返信してお知らせください。\n\n見積もり代行 ミツカルAI（運営：Cablueie）";
-  const ok = await sendMail(to, "【ミツカルAI】協力工場の登録を受け付けました", text, replyAddr());
+  const ok = await sendMail(to, "【ミツカルAI】協力工場の登録を受け付けました", text, replyAddr(), RECRUIT_FROM_NAME);
   await snap.ref.update({ replyMail: ok ? "sent" : "failed", replyMailAt: new Date().toISOString() });
   return null;
 });
+
+/* FAINES(日整連 整備情報システム)連携。中身は faines.js / faines_core.js。
+   別セッションがこのファイルを編集中なので、ここは1行だけにしてある。 */
+Object.assign(exports, require("./faines"));

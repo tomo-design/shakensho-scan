@@ -135,35 +135,87 @@ function monthlyAmountFromSub(sub) {
   return Math.round(yen);
 }
 
-// 協力工場の募集メール（2026-12-16 社長OK「進めて」：件名と書き出しを短くした2案を交互に送って比べる）。
-// v=1 得を先に／v=2 問いかけ。書き出しのあとの説明・箇条・登録リンク・不要時の一文は前と同じ。
-// 「依頼が来ています」は、その地域に本当に依頼が来ているとき（demandAreas に地域名がある）だけ足す
-function recruitMail(l, link, demandAreas, v) {
-  const name = String((l && l.company) || "").trim().slice(0, 60);
-  const area = String((l && l.area) || "").trim().slice(0, 30);
-  const demand = area && Array.isArray(demandAreas) && demandAreas.some((a) => a && area.includes(String(a)));
-  const you = name ? name + "様" : "貴社";
-  const where = area || "お近く";
-  const subject = v === 2
-    ? where + "の修理のお客様、受けられますか？" + (name ? "｜" + name + "様" : "")
-    : (name ? name + "様｜" : "") + "修理のお客様をご紹介します（登録無料）";
-  const intro = v === 2
-    ? "整備士の中江です。\n" + where + "で修理の見積もりを頼める工場をさがしています。\n受けていただけるなら、ここから登録できます（無料）。→ " + link
-    : "現役整備士の中江です。\n" + where + "で修理先をさがしているお客様を、" + you + "にご紹介します。\n登録は無料で、いつでも解除できます。→ " + link;
-  // shortcut: 対応分野はリードに項目が無いので「車の修理・整備」で固定。リードに分野が入るようになったら差し替える
-  const body = (name ? name + " ご担当者様" : "ご担当者様") + "\n\n" + intro + "\n\n" +
-    "ミツカルAIは、車の修理見積もりの取得をAIが代行するサービスです。お客様の車両・症状・原因の候補まで特定したうえで、登録工場へAIが電話し、見積もりをお聞きします。\n\n" +
-    (demand ? "現在、" + area + "で修理の見積もり依頼が来ています。" : "") +
-    where + "で車の修理・整備に対応できる工場として、" + you + "にご登録いただきたく、ご連絡しました。\n\n" +
-    "・電話はAIがかけます。冒頭でAIであることと録音をお伝えします\n" +
-    "・通話は3分以内、営業時間内のみ\n" +
-    // 2026-11-30 社長：紹介も無料とは書かない（無料なのは登録と電話だけ）
-    "・登録と電話は無料です\n" +
-    "・解除はいつでもできます\n\n" +
-    "登録はこちら\n" + link + "\n\n" +
-    "ご不要の場合はご返信ください。以後お送りしません。";
-  return { subject: subject, body: body };
+// Brevo（無料で1日300通）の送信本文。SendGrid の枠切れ（2026-12-03）で切り替え用
+function brevoMailBody(from, fromName, to, subject, text, replyTo) {
+  const b = { sender: { email: from, name: fromName }, to: [{ email: to }], subject, textContent: text };
+  if (replyTo) b.replyTo = { email: replyTo };
+  return b;
 }
 
-module.exports = { planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
-  jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub, recruitMail };
+// 自動ブレーキ：Brevo の不達イベントのうち、送った宛先(sentTo: 小文字の Set)の分の数
+function brakeBounces(events, sentTo) {
+  return (events || []).filter((x) => sentTo.has(String((x && x.email) || "").toLowerCase())).length;
+}
+
+// 募集・営業メールを送る順：見込みだけを、集めたのが古い順に
+function dripQueue(docs) {
+  return docs.filter((d) => d.get("status") === "見込み").sort((a, b) => (a.get("createdAt") || 0) - (b.get("createdAt") || 0));
+}
+
+// ミツカルAIの協力工場の募集メール（2026-12-09 社長が直し案を選んだ：件名A、依頼のある地域は件名C。決まった文面でAIでは作らない）
+// 「依頼が来ています」は、その地域に本当に依頼が来ているとき（salesConfig/main.recruitDemandAreas に地域名がある）だけ
+function recruitLead(l, demandAreas) {
+  const name = String((l && l.company) || "").trim().slice(0, 60);
+  const area = String((l && l.area) || "").trim().slice(0, 30);
+  const demand = !!area && Array.isArray(demandAreas) && demandAreas.some((a) => a && area.includes(String(a)));
+  return { name, area, demand };
+}
+// 2026-12-11 社長「クリックされないと意味ない」（117通でクリック0回）→ この直し案に「送って」。件名に相手の地域、本文の頭に用件と登録リンク
+// 2026-12-16 社長OK「進めて」：件名と書き出しを短くした2案（v=1 得を先に／v=2 問いかけ）を送る順に交互に。依頼のある地域の件名と、書き出しのあとの文はそのまま
+function recruitSubject(l, demandAreas, v) {
+  const { name, area, demand } = recruitLead(l, demandAreas);
+  if (demand) return "【" + area + "】修理の見積もり依頼の受け先を探しています（登録無料）";
+  if (v === 1) return (name ? name + "様｜" : "") + "修理のお客様をご紹介します（登録無料）";
+  if (v === 2) return (area || "お近く") + "の修理のお客様、受けられますか？" + (name ? "｜" + name + "様" : "");
+  return (area ? area + "の" : "") + "車の修理の見積もり依頼を、貴社へメールでお届けします（登録無料）";
+}
+function recruitBody(l, link, demandAreas, v) {
+  const { name, area, demand } = recruitLead(l, demandAreas);
+  if (v === 1 || v === 2) {
+    const where = area || "お近く";
+    return (name ? name + " ご担当者様" : "ご担当者様") + "\n\n" +
+      (v === 2 ? "整備士の中江です。\n" + where + "で修理の見積もりを頼める工場をさがしています。\n受けていただけるなら、ここから登録できます（無料）。→ " + link
+        : "現役整備士の中江です。\n" + where + "で修理先をさがしているお客様を、" + (name ? name + "様" : "貴社") + "にご紹介します。\n登録は無料で、いつでも解除できます。→ " + link) + "\n\n" +
+      (demand ? "現在、" + area + "で車の修理の見積もり依頼が来ています。\n" : "") +
+      "登録とメールでのお届けは無料です。入力は工場名・住所・営業時間など数分で終わります。\n\n" +
+      RECRUIT_REST;
+  }
+  return (name ? name + " ご担当者様" : "ご担当者様") + "\n\n" +
+    "はじめまして。現役の整備士が運営する見積もり代行「ミツカルAI」の中江智広です。\n" +
+    (demand ? "現在、" + area + "で車の修理の見積もり依頼が来ており、受けていただける工場を探しています。\n" :
+      (area || "お近く") + "で車の修理先を探しているお客様の見積もり依頼を、" + (name ? name + "様" : "貴社") + "へメールでお届けしたく、ご連絡しました。新しいお客様につながる依頼です。\n") +
+    // 2026-11-30 社長：無料は「登録」とお届けだけ（12/14 電話をやめてメールのみに）。紹介も無料・後から有料にしない、とは書かない
+    "登録とメールでのお届けは無料です。入力は工場名・住所・営業時間など数分で終わります。\n\n" +
+    "▼ 登録はこちら\n" + link + "\n\n" +
+    RECRUIT_REST;
+}
+// 書き出しのあとの説明（今の文と2案で同じ）
+const RECRUIT_REST =
+    "ミツカルAIは、お客様の車・症状・原因の候補まで整理したうえで、登録工場へメールでお送りし、見積もりをお聞きします。\n\n" +
+    "・メールはAIがお送りします。お客様の依頼があったときだけです\n" +
+    "・返信はお手すきの時で構いません。お電話はしません\n" +
+    "・解除はいつでもできます\n\n" +
+    "ご質問はこのメールにそのままご返信ください。ご不要の場合もご返信いただければ、以後お送りしません。";
+
+// 自動の候補集め：メールアドレスがそのページに本当に載っているか（＠・&#64;・(at) の書き方もそろえて見る）
+function emailOnPage(html, email) {
+  const e = String(email || "").trim().toLowerCase();
+  if (!e) return false;
+  return String(html || "").replace(/&#0*64;|&#x0*40;|＠/gi, "@").replace(/\s*[(\[（［]\s*(?:at|アット)\s*[)\]）］]\s*/gi, "@").toLowerCase().includes(e);
+}
+// 同じサイトの「問い合わせ・会社概要・アクセス」らしいページへのリンク（メールが載っていそうなページ）
+const CONTACT_HINT = /contact|inquiry|toiawase|company|about|gaiyo|profile|access|info|問い合わせ|問合せ|会社概要|会社案内|アクセス|店舗/i;
+function contactLinks(html, pageUrl) {
+  const host = new URL(pageUrl).host, out = [];
+  const re = /<a\s[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(String(html || "")))) {
+    let u;
+    try { u = new URL(m[1], pageUrl); } catch (e) { continue; }
+    if (u.host === host && /^https?:$/.test(u.protocol) && CONTACT_HINT.test(m[1] + " " + m[2].replace(/<[^>]+>/g, "")) && out.indexOf(u.href) < 0) out.push(u.href);
+  }
+  return out;
+}
+
+module.exports = { emailOnPage, contactLinks, recruitSubject, recruitBody, brakeBounces, dripQueue, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
+  jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub };

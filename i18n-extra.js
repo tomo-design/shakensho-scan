@@ -5,6 +5,18 @@
    ※ 英語表示で日本語が残る場合は、ここに足す。AIに送るプロンプトは訳さない(日本語のまま)。 */
 window.I18N_EXTRA = window.I18N_EXTRA || { exact: {}, ph: [] };
 Object.assign(window.I18N_EXTRA.exact, {
+  // ===== 認証工場ではない店向け =====
+  "次回への申し送りを書く": "Write a handover note for next time",
+  "担当者（任意）": "Staff (optional)",
+  "申し送りの内容を書いてください。": "Please write the handover note.",
+  "先に車両を読み込んでください。": "Load a vehicle first.",
+  "保存できませんでした。": "Could not save.",
+  "認証工場ではない": "Not a certified workshop",
+  "整備は外注。診断結果に「自分でできる／外注」を出す": "Maintenance is outsourced. Splits diagnosis results into in-house / outsource.",
+  "申し送りを1件書く": "Write one handover note",
+  "車両を開いて「次回への申し送りを書く」に書いて保存。次にその車を読み込んだ人の画面に必ず出ます。": "Open a vehicle and save a note under “Write a handover note for next time”. It will show for the next person who loads that vehicle.",
+  "この中に、自社ではできない作業があります": "Some of this work cannot be done in-house",
+  "この中に、認証が要る作業は出ていません。": "Nothing here requires certification.",
   // ===== 画面タイトル・ブランド =====
   "メカノAI｜車検証スキャンで諸元・AI故障診断｜整備士アプリ": "MECHANO-AI | Inspection-certificate scan, specs & AI fault diagnosis | Mechanic app",
   "メカノAI": "MECHANO-AI",
@@ -12,11 +24,12 @@ Object.assign(window.I18N_EXTRA.exact, {
   "エディション": "Edition",
   // ===== FAINES連携(該当ページへ連れて行く) =====
   "FAINES（正式な整備情報）": "FAINES (official maintenance information)",
-  "この車の該当ページを探す": "Find the pages for this vehicle",
+  "この車の該当ページを探す": "Find the pages for this vehicle", "ほかの候補": "Other candidates",
   "探し直す": "Search again",
   "メーカーを選び直す": "Change manufacturer",
   "もう一度ためす": "Try again",
   "この整備マニュアルの中身": "Contents of this service manual",
+  "本編": "Main volume",
   "この整備マニュアルの中を探す": "Search inside this service manual",
   "探す": "Search",
   "マニュアルの中を探しています…": "Searching inside the manual…",
@@ -28,6 +41,25 @@ Object.assign(window.I18N_EXTRA.exact, {
   "探せませんでした。": "Could not search.",
   "この車にいちばん近い候補": "Closest match for this vehicle",
   "一覧から選ぶ": "Choose from the list",
+  "この車の型式のページ": "Page for this vehicle's model code",
+  "型式の一覧から選ぶ": "Choose from the model code list",
+  "型式別主要諸元": "Main specifications by model code",
+  "定期点検整備基準": "Periodic inspection standards",
+  "FAINESで正式な値を確かめる": "Check the official values in FAINES",
+  "メカノAIでできること": "What MECHANO-AI can do",
+  "メカノAIは、整備士のための車両整備サポートアプリです。車検証を読み取るだけで、その車両の整備に必要な情報をすぐに確認できます。": "MECHANO-AI is a vehicle maintenance support app for mechanics. Just scan the vehicle inspection certificate to see the information you need to service that vehicle.",
+  "車検証スキャン": "Inspection certificate scan",
+  "車検証のQRコードや写真から、型式・車台番号・原動機型式・初度登録などを読み取ります。": "Reads the model code, chassis number, engine model, first registration and more from the certificate's QR codes or a photo.",
+  "メンテナンス諸元": "Maintenance specs",
+  "オイル量・粘度、締付トルク、冷却水量などを、その車両に合わせて表示。定番の故障やリコールも確認できます。": "Shows oil capacity and grade, tightening torques, coolant capacity and more for that vehicle, plus common faults and recalls.",
+  "ダイアグコード（故障コード）や症状から、考えられる原因を可能性の高い順に。理由と切り分け方、点検の手引きつき。": "From trouble codes or symptoms, lists likely causes in order of probability, with reasons, how to narrow them down and an inspection guide.",
+  "気づいたことを書いておくと、次にその車を読み込んだ人の画面に必ず表示されます。": "Notes you leave are always shown to whoever loads that vehicle next.",
+  "法人版 Works": "Works (business edition)",
+  "入庫管理・入出庫カレンダー・社内共有で、工場のみんなで使えます。": "Intake management, an in/out calendar and in-house sharing let the whole shop use it.",
+  "整備メモ（故障コード・症状）": "Service notes (codes, symptoms)",
+  "故障コード診断（無料・登録不要）": "Free trouble code check",
+  "整備工場向け（法人版 Works）": "For repair shops (Works)",
+  "整備士個人向け（個人版 Pocket）": "For individual mechanics (Pocket)",
   "この車に合う標題が見つかりませんでした": "No title matching this vehicle was found",
   "メーカーを選んで開く": "Open and choose the manufacturer",
   "この車のメーカーが特定できませんでした": "The manufacturer of this vehicle could not be determined",
@@ -52,8 +84,14 @@ Object.assign(window.I18N_EXTRA.exact, {
     "Connect MECHANO-AI to FAINES to check wiring diagrams, service manuals and torque values.",
   "FAINES（日整連の整備情報システム）の会員番号とパスワードを登録してください。登録できるのは代表管理者だけです。":
     "Register the sign-in details for FAINES (JASPA's maintenance information system). Only the main administrator can do this.",
-  "パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。メンバーにも他店にも見えません。":
-    "The password is encrypted and kept where only the server can read it. It is never stored on this device or shown on screen, and no staff member or other shop can see it.",
+  "パスワードは暗号化して、サーバーだけが読める場所に保存します。この端末にも画面にも残しません。使えるのは自社のメンバーだけで、他社には見えません。":
+    "The password is encrypted and kept where only the server can read it. It is never stored on this device or shown on screen. Only your own members can use it; other companies cannot see it.",
+  "「メンバーも自動でログイン」をONにすると、ログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。":
+    "With \"Auto sign-in for members\" ON, members sign in from their own phones. When a member leaves, change the FAINES password and register it again.",
+  "メンバーも自動でログイン": "Auto sign-in for members",
+  "自社のメンバーが、IDとパスワードを入れずにFAINESを開けるようにします。\n\nログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。\n\nONにしますか？":
+    "Your members will be able to open FAINES without entering the ID and password.\n\nMembers sign in from their own phones. When a member leaves, change the FAINES password and register it again.\n\nTurn this on?",
+  "メンバーはFAINESのリンクを押すだけで開けます（IDとパスワードの入力なし）": "Members open FAINES just by tapping a link (no ID or password to type)",
   "※ログインの失敗が続くと、FAINES側で一時的に入れなくなります。続けて試さないでください。":
     "Note: repeated failed sign-ins will temporarily lock you out on the FAINES side. Do not retry in quick succession.",
   "ご契約のFAINES利用規約をご確認のうえでご利用ください。":
@@ -85,6 +123,7 @@ Object.assign(window.I18N_EXTRA.exact, {
   "名義変更・新規登録・廃車の必要書類／車庫証明が要るかの判定":
     "Documents for transfer of ownership, new registration and deregistration / whether a parking certificate is required",
   "登録・変更の手続き": "Registration & change procedures",
+  "調べもの": "Look up",
   "🔎 名義変更・住所変更・廃車 などで探す": "🔎 Search: transfer of ownership, address change, deregistration…",
   "登録車": "Registered vehicle", "軽自動車": "Kei vehicle",
   "必ず要る書類": "Always required", "条件によって要る書類": "Required in some cases",
@@ -207,6 +246,9 @@ Object.assign(window.I18N_EXTRA.exact, {
   "ナンバー・使用者・型式で検索": "Search by plate / user / model",
   "入庫中": "In shop",
   "満了が近い": "Expiring soon",
+  "点検が近い": "Inspection due soon", "申し送りあり": "Has handover notes",
+  "次回の定期点検": "Next scheduled inspection", "次回の定期点検日": "Next scheduled inspection date", "点検日過ぎ": "Inspection overdue",
+  "今日点検したら →": "Inspected today →", "3か月後": "+3 months", "6か月後": "+6 months", "12か月後": "+12 months",
   "タップで車両カードへ。行を左にスワイプすると削除が出ます（管理者のみ）。": "Tap to open the vehicle card. Swipe a row left to reveal Delete (admins only).",
   // ===== 設定へ戻る / 知見 / DB =====
   "設定へ戻る": "Back to settings",
@@ -460,6 +502,8 @@ Object.assign(window.I18N_EXTRA.exact, {
   // --- 診断 ---
   "不明なコード": "Unknown code",
   "系統:": "System:",
+  "内蔵の表に無いコードです。意味と確かめる順番は、上の「メカ君の見解」の『コードの意味（未確認）』に出ます。": "This code is not in the built-in table. Its meaning and check order appear above in Mecha's view, under \"Code meaning (unconfirmed)\".",
+  "コードの意味（未確認）": "Code meaning (unconfirmed)",
   "車種別資料・FAINESで正式定義を確認": "Check the official definition in model-specific documents / FAINES",
   "下の検索リンクで事例を調査": "Research cases via the search links below",
   "コードまたは症状を入力してください。": "Enter a code or symptom.",
@@ -1142,6 +1186,7 @@ Object.assign(window.I18N_EXTRA.exact, { "全閉時に実開度0%に戻れば正
 /* ===== QR読み取りの案内(v766) ===== */
 Object.assign(window.I18N_EXTRA.exact, {
   "✓ 車台番号を読みました。有効期間は別のQRにあります。横にずらして残りのQRも写してください": "✓ Chassis number read. The validity period is in another QR. Slide sideways and scan the remaining QR codes too",
+  "型式（要確認）": "Model (verify)", "車台番号（要確認）": "Chassis (VIN) (verify)",
   "あと少し: 車台番号側のQR(横に並んだ別のQR)も写してください": "Almost there: also scan the chassis-side QR (another QR in the row)",
 });
 window.I18N_EXTRA.ph.push(

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>メカノAI 使い方マニュアル</title>
 <link rel="canonical" href="https://mechanoai-cablueie.com/manual.html">
-<meta name="description" content="メカノAIの使い方。車検証スキャン、メンテナンス諸元の確認、AI故障診断、修理サポート、整備カルテの記録まで、画面に沿って説明します。">
+<meta name="description" content="メカノAIの使い方。車検証スキャン、メンテナンス諸元の確認、AI故障診断、次回への申し送りまで、画面に沿って説明します。">
 <style>
   :root{
     --ink:#1b2430; --sub:#5b6673; --line:#d7dee6; --panel:#f4f7fb;
@@ -126,7 +126,7 @@
   <ol class="steps">
     <li><span class="btnpill">設定</span>タブ →「ログイン / 新規登録」でメールとパスワードを登録</li>
     <li>会社を<b>新しく作る</b>か、既にある会社に<b>参加申請</b>する</li>
-    <li>管理者が承認すると、<b>整備データ・カルテ・諸元の訂正が全員の端末で共有</b>されます</li>
+    <li>管理者が承認すると、<b>車両データ・申し送り・諸元の訂正が全員の端末で共有</b>されます</li>
   </ol>
   <div class="note warn"><b>パスワードについて：</b>パスワードは誰にも見られません（暗号化して保存）。忘れたら設定画面の「パスワード再設定メール」から作り直せます。管理者でも他人のパスワードは見られません。</div>
 
@@ -143,7 +143,7 @@
   <div class="note">QRが読めない時は、明るい所で・大きく・ピントを合わせて。うまくいかない時は写真からの文字読み取り（OCR）も自動で働きます。</div>
 
   <div class="foot">
-    <span>メカノAI ／ 整備士のための無料アシスタント</span>
+    <span>メカノAI ／ 整備士のための現場アプリ</span>
     <span>1 / 2</span>
   </div>
 </div>
@@ -154,11 +154,11 @@
     <img class="logo" src="img/speak.png" alt="メカ君">
     <div>
       <h1>できること・メカ君の設定</h1>
-      <p class="tag">読み取った車両に合わせて、メンテ・診断・修理・カルテを使えます。</p>
+      <p class="tag">読み取った車両に合わせて、メンテ・診断・申し送りを使えます。</p>
     </div>
   </div>
 
-  <h2><span class="n">4</span>4つのメニューの使い方</h2>
+  <h2><span class="n">4</span>おもな使い方</h2>
   <div class="grid">
     <div class="card">
       <h3>🔧 メンテ</h3>
@@ -169,24 +169,24 @@
       <p>ダイアグコードや症状を入力すると、<b>原因と対処</b>を回答。写真・動画も添付できます。<small>常に高精度モードで丁寧に診断します。</small></p>
     </div>
     <div class="card">
-      <h3>🛠 修理</h3>
-      <p>「パッド交換」など作業名を入れると、<b>取り付け位置・所要時間・部品注文リスト・手順・トルク</b>をまとめて表示。「Web画像で探す」で実物写真も。</p>
+      <h3>📖 点検手引書</h3>
+      <p>診断で出た原因候補から開けます。<b>どこを・どう確かめるか</b>を順番に表示します。</p>
     </div>
     <div class="card">
-      <h3>📋 カルテ</h3>
-      <p>整備の記録を残せます。<b>手書きメモの写真をAIが自動で文字起こし</b>。会社の全員で共有されます。</p>
+      <h3>🔔 次回への申し送り</h3>
+      <p>車両の画面で書いておくと、<b>次にその車を読み込んだとき、画面の上に必ず</b>出ます。</p>
     </div>
   </div>
   <div class="tabrow">
     <span class="t">画面下のバー：<b>スキャン</b>（読取）</span>
+    <span class="t"><b>車両</b>（いま開いている車）</span>
     <span class="t"><b>履歴</b>（過去の車両）</span>
-    <span class="t"><b>DB編集</b>（車種データ）</span>
     <span class="t"><b>設定</b></span>
   </div>
 
-  <h2><span class="n">5</span>「メカ君に相談」を使えるようにする（無料・任意）</h2>
+  <h2><span class="n">5</span>個人版（Pocket）だけ：AIを使えるようにする（無料）</h2>
   <img class="miniMecha" src="img/kangae.png" alt="考えるメカ君" onerror="this.src='img/thinking.png'">
-  <div class="note">メカ君（AI）に質問するには、無料のキーを1つ登録します。<b>カード登録は不要</b>。5分ほどで終わります。</div>
+  <div class="note"><b>法人版（Works）は設定不要です。</b>個人版は無料のキーを1つ登録します（カード不要・約5分）。</div>
   <ol class="steps">
     <li><span class="btnpill">設定</span>タブ →「<b>メカ君に相談機能</b>」を開く</li>
     <li>青い「<b>APIキーを取得する</b>」ボタンを押す（Googleにログイン）</li>
@@ -204,7 +204,7 @@
     </div>
     <div class="card">
       <h3>❓ 通知が来ない</h3>
-      <p>設定で通知を「許可」に。参加申請などのお知らせが届きます。</p>
+      <p>設定で通知を「許可」にしてください。</p>
     </div>
     <div class="card">
       <h3>❓ 圏外でも使う</h3>

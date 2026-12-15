@@ -217,7 +217,9 @@ ${o.noindex ? '<meta name="robots" content="noindex,follow">\n' : ""}<link rel="
 <meta property="og:description" content="${esc(o.desc)}">
 <meta property="og:type" content="${o.file === "index.html" ? "website" : "article"}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${SITE}/icons/icon-512.png">
+<meta property="og:image" content="${SITE}/img/feature-graphic-1024x500.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="${up}icons/icon-192.png">
 <link rel="stylesheet" href="${rel}guide.css">

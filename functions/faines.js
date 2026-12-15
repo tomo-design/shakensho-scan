@@ -37,7 +37,7 @@ async function gate(req, tid, needAdmin) {
   const isAdmin = me.role === "admin" && same;
   if (needAdmin && !(isSuper || isAdmin)) return { err: "\u4ee3\u8868\u7ba1\u7406\u8005\u306e\u307f\u64cd\u4f5c\u3067\u304d\u307e\u3059\u3002", code: 403 };
   if (!needAdmin && !(isSuper || same)) return { err: "\u6a29\u9650\u304c\u3042\u308a\u307e\u305b\u3093\u3002", code: 403 };
-  return { uid: uid };
+  return { uid: uid, same: same };
 }
 
 /* ID・パスワードを登録する。そのまま一度ログインを試して結果も返す。
@@ -72,7 +72,9 @@ exports.fainesSave = functions.region(REGION).runWith({ timeoutSeconds: 60, memo
   return res.json({ ok: true, status: st, tested: tested });
 });
 
-/* 登録されているかどうかだけ返す。パスワードは返さない。 */
+/* 登録されているかどうかだけ返す。パスワードは返さない。
+   「メンバーも自動でログイン」がONなら、その会社のメンバーには手形(fainesGo用)も渡す。
+   運営(super)は他社の手形を受け取らない(同じ会社の人だけ)。 */
 exports.fainesStatus = functions.region(REGION).https.onRequest(async (req, res) => {
   setCors(res);
   if (req.method === "OPTIONS") return res.status(204).send("");
@@ -80,7 +82,9 @@ exports.fainesStatus = functions.region(REGION).https.onRequest(async (req, res)
   const g = await gate(req, tid, false);
   if (g.err) return res.status(g.code).json({ error: g.err });
   try {
-    return res.json({ ok: true, status: await core.statusOf(tid) });
+    const st = await core.statusOf(tid);
+    const ticket = (st.registered && st.share && g.same) ? await core.ticketFor(g.uid, tid) : null;
+    return res.json({ ok: true, status: st, ticket: ticket });
   } catch (e) {
     return res.status(500).json({ error: "\u72b6\u614b\u306e\u53d6\u5f97\u306b\u5931\u6557: " + (e.message || e) });
   }
@@ -150,6 +154,7 @@ exports.fainesFind = functions.region(REGION).runWith({ timeoutSeconds: 120, mem
       gas: cut(b.gas, 10),
       year: Number(b.year) || 0,
       kinds: Array.isArray(b.kinds) ? b.kinds.slice(0, 6).map((k) => cut(k, 12)) : null,
+      loginBad: st.lastOk === false,
     });
     return res.json(out);
   } catch (e) {
@@ -174,6 +179,50 @@ exports.fainesInManual = functions.region(REGION).runWith({ timeoutSeconds: 300,
     return res.json(await find.searchInManual(tid, String(b.path || "").slice(0, 300), String(b.q || "").slice(0, 60)));
   } catch (e) {
     return res.status(e && e.faines ? 400 : 500).json({ error: (e && e.message) || String(e) });
+  }
+});
+
+/* 「メンバーも自動でログイン」のスイッチ。代表管理者だけ。 */
+exports.fainesShare = functions.region(REGION).https.onRequest(async (req, res) => {
+  setCors(res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  const b = req.body || {};
+  const tid = String(b.tid || "").trim();
+  const g = await gate(req, tid, true);
+  if (g.err) return res.status(g.code).json({ error: g.err });
+  try {
+    const st0 = await core.statusOf(tid);
+    if (!st0.registered) return res.status(400).json({ error: "FAINESのログイン情報が未登録です。" });
+    await core.setShare(tid, b.on === true);
+    return res.json({ ok: true, status: await core.statusOf(tid) });
+  } catch (e) {
+    return res.status(500).json({ error: "切り替えに失敗: " + (e.message || e) });
+  }
+});
+
+/* メンバーのスマホでFAINESを開く(ログインフォームを送ってそのページへ)。
+   アプリからは手形(t)と開きたいページ(d)をフォームで送ってくる(URLに手形を残さない)。
+   ★ここで返すページにはパスワードが入る。保存させない・他から埋め込ませない・送り先はFAINESだけ。 */
+exports.fainesGo = functions.region(REGION).https.onRequest(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Referrer-Policy", "no-referrer");
+  res.set("X-Robots-Tag", "noindex");
+  res.set("X-Frame-Options", "DENY");
+  res.set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action https://faines.jaspa.or.jp; frame-ancestors 'none'");
+  const b = Object.assign({}, req.query || {}, req.body || {});
+  const msg = (code, text, link) => res.status(code).type("html").send(
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<body style="font:15px/1.7 system-ui,sans-serif;color:#333;padding:28px 20px"><p>' + text + '</p>' +
+    (link ? '<p><a href="' + link + '">FAINESのログイン画面から開く</a></p>' : "") + '</body>');
+  let dest;
+  try { dest = core.safePath(String(b.d || "").slice(0, 600)); } catch (e) { return msg(400, "開けないページです。"); }
+  const link = ("https://faines.jaspa.or.jp" + dest).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  try {
+    const r = await core.redeemTicket(String(b.t || "").slice(0, 300));
+    if (!r.id) return msg(403, r.why, link);
+    return res.status(200).type("html").send(core.handoffHtml(r.id, r.pass, dest));
+  } catch (e) {
+    return msg(500, "FAINESを開けませんでした。", link);
   }
 });
 

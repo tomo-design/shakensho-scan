@@ -136,7 +136,7 @@
       show("tab-inbox", tab === "inbox");
       show("tab-issue", tab === "issue");
       if (teamView) setProduct(tab === "pocket" ? "pocket" : "works");
-      if (tab === "camp") { updateCampCount(); loadDripConfig(); }
+      if (tab === "camp") { updateCampCount(); loadDripConfig(); loadShops(); }
       if (tab === "research") loadArConfig();
       if (tab === "inbox") loadInbox();
     };
@@ -701,6 +701,7 @@
     try {
       const j = await api("getConfig"); const c = j.config || {};
       if ($("arEnabled")) $("arEnabled").checked = !!c.arEnabled;
+      if ($("arPaid")) $("arPaid").checked = !!c.arPaid;
       if ($("arAreas")) $("arAreas").value = c.arAreas || "";
       if ($("arKind")) $("arKind").value = c.arKind || "整備工場";
       if ($("arPerRun")) $("arPerRun").value = c.arPerRun || 10;
@@ -720,7 +721,7 @@
       b.disabled = true;
       try {
         await api("setConfig", { config: {
-          arEnabled: $("arEnabled").checked, arAreas: $("arAreas").value,
+          arEnabled: $("arEnabled").checked, arPaid: $("arPaid") ? $("arPaid").checked : undefined, arAreas: $("arAreas").value,
           arKind: $("arKind").value, arPerRun: parseInt($("arPerRun").value, 10) || 10,
           arAreasPerDay: $("arAreasPerDay") ? (parseInt($("arAreasPerDay").value, 10) || 3) : 3,
         } });
@@ -742,20 +743,20 @@
     if (ch === "fax") {
       return `「${co}」（業種:${kind}）宛に送る、そのまま送信できる【FAX DM原稿】を作成してください。
 ・冒頭に簡単なFAX送信状(宛先:${co} 御中／差出:${sign}／送信枚数:1枚／日付は空欄)。
-・本文はA4・1枚で読める分量。整備現場の『調べ物・記録の手間を減らす』『AI故障診断・修理手順』を要点で。人手不足・若手育成にも触れてよい。
+・本文はA4・1枚で読める分量。整備現場の『調べ物・記録の手間を減らす』『AI故障診断・メンテ諸元の即表示・次回への申し送り』を要点で。人手不足・若手育成にも触れてよい。
 ・末尾に「FAX不要の場合はお手数ですがその旨ご返信ください」と一文＋署名(${sign})。
 ・誇張・煽りはしない。プレースホルダ([会社名]等)は使わない。`;
     }
     if (ch === "postal") {
       return `「${co}」（業種:${kind}）宛に送る【郵送DMの原稿】を作成してください。
 ・先頭に宛名ブロック（${ctx.address ? "住所:" + ctx.address + "／" : ""}${co} 御中）。
-・丁寧な挨拶状の体裁で、A4・1枚程度。整備現場の『調べ物・記録の手間を減らす』『AI故障診断・修理手順』を中心に、人手不足・若手育成の時代背景を一言。
+・丁寧な挨拶状の体裁で、A4・1枚程度。整備現場の『調べ物・記録の手間を減らす』『AI故障診断・メンテ諸元の即表示・次回への申し送り』を中心に、人手不足・若手育成の時代背景を一言。
 ・「まずは無料でお試しいただけます（体験デモ: https://mechanoai-cablueie.com/?demo=1）」と案内。
 ・末尾に署名(${sign})。押し売りにしない。プレースホルダは使わない。`;
     }
     if (ch === "phone") {
       return `「${co}」（業種:${kind}）へ電話する【電話トークスクリプト】を作成してください。
-・流れを台本形式で: 受付突破の一言→担当者へ→つかみ(整備現場の調べ物・記録を減らすツールのご案内)→用件(AI故障診断・修理手順・カルテ)→相手の反応別の切り返し(「間に合ってる」「高いのでは」「忙しい」への返し各1つ)→次アクション(体験デモ/資料送付の許可取り)。
+・流れを台本形式で: 受付突破の一言→担当者へ→つかみ(整備現場の調べ物・記録を減らすツールのご案内)→用件(AI故障診断・メンテ諸元・申し送り)→相手の反応別の切り返し(「間に合ってる」「高いのでは」「忙しい」への返し各1つ)→次アクション(体験デモ/資料送付の許可取り)。
 ・1回の電話は1〜2分で終わる長さ。台本の各行の頭に【受付】【担当】等のラベル。自然な口語で。
 ・相手メモ: ${note}`;
     }
@@ -2532,6 +2533,22 @@ ${SNS_HUMAN}`;
   ["cpKind", "cpStatus"].forEach((id) => { const e = $(id); if (e) e.onchange = updateCampCount; });
 
   // ---------- 自動送信(ドリップ)設定 ----------
+  // 登録した協力工場の一覧（工場名・登録日時・どこから）
+  async function loadShops() {
+    const box = $("shopList");
+    $("shopStat").textContent = "";
+    try {
+      const shops = (await api("listShops")).shops || [];
+      if (!shops.length) { box.textContent = "まだ登録はありません。"; return; }
+      const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+      box.innerHTML = '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">工場名</th><th style="text-align:left">登録日時</th><th style="text-align:left">どこから</th></tr></thead><tbody>' +
+        shops.map((s) => '<tr' + (s.cancelled ? ' style="opacity:.5"' : '') + '><td>' + esc(s.name) + (s.cancelled ? '（解除）' : '') + '</td><td>' + esc(when(s.registeredAt)) + '</td><td>' + esc([s.src, s.ref].filter(Boolean).join(" / ") || "—") + '</td></tr>').join("") +
+        '</tbody></table>';
+      $("shopStat").textContent = "全 " + shops.length + " 件（解除 " + shops.filter((s) => s.cancelled).length + " 件）";
+    } catch (e) { box.textContent = "読み込めませんでした：" + e.message; }
+  }
+  $("btnShopReload").onclick = loadShops;
+
   async function loadDripConfig() {
     try {
       const j = await api("getConfig");
@@ -2549,7 +2566,7 @@ ${SNS_HUMAN}`;
           s = !c.recruitUrl ? "⚠ 登録ページのURLが未設定のため、募集メールは送られません"
             : c.rampStart ? "段階的に増やしています：" + (w + 1) + "週目・1日最大" + caps[w] + "通（4週目から400通）"
             : "最初の送信から1日50通で始め、週ごとに倍にします（最大400通）";
-          if (c.brakeLastCheck) s += "／直近7日：送信" + (c.brakeSent7 || 0) + "・届かず" + (c.brakeBounced7 || 0) + "・迷惑メールの報告" + (c.brakeSpam7 || 0) + (c.brakeSgOk === false ? "（SendGridの数字を読めていません）" : "");
+          if (c.brakeLastCheck) s += "／直近7日：送信" + (c.brakeSent7 || 0) + "・届かず" + (c.brakeBounced7 || 0) + "・迷惑メールの報告" + (c.brakeSpam7 || 0) + (c.brakeSgOk === false ? "（Brevoの数字を読めていません）" : "");
           if (c.brakeTripped) s = "⛔ 自動ブレーキで止まっています：" + (c.brakeReason || "");
         }
         $("brakeStat").textContent = s;
@@ -2782,4 +2799,20 @@ ${SNS_HUMAN}`;
     } catch (e) { $("isSendStat").textContent = "⚠ " + (e.message || e); }
     finally { $("btnIssueSend").disabled = false; }
   };
+})();
+
+/* 開いたままのタブや、ブラウザが復元したタブは、サーバーに取りに行かず古い画面のまま残る。
+   開いたとき・タブに戻ったときに公開日時を比べ、新しい版があれば知らせる。書きかけが消えるので勝手には読み込み直さない。 */
+(() => {
+  const bar = document.getElementById("newVer");
+  bar.onclick = () => location.reload();
+  const check = async () => {
+    try {
+      // 復元中のページでは cache:"no-store" を付けても手元の古い応答が返る(Chrome)。毎回違うURLにして必ずサーバーに聞く
+      const r = await fetch("sales.html?t=" + Date.now(), { method: "HEAD" });
+      if (r.ok && Date.parse(r.headers.get("last-modified")) > Date.parse(document.lastModified)) bar.classList.remove("hidden");
+    } catch (e) { /* 圏外のときは何もしない */ }
+  };
+  document.addEventListener("visibilitychange", check);
+  check();
 })();

@@ -2,7 +2,7 @@
 /*! メカノAI (MECHANO-AI) © 2026 Cablueie. All Rights Reserved. 無断複製・改変・再配布・リバースエンジニアリングを禁じます。 */
 /* =========================================================
    車検証スキャン 整備サポート v1.0
-   - QR読取(jsQR) + 国交省二次元コード仕様パーサ
+   - QR読取(jsQR) + 二次元コード仕様パーサ(lib/shaken-parse.js)
    - 車両ノウハウDB(db/vehicles.json + localStorageカスタム)
    - スキャン履歴 / DB編集 / OCRフォールバック
    ========================================================= */
@@ -470,264 +470,7 @@ function findBuiltinVehicle(typeCode) {
   return null;
 }
 
-/* =========================================================
-   QRパーサ — 国交省「二次元コード項目定義」(2023.1版)準拠
-   区切り: "/"。二次元コード2(=2分割), 3(=3分割)。
-   [二次元コード2] 1:バージョン 2:登録番号(全角) 3:標板コード
-                   4:車台番号 5:原動機型式 6:帳票種別
-   [二次元コード3] 1:バージョン 2:打刻位置 3:型式指定番号類別区分番号
-                   4:有効期間満了日(YYMMDD/999999) 5:初度登録年月(YYMM/9999)
-                   6:型式 7-10:軸重 11:騒音規制 12:近接排気騒音
-                   13:駆動方式 14:オパシ 15:NOxPMモード 16:NOx 17:PM
-                   18:保安基準適用年月日 19:燃料コード
-   物理QRは分割印字のため、読取順に連結して再構成する。
-   ========================================================= */
-
-function reconstructCodes(payloadList) {
-  // 各payloadが "数字/" で始まれば新コードの先頭、そうでなければ直前の続き
-  const codes = [];
-  for (const p of payloadList) {
-    if (/^\d\//.test(p) || codes.length === 0) codes.push(p);
-    else codes[codes.length - 1] += p;
-  }
-  // 連結順が逆だった場合の救済: フィールド数が合わなければ結合順を変えた候補も返す
-  return codes;
-}
-
-/* ===== 分割QRの組み立て(読み取った順序に頼らない) =====
-   車検証の二次元コード2は2個、コード3は3個に分割して印字されている(横に4〜5個並ぶ)。
-   従来は「読み取った順に連結」していたため、読む順番が前後したり、別のコードの断片が間に入ると
-   組み立てが壊れたまま直らず、必要な項目が揃わずにいつまでも読み取りが終わらなかった。
-   → 読めた断片の「すべての並べ方・組み合わせ」を試し、コードとして正しい構造になるものを選んで組み立てる。
-   構造が確認できる分だけ採用し、確認できない断片は従来どおり読み取り順で連結する(従来より悪くならない)。 */
-function scoreCode(str) {
-  const f = String(str).split("/").map(s => s.trim());
-  if (f.length < 5 || !/^\d$/.test(f[0])) return null;
-  if (f.length > 20) return null;                                // 項目が多すぎる=別のコードの断片が余計に付いている
-  if (f.length >= 17) {                                          // 二次元コード3(19項目。最後の断片が欠けて17〜18項目でも可): 満了日・初度登録が決まった形か
-    if (!/^\d{6}$/.test(f[3]) || !/^\d{4}$/.test(f[4])) return null;
-    let sc = 6;
-    if (f[3] === "999999" || parseYYMMDD(f[3])) sc += 2;
-    if (f[4] === "9999" || parseYYMM(f[4])) sc += 2;
-    if (!f[2] || /^\d{5,10}$/.test(f[2]) || isFiller(f[2])) sc += 1;
-    if (/^(?:[0-9A-Z]{2,4}-)?[A-Z][A-Z0-9]{2,11}$/.test(zen2han(f[5] || "").toUpperCase())) sc += 3;   // 型式の形(例 2RG-NKR85AN)
-    if (/^\d{2}$/.test(f[f.length - 1])) sc += 2;                                                       // 最後の項目=燃料コード(2桁)
-    if (f.length === 19) sc += 1;
-    return { kind: 3, score: sc };
-  }
-  if (f.length <= 7) {                                           // 二次元コード2(6項目): 車台番号が決まった形か
-    const vin = zen2han(f[3] || "").toUpperCase();
-    if (!/^[A-Z0-9\[\]\-]{4,23}$/.test(vin) || isFiller(vin)) return null;
-    let sc = 6;
-    if (isValidPlate((f[1] || "").replace(/[　 ]+/g, " ").trim())) sc += 1;
-    const eng = zen2han(f[4] || "").toUpperCase().trim();
-    if (eng && !eng.startsWith("*") && /^[A-Z0-9\-]{2,10}$/.test(eng) && !/^\d+$/.test(eng)) sc += 1;
-    if (f.length === 6) sc += 1;
-    if (/^\d{1,3}$/.test(f[f.length - 1])) sc += 1;                                                     // 最後の項目=帳票種別(短い数字)
-    return { kind: 2, score: sc };
-  }
-  return null;
-}
-const solveCache = new Map();
-const qrSeq = new Map();   // QR本文 → 連結QRの情報 {id, idx, size}(ZXing-C++が読めた時だけ入る)。あれば並び順は確定できる
-function solveCodes(list) {
-  const F = [...new Set(list)];
-  const n = F.length;
-  if (n === 0 || n > 8) return null;                             // 断片が多すぎる(別の車両が混ざった等)ときは従来の連結に任せる
-  const key = F.join("\u0001") + "\u0002" + qrSeq.size;
-  if (solveCache.has(key)) return solveCache.get(key);
-  const groups = [];
-  const rec = (used, seq) => {
-    if (seq.length) {
-      const sc = scoreCode(seq.map(i => F[i]).join(""));
-      let inv = 0; for (let a = 0; a < seq.length; a++) for (let b = a + 1; b < seq.length; b++) if (seq[a] > seq[b]) inv++;   // 読み取り順と逆の並びほど不利(同点の時だけ効く)
-      if (sc) groups.push({ mask: used, seq, kind: sc.kind, score: sc.score - inv * 0.01 });
-    }
-    if (seq.length >= 4) return;
-    for (let i = 0; i < n; i++) if (!(used & (1 << i))) rec(used | (1 << i), seq.concat(i));
-  };
-  rec(0, []);
-  // 連結QR(structured append)の情報が揃っているものは、その順序で確定(最優先)
-  const byId = {};
-  F.forEach((t, i) => { const m = qrSeq.get(t); if (m && m.size > 1) ((byId[m.id + "|" + m.size] = byId[m.id + "|" + m.size] || {})[m.idx] = i); });
-  Object.keys(byId).forEach(k => {
-    const size = +k.split("|").pop(), g = byId[k], seq = [];
-    for (let j = 0; j < size; j++) { if (g[j] == null) return; seq.push(g[j]); }
-    let mask = 0; seq.forEach(i => mask |= 1 << i);
-    const sc = scoreCode(seq.map(i => F[i]).join(""));
-    groups.push({ mask, seq, kind: sc ? sc.kind : 0, score: 100 });
-  });
-  const pop = m => { let c = 0; while (m) { c += m & 1; m >>= 1; } return c; };
-  const memo = new Map();
-  const best = mask => {                                         // mask=まだ使っていない断片。最も多く正しいコードに組み込めるものを選ぶ
-    if (!mask) return { cov: 0, score: 0, picks: [] };
-    if (memo.has(mask)) return memo.get(mask);
-    const low = mask & -mask;
-    let top = best(mask & ~low);
-    for (const g of groups) {
-      if ((g.mask & low) && (g.mask & mask) === g.mask) {
-        const r = best(mask & ~g.mask), cov = r.cov + pop(g.mask), score = r.score + g.score;
-        if (cov > top.cov || (cov === top.cov && score > top.score)) top = { cov, score, picks: r.picks.concat(g) };
-      }
-    }
-    memo.set(mask, top); return top;
-  };
-  const r = best((1 << n) - 1);
-  let usedMask = 0; r.picks.forEach(g => usedMask |= g.mask);
-  const out = { codes: r.picks.map(g => g.seq.map(i => F[i]).join("")), kinds: r.picks.map(g => g.kind), covered: r.cov, rest: F.filter((_, i) => !(usedMask & (1 << i))), n };
-  out.restMask = usedMask;
-  if (solveCache.size > 50) solveCache.clear();
-  solveCache.set(key, out);
-  return out;
-}
-/* 読めたQRの状況(進捗表示用): 何個読めて、そのうち何個がコードとして組み上がったか */
-function qrStatus(payloadSet) {
-  const list = [...payloadSet], sol = solveCodes(list);
-  return { n: list.length, solved: sol ? sol.covered : 0, kinds: sol ? sol.kinds : [] };
-}
-
-const zen2han = s => s.replace(/[Ａ-Ｚａ-ｚ０-９]/g,
-  c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/　/g, " ");
-
-/* フィラー(埋め草)判定: 車検証二次元コードは非該当フィールドを 9999… / 0000… / **** 等で埋める。
-   同一文字の連続(長さ4以上)は「未設定」とみなし、正しい値の位置に誤って固定されるのを防ぐ */
-function isFiller(v) {
-  if (!v) return true;
-  const t = String(v).replace(/[\s\-\[\]]/g, "");
-  if (t.length < 4) return false;
-  return /^(.)\1+$/.test(t) || /^\*+$/.test(t);   // 9999999 / 0000000 / AAAAA / ***** など
-}
-/* 登録番号(ナンバー)の妥当性: 地名(漢字/かな)＋分類番号＋かな＋一連番号。数字のみ/記号のみは不可 */
-function isValidPlate(v) {
-  if (!v) return false;
-  const t = String(v).trim();
-  if (!t) return false;
-  if (/^[\d\s\-ー－]+$/.test(t)) return false;          // 数字(と区切り)だけはナンバーではない
-  return /[぀-ヿ゠-ヿ㐀-鿿一-龠]/.test(t);              // 地名(漢字)またはかなを含むこと
-}
-
-function parseYYMMDD(s) {
-  if (!s || !/^\d{6}$/.test(s) || s === "999999") return null;
-  const yy = +s.slice(0, 2), mm = +s.slice(2, 4), dd = +s.slice(4, 6);
-  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
-  const year = 2000 + yy; // 電子車検証制度上、有効期限が19xxはあり得ない
-  return new Date(year, mm - 1, dd);
-}
-function parseYYMM(s) {
-  if (!s || !/^\d{4}$/.test(s) || s === "9999") return null;
-  const yy = +s.slice(0, 2), mm = +s.slice(2, 4);
-  if (mm < 1 || mm > 12) return null;
-  const now = new Date();
-  // 下2桁の世紀補完: 今年+1より先なら19xx (旧車対応)
-  const year = (2000 + yy <= now.getFullYear() + 1) ? 2000 + yy : 1900 + yy;
-  return { year, month: mm };
-}
-const fmtDate = d => d ? `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}` : null;
-/* 指定・類別の表示整形: 現行=9桁(5-4)/旧=7桁(5-2)/大型・特装・輸入=記載なし(空) */
-function formatKata(k) {
-  if (!k) return null;
-  const s = String(k).replace(/[^0-9]/g, "");
-  if (!s) return null;
-  if (s.length >= 8) return s.slice(0, s.length - 4) + "-" + s.slice(s.length - 4); // 型式指定番号-類別区分番号(4桁)
-  if (s.length >= 6) return s.slice(0, s.length - 2) + "-" + s.slice(s.length - 2); // 旧車: 類別2桁
-  return s;
-}
-
-function parseStructured(codes) {
-  const out = {};
-  for (const code of codes) {
-    const f = code.split("/").map(s => s.trim());
-    if (f.length < 2 || !/^\d$/.test(f[0])) continue;
-
-    // 二次元コード3 (19フィールド): 型式・満了日・初度登録
-    if (f.length >= 17) {
-      const kata = f[2] && /^\d{5,10}$/.test(f[2]) && !isFiller(f[2]) ? f[2] : null;
-      if (kata) out.kataShitei = kata;
-      const exp = parseYYMMDD(f[3]);
-      if (exp) out.expiry = exp;
-      const first = parseYYMM(f[4]);
-      if (first) out.firstReg = first;
-      const type = zen2han(f[5] || "").toUpperCase();
-      if (type && !type.startsWith("*")) out.type = type;
-      const fuel = f[18] || f[f.length - 1];
-      if (/^\d{2}$/.test(fuel)) out.fuelCode = fuel;
-      out.structured = true;
-      out.code3 = true;   // コード3を実際に組み立てた印(OCR・AIの推測値と区別する)
-    }
-    // 二次元コード2 (6フィールド): 登録番号・車台番号・原動機型式
-    else if (f.length >= 5 && f.length <= 7) {
-      const plateRaw = (f[1] || "").replace(/[　 ]+/g, " ").trim();
-      if (isValidPlate(plateRaw)) out.plate = plateRaw;   // 地名(漢字/かな)を含むもののみ。数字のみは不可
-      const vin = zen2han(f[3] || "").toUpperCase();
-      if (/^[A-Z0-9\[\]\-]{4,23}$/.test(vin) && !isFiller(vin)) out.vin = vin;
-      // f[4] = 原動機型式 (位置で確定。空欄/伏字/純数字の帳票種別・フィラーは除外)
-      const eng = zen2han(f[4] || "").toUpperCase().trim();
-      if (eng && !eng.startsWith("*") && /^[A-Z0-9\-]{2,10}$/.test(eng) && !/^\d+$/.test(eng) && !isFiller(eng)) out.engine = eng;
-      out.structured = true;
-    }
-  }
-  return out;
-}
-
-/* ---- 従来ヒューリスティック(維持・フォールバック) ----
-   exclude: 原動機型式など「型式候補にしてはいけない」値の集合 */
-function parseHeuristic(fields, exclude = new Set()) {
-  let type = null, vin = null, plate = null, engine = null;
-  for (const f of fields) {
-    const u = zen2han(f).toUpperCase();
-    if (!vin && /^[A-Z0-9]{2,8}-[0-9]{5,8}$/.test(u)) { vin = u; continue; }
-    // ハイフン付き型式(排ガス記号-車種記号)は型式として確実(エンジン型式と紛れない)
-    if (!type && /^[0-9A-Z]{2,4}-[A-Z][A-Z0-9]{2,8}$/.test(u) && !/^[0-9]+$/.test(u.split("-")[1])) { type = u; continue; }
-    if (!plate && /[぀-ヿ㐀-鿿]/.test(f) && f.length <= 12) { plate = f; continue; }
-    // 単独の短い英数字コード(K6A / EF / 3SZ 等)は原動機型式とみなす。
-    // ※ 型式(車種)には入れない → 型式は車台番号の接頭辞 or コード3で確定させる(原動機型式の誤混入を防止)
-    if (!engine && !exclude.has(u) && /^[A-Z0-9]{2,7}$/.test(u) && /[A-Z]/.test(u) && !/^\d+$/.test(u)) { engine = u; continue; }
-  }
-  return { type, vin, plate, engine };
-}
-
-function parsePayloads(payloadSet) {
-  const list = [...payloadSet];
-  // 構造が確認できた分は順序に関係なく組み立て、残りは従来どおり読み取り順に連結する
-  const sol = solveCodes(list);
-  const codes = sol && sol.covered ? sol.codes.concat(reconstructCodes(sol.rest)) : reconstructCodes(list);
-  const s = parseStructured(codes);
-
-  const rawFields = [], guessFields = [];
-  list.forEach(p => p.split("/").forEach(f => { f = f.trim(); if (f) rawFields.push(f); }));
-  // 推測の対象は「組み上がっていない断片」だけ。組み上がったコードの項目は構造から確定しており、
-  // 含めると別の項目(例: コード3の打刻位置 ABC12)を原動機型式と取り違える
-  (sol && sol.covered ? sol.rest : list).forEach(p => p.split("/").forEach(f => { f = f.trim(); if (f) guessFields.push(f); }));
-  const uniq = [...new Set(rawFields)], guessUniq = [...new Set(guessFields)];
-  // 型式・車台番号・原動機型式(確定済み)はヒューリスティックの再判定から除外
-  const exclude = new Set([s.engine, s.vin, s.type].filter(Boolean).map(x => zen2han(x).toUpperCase()));
-  const h = parseHeuristic(guessUniq, exclude);
-
-  // 型式は コード3(f[5]) 優先 → 無ければ車台番号の接頭辞(例 MK21S-149973 → MK21S) → ハイフン付き型式
-  const vinVal = s.vin || h.vin || null;
-  const vinPref = vinVal ? (vinVal.match(/^([A-Z0-9]{2,8})-\d{3,8}$/) || [])[1] : null;
-  let type   = s.type || vinPref || h.type || null;
-  let engine = s.engine || h.engine || null;
-  // 誤混入是正: 原動機型式が型式欄に入っていたら車台番号接頭辞へ差し替え(無ければ空)
-  if (type && engine && type === engine) type = vinPref || null;
-
-  return {
-    type:     type,
-    vin:      vinVal,
-    plate:    s.plate  || h.plate  || null,
-    engine:   engine,
-    expiry:   s.expiry || null,
-    firstReg: s.firstReg || null,
-    kataShitei: s.kataShitei || null,
-    structured: !!s.structured,
-    code3: !!s.code3,
-    // 二次元コードの項目位置から直接取れた値＝確かな値。推測(ヒューリスティック)より優先する。
-    // 満了日・初度登録もコード3の決まった位置から取るので確定値に含める(OCRの推測に負けないように)。
-    sure: { type: !!s.type, vin: !!s.vin, engine: !!s.engine, plate: !!s.plate, kataShitei: !!s.kataShitei,
-            expiry: !!s.expiry, firstReg: !!s.firstReg },
-    raw: uniq,
-  };
-}
+/* 車検証QRの組み立てと読み取り(parsePayloads・qrStatus・zen2han など)は lib/shaken-parse.js */
 
 /* ================= スキャン(ライブ/写真) ================= */
 const payloads = new Set();
@@ -845,7 +588,6 @@ async function zxwRead(imageData, max) {
     if (r && r.isValid) {
       const t = zxwText(r);
       if (t && out.indexOf(t) < 0) out.push(t);
-      if (t && r.sequenceSize > 1 && r.sequenceIndex >= 0) qrSeq.set(t, { id: String(r.sequenceId || ""), idx: r.sequenceIndex, size: r.sequenceSize });   // 連結QR(○個中○番目)
     }
   });
   return out;
@@ -893,7 +635,7 @@ let scanStartAt = 0;   // スキャン開始時刻(開始直後に重い処理�
 function freshAcc() { return { type: null, vin: null, engine: null, plate: null, expiry: null, firstReg: null, kataShitei: null, rid: null, raw: [] }; }
 let acc = freshAcc();
 let accSure = {};   // 二次元コードの項目位置から確定した項目(推測値より強い)
-let accCode3Read = false;   // 二次元コード3を実際に組み立てて読んだか。OCR・AIの推測値では立たない
+let accCode2Read = false, accCode3Read = false;   // 二次元コード2・3を実際に組み立てて読んだか。OCR・AIの推測値では立たない
 function mergeAcc(d) {
   // 読み取り順に依存せず、正しい値を採用する:
   //  ・フィラー(9999999等)は取り込まない  ・既存がフィラーなら実値で上書き
@@ -909,9 +651,10 @@ function mergeAcc(d) {
     if (fillable.has(k) && isStr && isFiller(nv)) continue;                 // フィラーは無視
     if (k === "plate" && !isValidPlate(nv)) continue;                       // 登録番号は数字のみ不可(地名を含むこと)
     const empty = !acc[k] || (fillable.has(k) && typeof acc[k] === "string" && isFiller(acc[k]));
-    if (sure[k]) { if (empty || !accSure[k]) { acc[k] = nv; accSure[k] = true; } continue; }  // 確定値: 推測値なら上書き
+    if (sure[k]) { acc[k] = nv; accSure[k] = true; continue; }              // 確定値: 読むたびに全部のQRから組み直すので、いちばん新しい値が正しい
     if (empty) acc[k] = nv;                                                 // 推測値: 空いている時だけ
   }
+  if (d.code2) accCode2Read = true;
   if (d.code3) accCode3Read = true;
   if (d.rid && !acc.rid) acc.rid = d.rid;   // 表示中の車両IDを引き継ぐ(同じ車として追記・別レコード化を防ぐ)
   if (d.raw) { const s = new Set(acc.raw); d.raw.forEach(x => x && s.add(x)); acc.raw = [...s]; }
@@ -924,26 +667,19 @@ function hasCode3() { return accCode3Read; }
 /* 読み取り完了。コード2(車台番号・原動機型式)だけで終わらせると有効期間が毎回落ちるので、
    コード3まで揃って初めて「完了」とする。コード3が読めない車検証のために、
    車台番号が取れたあとは下の猶予(CODE3_WAIT_MS)で打ち切る仕組みがあるので止まることはない。 */
-function accComplete() {
-  if (!(acc.vin && acc.engine && hasCode3())) return false;
-  const st = qrStatus(payloads);
-  // コード2・コード3の両方が組み上がって初めて確定とする。
-  // ★以前はここに「読めた断片が全部組み上がっていれば完了」という逃げ道があった。
-  //   コード2の2個だけを読んだ状態でもこれは成立する(2個読んで2個とも組み上がっている)ので、
-  //   横に5個並ぶうちの2個を読んだ時点で「✓読み取り完了」になり、満了日・初度登録が
-  //   OCRの推測値のまま表示されていた。
-  //   コード3が読めない車検証は、別途 CODE3_WAIT_MS の猶予で打ち切るので止まらない。
-  return st.kinds.indexOf(2) >= 0 && st.kinds.indexOf(3) >= 0;
-}
-const CODE3_WAIT_MS = 4000;   // 新しいQRが読めなくなってから、有効期間(コード3)を待つ時間。QRを読むたびに数え直す(横にずらして読み進める間は終わらせない)
+function accComplete() { return accCode2Read && accCode3Read; }
+const CODE3_WAIT_MS = 8000;   // 新しいQRが読めなくなってから、残りのコードを待つ時間。短いと、ずらしている間に終わって型式が空のまま表示される。QRを読むたびに数え直す(横にずらして読み進める間は終わらせない)
 function accResult() {
   return { ...acc, rid: acc.rid || null,
     raw: acc.raw.length ? acc.raw : [acc.type, acc.engine, acc.vin, acc.plate].filter(Boolean),
     // 満了日が二次元コード3から取れた値かどうか。OCR・AIの推測値を確定値の顔で見せないため。
     expirySure: !!accSure.expiry, firstRegSure: !!accSure.firstReg,
+    // QRで読んだのに型式・車台番号が推測(車台番号の前半・文字読み取り・AI)の時は「要確認」を出す
+    vinSure: !payloads.size || !!accSure.vin, typeSure: !payloads.size || !!accSure.type,
+    qrFull: accComplete(),
     qrRaw: [...payloads] };
 }
-function resetScan() { payloads.clear(); acc = freshAcc(); accSure = {}; accCode3Read = false; scanComplete = false; scanOkPending = false; tickBusy = false; nativeBusy = false; lastScanProc = 0; lastNewDataAt = Date.now(); lastOcrAt = 0; lastOcrCand = { type: null, vin: null, expiry: null }; if (typeof scanGrace !== "undefined" && scanGrace) { clearTimeout(scanGrace); scanGrace = null; } toggle("scanOK", false); }
+function resetScan() { payloads.clear(); acc = freshAcc(); accSure = {}; accCode2Read = accCode3Read = false; scanComplete = false; scanOkPending = false; tickBusy = false; nativeBusy = false; lastScanProc = 0; lastNewDataAt = Date.now(); lastOcrAt = 0; lastOcrCand = { type: null, vin: null, expiry: null }; if (typeof scanGrace !== "undefined" && scanGrace) { clearTimeout(scanGrace); scanGrace = null; } toggle("scanOK", false); }
 
 $("btnStart").addEventListener("click", startLiveScan);
 /* 再スキャン: 状態を初期化しカメラを開き直す(検出が固まった時の確実な復帰手段) */
@@ -1151,15 +887,13 @@ function afterScanUpdate(src) {
   if (accComplete()) { finalizeScan(); return; }
   // 安定化: 確実な読取である「車台番号(コード2)」を基準に確定。型式だけの曖昧な状態では完了しない。
   if (acc.vin) {
-    const c3 = hasCode3();
-    setScanMsg(c3 ? "✓ 読み取り中… そのままかざしてください"
+    setScanMsg(hasCode3() ? "あと少し: 車台番号側のQR(横に並んだ別のQR)も写してください"
                   : "✓ 車台番号を読みました。有効期間は別のQRにあります。横にずらして残りのQRも写してください");
     // 車台番号が取れたら猶予を置いて残りQR(コード3=有効期間・初度登録・型式)も拾ってから確定する。
-    // コード3がまだなら長めに待つ(500ミリ秒では実際には間に合わず、有効期間が毎回落ちていた)。
     // 新しい項目が読めるたびに待ち時間を数え直す。車台番号(コード2)を読んだ直後に打ち切ると、
     // 横にずらして残りのQRを読んでいる途中で終わってしまい、有効期間・型式が毎回落ちていた。
     if (scanGrace) clearTimeout(scanGrace);
-    scanGrace = setTimeout(() => { scanGrace = null; if (scanning && acc.vin) finalizeScan(); }, c3 ? 500 : CODE3_WAIT_MS);
+    scanGrace = setTimeout(() => { scanGrace = null; if (scanning && acc.vin) finalizeScan(); }, CODE3_WAIT_MS);
     return;
   }
   // 型式のみ(コード3先読み)の場合は、車台番号(コード2)を必須として待ち続ける。
@@ -1331,7 +1065,7 @@ $("qrPhotoIn").addEventListener("change", async e => {
 function updateScanProgress(d) {
   const box = $("scanProgress");
   const qs = qrStatus(payloads);
-  const qrLine = qs.n ? '<div class="progQR">QR ' + qs.n + '個 読み取り済み' + ((d.vin && hasCode3()) ? "" : ' — 残りのQRも写してください') + '</div>' : "";
+  const qrLine = qs.n ? '<div class="progQR">QR ' + qs.n + '個 読み取り済み' + (accComplete() ? "" : ' — 残りのQRも写してください') + '</div>' : "";
   const items = [
     ["車台番号", d.vin], ["原動機型式", d.engine], ["登録番号", d.plate], ["指定・類別", formatKata(d.kataShitei)],
   ];
@@ -1406,6 +1140,8 @@ function buildQrParsePrompt(rawList) {
     "以下はスマホで読み取った車検証QRコードの生データ(複数のQRを行ごとに記載、フィールドは「/」区切り)です。",
     "車検証の二次元コード仕様(二次元コード2: バージョン/登録番号/標板コード/車台番号/原動機型式/帳票種別。二次元コード3: バージョン/打刻位置/型式指定番号類別区分番号/有効期間満了日(YYMMDD)/初度登録年月(YYMM)/型式/以降に軸重・騒音・燃料種別等)を踏まえ、各データを正しい項目に振り分けてください。",
     "重要(配置ミス防止): kataShitei(型式指定番号・類別区分番号)は『型式指定番号(最大5桁)＋類別区分番号(最大4桁)』を連結した数字で、現行車は9桁・旧車は7桁になる。大型車・特装車・輸入車には存在しない(その場合はnull)。原動機型式や帳票種別の数字をkataShiteiに入れないこと。車台番号は英数字＋ハイフン、原動機型式は短い英数字、登録番号は地名(漢字)を含むことで区別する。各値を取り違えないよう、桁数と文字種で必ず検証すること。",
+    "軽自動車は先頭に K/ が付く(K/22/車両番号/標板コード/車台番号/原動機型式/帳票種別、K/32/打刻位置/型式指定番号類別区分番号/有効期間満了日/初度検査年月/型式/以降に軸重等)。",
+    "データは途中で切れていることがある。途中で切れた値や、どの項目か確かでない値は入れずにnullにすること。",
     "999999や9999は未設定を意味します。日付は西暦に変換(満了日・初度登録年月の下2桁年は20xxと解釈)。",
     "出力は厳密なJSONのみ(前後に文章やコードフェンス不要)。キーは以下、該当データが無ければnull:",
     '{"type":型式, "vin":車台番号, "engine":原動機型式, "plate":登録番号, "kataShitei":型式指定番号類別区分番号(数字のみ連結), "expiry":有効期間満了日(YYYY-MM-DD), "firstRegYear":初度登録の西暦年(数値), "firstRegMonth":初度登録の月(数値), "fuel":燃料種別}',
@@ -1586,6 +1322,7 @@ async function runAiQrParse(fromAuto) {
     const r = await geminiAsk(buildQrParsePrompt(raw), { mode: "flash" });   // 構造抽出はflashで高速
     const obj = extractJson(r.text);
     if (!obj) throw new Error("AIの応答を解釈できませんでした。もう一度お試しください。");
+    if (obj.vin && !/[A-Z\[]/i.test(obj.vin)) obj.vin = null;   // 数字だけ=型式指定番号や満了日との取り違え
     applyAiQr(obj);
     const lines = [];
     if (obj.type) lines.push("型式: " + obj.type);
@@ -1805,7 +1542,8 @@ function extractFromOcrText(text) {
   // パターン抽出 (フォールバック + RAW候補)
   const tokens = norm.match(/[A-Z0-9\-\[\]]{4,23}/g) || [];
   for (const t of [...new Set(tokens)]) {
-    if (/^[A-Z0-9]{2,8}-[0-9]{5,8}$/.test(t)) { if (!vin) vin = t; rawCandidates.push(t); }
+    if (/^(?=[0-9]*[A-Z])[A-Z0-9]{2,8}-[0-9]{5,8}$/.test(t)) { if (!vin) vin = t;   // 英字が無いもの(型式指定番号・電話番号など)は車台番号ではない
+      rawCandidates.push(t); }
     else if (/^[0-9A-Z]{2,4}-[A-Z][A-Z0-9]{2,8}$/.test(t) && !/^[0-9]+$/.test(t.split("-")[1])) { if (!type) type = t; rawCandidates.push(t); }
     else if (/^[A-Z]{2,4}[0-9]{2,3}[A-Z0-9]{0,4}$/.test(t) && t.length <= 9) rawCandidates.push(t);
   }
@@ -1895,6 +1633,7 @@ $("btnVidSave").addEventListener("click", () => {
   current.firstReg = /^\d{4}-\d{2}$/.test(fr) ? { year: +fr.slice(0, 4), month: +fr.slice(5, 7) } : null;
   const ex = $("vidExpiry").value;    // YYYY-MM-DD
   current.expiry = /^\d{4}-\d{2}-\d{2}$/.test(ex) ? new Date(+ex.slice(0, 4), +ex.slice(5, 7) - 1, +ex.slice(8, 10)) : null;
+  current.vinSure = current.typeSure = current.expirySure = true;   // 人が見て直した値なので「要確認」は外す
   // accにも反映
   if (typeof acc !== "undefined") ["type", "engine", "vin", "plate", "kataShitei", "firstReg", "expiry"].forEach(k => acc[k] = current[k]);
   const user = $("vidUser").value.trim();
@@ -2511,7 +2250,7 @@ function showResult(d, opt = {}) {
   // フォールバックUI・スキャン進捗は畳む。次の撮影は新しい車両として開始
   foldEntryAreas();
   toggle("scanProgress", false); toggle("scanActions", false); toggle("qrPhotoStatus", false);
-  toggle("fallbackLinks", false); toggle("lnkShowTetsuzuki", false);   // 車両表示中はホームの入口を出さない
+  toggle("fallbackLinks", false);
   scanComplete = true;
   // 保存済みの使用者名を表示
   const histEntry = findHistEntry(getHistory(), d);
@@ -2520,17 +2259,20 @@ function showResult(d, opt = {}) {
   // QR生データがあり、未取得項目があればAI解析(自動実行・タップ不要)
   current.qrRaw = d.qrRaw && d.qrRaw.length ? d.qrRaw : (current.qrRaw || []);
   // 表示項目: 車名(分かる時だけ) / 型式 / 車台番号 / 原動機型式 / 登録番号 / 指定・類別 / 使用者
-  const missing = !d.engine || !d.plate || !d.kataShitei;
+  const missing = !d.qrFull && (!d.engine || !d.plate || !d.kataShitei);   // QRを読み切っていれば、空の項目は車検証にも無い(大型・特装の指定類別など)
   toggle("aiQrParse", current.qrRaw.length > 0 && missing);
   toggle("aiQrStatus", false);
   aiQrDone = false;
   // スキャン由来で未取得項目がある時は、メカ君のQR解析を自動で開始(ワンタップ不要)
   if (opt && opt.fromScan && !opt.noAutoAi && current.qrRaw.length > 0 && missing) setTimeout(() => { if (!aiQrDone) runAiQrParse(true); }, 60);
-  setText("rType", han(d.type) || "—");
   setText("rEngine", han(d.engine) || "—");
-  setText("rVin", han(d.vin) || "未検出");
+  [["rType", "型式", d.type, d.typeSure, "—"], ["rVin", "車台番号", d.vin, d.vinSure, "未検出"]].forEach(([id, label, v, sure, none]) => {
+    const el = $(id), dt = el.previousElementSibling, ng = !!v && sure === false;
+    el.textContent = han(v) || none; dt.textContent = label + (ng ? "（要確認）" : "");   // 値の後ろに付けると狭い画面で切れる
+    el.classList.toggle("vhUnsure", ng); dt.classList.toggle("vhUnsure", ng);
+  });
   setText("rPlate", han(d.plate) || "—");
-  setText("rKata", han(formatKata(d.kataShitei)) || "記載なし");
+  setText("rKata", han(formatKata(d.kataShitei)) || (d.qrRaw && d.qrRaw.length && d.qrFull === false ? "未取得" : "記載なし"));   // 読み切れていない時に「記載なし」とは言わない
   // ※ String(Date) をそのまま出していたため「Mon Mar 15 2027 00:00:00 GMT+0900 (日本標準時)」と表示されていた
   const _ex = d.expiry ? fmtYMD(d.expiry) : "";
   // 二次元コード3から読めた値でなければ「要確認」を付ける。券面OCRの推測値を、
@@ -3211,11 +2953,10 @@ function openHandovers() {
 /* 履歴ID指定。入庫ボードから表示中でない車両のポップアップを開く時に使う
    (currentを見ると別の車の申し送りを出してしまう) */
 function handoversForRid(rid) {
-  try {
-    const h = rid ? (getHistory() || []).find(x => x.rid === rid) : null;
-    if (!h) return [];
-    return handoversIn(mergeKarte(h.karte, []).filter(k => !k.deleted));
-  } catch (e) { return []; }
+  try { return handoversOfHist(rid ? (getHistory() || []).find(x => x.rid === rid) : null); } catch (e) { return []; }
+}
+function handoversOfHist(h) {
+  return h ? handoversIn(mergeKarte(h.karte, []).filter(k => !k.deleted)) : [];
 }
 function handoverMeta(k) {
   // 走行距離は桁区切りで読ませる(ここは警告なので一目で読めることを優先)
@@ -3256,6 +2997,7 @@ function nextBlockHtml(k) {
 }
 function renderKarte() {
   try { renderHandover(); } catch (e) {}
+  try { fillNextInsp(); } catch (e) {}
   try { refreshTensuBtn(); } catch (e) {}
   const box = $("karteList"); if (!box) return;
   const cntEl = $("karteCount");
@@ -6103,6 +5845,8 @@ function expiryDays(h) {
 function histMatches(h) {
   if (_hxF === "yard" && !(h.intakeKind && INTAKE_KINDS[h.intakeKind] && !h.intakeOut)) return false;
   if (_hxF === "near") { const d = expiryDays(h); if (d === null || d > 60) return false; }
+  if (_hxF === "insp") { const d = expiryDays({ expiry: h.nextInsp }); if (d === null || d > 30) return false; }
+  if (_hxF === "ho" && !handoversOfHist(h).length) return false;
   const q = _hxQ.trim();
   if (!q) return true;
   const hay = [h.plate, h.name, h.type, h.vin, h.engine].map(x => normPlate(String(x || ""))).join(" ");
@@ -6130,11 +5874,16 @@ function renderHistory() {
     const expTxt = (ed === null) ? "満了日 不明"
       : (ed < 0 ? "満了切れ " : "満了 ") + fmtYMD(h.expiry);
     const kn = (h.karte || []).filter(k => k && !k.deleted).length;
+    const hoN = handoversOfHist(h).length;
+    const idays = expiryDays({ expiry: h.nextInsp });
+    const inspHtml = idays === null ? "" : '<span class="hExp' + (idays < 0 ? " over" : idays <= 14 ? " soon" : idays <= 30 ? " near" : "") + '">' +
+      esc((idays < 0 ? "点検日過ぎ " : "点検 ") + fmtYMD(h.nextInsp)) + '</span>';
     main.innerHTML = '<div class="hTop"><span class="hPlate">' + esc(title) + '</span></div>' +
       '<div class="hSub">' + esc(dispText(h.type) || "型式不明") + " ・ " + esc(dispText(h.vin) || "車台番号なし") + '</div>' +
-      '<div class="hFoot"><span class="hExp' + expCls + '">' + esc(expTxt) + '</span>' +
+      '<div class="hFoot"><span class="hExp' + expCls + '">' + esc(expTxt) + '</span>' + inspHtml +
       '<span class="hLast">最終入庫 ' + dt.getFullYear() + "/" + String(dt.getMonth() + 1).padStart(2, "0") + "/" + String(dt.getDate()).padStart(2, "0") + '</span>' +
-      (kn ? '<span class="hKarte">カルテ ' + kn + '</span>' : "") + '</div>';
+      (kn ? '<span class="hKarte">カルテ ' + kn + '</span>' : "") +
+      (hoN ? '<span class="hHo">申し送り ' + hoN + '</span>' : "") + '</div>';
     main.addEventListener("click", () => showResult(histToResult(h), { fromScan: false }));
     slide.appendChild(main);
     // 入庫区分は法人版の管理者のみ表示(個人版には出さない)
@@ -6717,6 +6466,7 @@ function renderDiagResults(dtcs, symptoms, vf, text) {
   const typeQ = current.type ? current.type + " " : "";
 
   if (!dtcs.length && !symptoms.length) {
+    if (aiOK() && isImportCar(text)) return;   // 輸入車の独自番号は表に無い。このあと出るメカ君の見解が答える
     box.innerHTML = '<div class="empty">該当するコード・症状が見つかりませんでした。<br>症状は「白煙」「異音」「始動不良」のような言葉を含めると拾いやすくなります。</div>';
     return;
   }
@@ -6732,6 +6482,11 @@ function renderDiagResults(dtcs, symptoms, vf, text) {
     if (d.checks && d.checks.length) {
       const h = document.createElement("div"); h.className = "hint"; h.style.marginTop = "10px"; h.textContent = "確認手順:";
       body.append(h, ulFlat(d.checks, true));
+    }
+    if (!d.exact && aiOK() && !(typeof isDemo === "function" && isDemo())) {   // デモの回答例には意味の欄が無い
+      const h = document.createElement("div"); h.className = "hint"; h.style.marginTop = "10px";
+      h.textContent = "内蔵の表に無いコードです。意味と確かめる順番は、上の「メカ君の見解」の『コードの意味（未確認）』に出ます。";
+      body.append(h);
     }
     findGuidesForCode(code).forEach(g => body.appendChild(guideDetails(g)));
     sec.appendChild(searchLink(typeQ + code + " 原因 修理", "「" + (typeQ ? current.type + "＋" : "") + code + "」で事例検索"));
@@ -6925,7 +6680,8 @@ $("btnGeminiSave").addEventListener("click", () => {
      失敗が続くとFAINES側(Drupalのflood制御)で一時的に入れなくなるので、
      試す操作は連打させない(サーバー側でも20秒の間隔を強制している)。 */
 let fainesSt = null;
-function fainesReady() { const c = window.Cloud || {}; return !!(c.isLoggedIn && c.isLoggedIn() && c.tenantId && c.tenantId()); }
+// FAINES連携は法人版(Works)だけ。個人版(Pocket)とデモ(getAppModeがpersonal)では出さず、サーバーも呼ばない
+function fainesReady() { const c = window.Cloud || {}; return !!(getAppMode() !== "personal" && c.isLoggedIn && c.isLoggedIn() && c.tenantId && c.tenantId()); }
 async function fainesCall(name, payload) {
   const c = window.Cloud || {};
   if (!fainesReady()) throw new Error("会社のクラウド同期にログインしてください。");
@@ -6933,6 +6689,7 @@ async function fainesCall(name, payload) {
 }
 function renderFainesStat() {
   const el = $("fainesStat"); if (!el) return;
+  toggle("fainesShareRow", !!(fainesReady() && fainesSt && fainesSt.registered));   // 登録済みのときだけスイッチを出す
   if (!fainesReady()) { el.textContent = "会社のクラウド同期にログインすると登録できます。"; return; }
   const s = fainesSt;
   if (!s) { el.textContent = "確認中…"; return; }
@@ -6942,6 +6699,8 @@ function renderFainesStat() {
   else if (s.lastOk === false) t += " — 接続できませんでした" + (s.lastWhy ? "（" + s.lastWhy + "）" : "");
   if (s.lastAt) { try { t += " / 最終確認 " + new Date(s.lastAt).toLocaleString("ja-JP"); } catch (e) {} }
   el.textContent = t;
+  const sw = $("swFainesShare");
+  if (sw) { sw.classList.toggle("on", !!s.share); sw.setAttribute("aria-checked", s.share ? "true" : "false"); }
 }
 async function loadFainesSt() {
   if (!fainesReady()) { renderFainesStat(); return; }
@@ -6982,6 +6741,18 @@ $("btnFainesClear") && $("btnFainesClear").addEventListener("click", async () =>
   await fainesBusy("btnFainesClear", "消しています…", async () => {
     try { const r = await fainesCall("fainesClear"); fainesSt = (r && r.status) || { registered: false }; renderFainesStat(); }
     catch (e) { uiAlert("削除に失敗しました: " + (e.message || e)); }
+  });
+});
+$("swFainesShare") && $("swFainesShare").addEventListener("click", async () => {
+  const on = !(fainesSt && fainesSt.share);
+  if (on && !await uiConfirm("自社のメンバーが、IDとパスワードを入れずにFAINESを開けるようにします。\n\nログインはメンバーのスマホから行います。メンバーが辞めたときは、FAINESのパスワードを変えて登録し直してください。\n\nONにしますか？")) return;
+  await fainesBusy("swFainesShare", "", async () => {
+    try {
+      const r = await fainesCall("fainesShare", { on: on });
+      fainesSt = (r && r.status) || fainesSt;
+      fgStatus = undefined; fgTicket = null;   // 手形を取り直す(OFFにしたら手元の手形も捨てる)
+      renderFainesStat();
+    } catch (e) { uiAlert("切り替えに失敗しました: " + (e.message || e)); }
   });
 });
 /* セクションを開いたときに初めて状態を取る(起動毎に問い合わせない) */
@@ -7413,6 +7184,32 @@ function diagSearchDirective(withSearch) {
     : "【この回答ではWeb検索は使えない】確実に知っている事実と、一般的な傾向からの推測を区別すること。型式固有の数値・手順・事例で確証が無いものには（要確認）を付ける。知らないことを知っているように書かない。"
       + "検索していないのだから、出典・URL・資料名・『◯◯によると』のような引用元の記載は一切書かないこと(実際に確認していない出典を書くと現場が誤って信用する)。";
 }
+/* 輸入車か: 入力・車種名にメーカー名がある、または車台番号が17桁(国産は「型式-番号」で17桁にならない) */
+const IMPORT_MAKER_RE = /BMW|ベンツ|メルセデス|Mercedes|アウディ|Audi|ワーゲン|\bVW\b|ボルボ|Volvo|ポルシェ|Porsche|プジョー|Peugeot|シトロエン|Citroen|ルノー|Renault|フィアット|\bFiat\b|アバルト|アルファ\s?ロメオ|\bMINI\b|ミニクーパー|ジャガー|Jaguar|ランドローバー|レンジローバー|ジープ|\bJeep\b|シボレー|キャデラック|テスラ|Tesla|輸入車|外車/i;
+function isImportCar(text) {
+  return IMPORT_MAKER_RE.test(zen2han(String(text || "")) + " " + (currentVehicleFacts().model || ""))
+    || /^[A-HJ-NPR-Z0-9]{17}$/.test(String(current.vin || "").replace(/\s/g, "").toUpperCase());
+}
+/* 内蔵の表に無いコード(輸入車などのメーカー独自コード)は、車種と一緒にAIに意味を出させる。
+   公式資料で確かめていないので必ず「未確認」と付けさせる。該当しなければ空文字(今までと同じプロンプト)。 */
+function codeMeaningBlock(text) {
+  const dtcs = extractDTCs(text), imp = isImportCar(text);
+  // BMWの「2A82」のような、英字と数字が混ざった4〜6桁。国産の型式と紛れるので輸入車のときだけ拾う
+  const maker = imp ? (zen2han(text).toUpperCase().match(/\b(?=[A-F]*[0-9])(?=[0-9]*[A-F])[0-9A-F]{4,6}\b/g) || []).filter(c => !dtcs.includes(c)) : [];
+  const unknown = [...new Set(dtcs.filter(c => !lookupDTC(c).exact).concat(maker))];
+  if (!unknown.length && !imp) return "";
+  const f = currentVehicleFacts(), vin = String(current.vin || "").replace(/\s/g, "").toUpperCase();
+  const car = [f.model && "車種 " + f.model, current.type && "型式 " + current.type,
+    current.engine && current.engine !== "—" && "原動機型式 " + current.engine,
+    /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) && "車台番号の頭3桁(製造者) " + vin.slice(0, 3)].filter(Boolean).join(" / ");
+  return [
+    "【コードの意味も答える】" + (unknown.length ? "次のコードは内蔵の表に無い(全部に答える): " + unknown.join(", ") + "。" : "")
+      + (imp ? "輸入車では、P/C/B/Uで始まらないメーカー独自の番号(BMWの16進4〜6桁、VW/アウディの5桁など)も故障コードとして扱う。年式・走行距離・電話番号などの数字はコードとして扱わない。" : ""),
+    "該当するコードがあれば、■原因候補 より前に見出し『■コードの意味（未確認）』を1つ置き、上のコードを1つも省かず、コードごとに1行で『・コード: 意味。確かめる順番: （最初に見る所） → （次） → （その次）』と書くこと。該当するコードが無ければこの見出しは出さない。",
+    "同じコードでもメーカーで意味が違うので、車種が分かればそのメーカーの定義で答え、分からなければ『メーカーが分かると絞れます』と書く。意味を知らないコードは『意味は分かりません。診断機の表示名か整備書で確認』と正直に書き、推測で意味を作らない。",
+    car ? "コードを調べる車: " + car : ""
+  ].filter(Boolean).join("\n");
+}
 function buildDiagPrompt(text, withSearch) {
   const lines = [
     "あなたは『メカ君』。まじめで頼れるロボ整備士(一人称ボク)で、どこかおちゃめな愛嬌もあるが診断は正確第一。下記の形式は守りつつ、各説明は親しみやすく分かりやすい言葉で(冒頭か末尾に軽い一言を添えてもよいが、やりすぎない)。",
@@ -7440,6 +7237,7 @@ function buildDiagPrompt(text, withSearch) {
     "現場で最初にやるべきことを1〜2文で。",
     ""
   ];
+  { const cm = codeMeaningBlock(text); if (cm) lines.push(cm); }
   if (current.type) {
     const code = current.type.includes("-") ? current.type.split("-")[1] : current.type;
     const v = findVehicle(code);
@@ -7791,7 +7589,7 @@ function renderTzDetail(p, ans) {
     el.classList.toggle("on", !!on[i]);
   }));
 }
-$("lnkShowTetsuzuki") && $("lnkShowTetsuzuki").addEventListener("click", openTetsuzuki);
+$("rowTetsuzuki") && $("rowTetsuzuki").addEventListener("click", openTetsuzuki);   // 設定の「調べもの」から開く
 $("tzSearch") && $("tzSearch").addEventListener("input", renderTzList);
 document.querySelectorAll("[data-tzcat]").forEach(b => b.addEventListener("click", () => {
   tzCat = b.dataset.tzcat || "";
@@ -9720,6 +9518,7 @@ function buildMediaDiagPrompt() {
   { const os = officialSpecsText(); if (os) lines.push(os); }
   { const kc = karteContextBlock(); if (kc) lines.push(kc); }   // この車の整備カルテ
   { const kb = knowhowBlock(extra || ""); if (kb) lines.push(kb); }   // この工場の知見
+  { const cm = codeMeaningBlock(extra); if (cm) lines.push(cm); }
   try { const cmt = ($("diagText") || {}).value || "";
     if (ebsRecoveryRelevant(cmt)) lines.push("\n" + KNORR_EBS_RECOVERY);
     if (smootherTcmRelevant(cmt)) lines.push("\n" + SMOOTHER_TCM_LEARN);
@@ -10318,6 +10117,7 @@ function intakeNotifyOn() { try { return localStorage.getItem("ss_notifyIntake")
 function syncSettingSwitches() {
   const a = $("swIntake"); if (a) { a.classList.toggle("on", intakeNotifyOn()); a.setAttribute("aria-checked", intakeNotifyOn() ? "true" : "false"); }
   const b = $("swSound"); if (b) { b.classList.toggle("on", soundOn()); b.setAttribute("aria-checked", soundOn() ? "true" : "false"); }
+  const c = $("swNoCert"); if (c) { const v = typeof noCert === "function" && noCert(); c.classList.toggle("on", v); c.setAttribute("aria-checked", v ? "true" : "false"); }
   setText("valLang", (localStorage.getItem("ss_lang") === "en") ? "English" : "日本語");
 }
 /* 設定の先頭: アカウント(名前・店舗・役割・プラン・端末・人数)とプッシュ通知の案内 */
@@ -10451,9 +10251,10 @@ const ONB_STEPS = [
   { k: "scan", t: "車検証を1台スキャンする",
     d: "ホームの「QRでScan」。読めなければ「写真でScan」。型式・車台番号から、その車の諸元が出ます。",
     go: () => { switchView("scan"); const b = $("btnStart"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); } },
-  { k: "karte", t: "整備カルテを1件残す",
-    d: "車両を開いて「カルテ」→「＋記録を追加」。紙の伝票や手書きメモは写真から読み取れます。",
-    go: () => { if (!vehicleKey(current)) { uiAlert("先に車検証をスキャンして、車両を開いてください。"); return; } switchView("karte"); } },
+  // 申し送りはカルテ1件として保存されるので、進み具合の判定(k:"karte")はそのまま使える
+  { k: "karte", t: "申し送りを1件書く",
+    d: "車両を開いて「次回への申し送りを書く」に書いて保存。次にその車を読み込んだ人の画面に必ず出ます。",
+    go: () => { if (!vehicleKey(current)) { uiAlert("先に車検証をスキャンして、車両を開いてください。"); return; } switchView("scan"); const b = $("hoAdd"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); } },
   { k: "fix", t: "違っている諸元を訂正して保存する",
     d: "「メンテ」の値を直して保存すると、その車両に記憶され次回から緑で出ます。使うほど自社の正データになります。",
     go: () => { if (!vehicleKey(current)) { uiAlert("先に車検証をスキャンして、車両を開いてください。"); return; } switchView("maint"); } },
@@ -10496,6 +10297,7 @@ function syncTabHighlight() {
 let lastVehPage = "scan";    // 車両表示中に最後に開いていたページ(scan/maint/diag/parts/karte)
 function switchView(name) {
   if (name === "vehicle") name = "scan";   // 車両タブは view-scan(車検証カード)を使う
+  if (["parts", "karte", "know", "db"].includes(name)) return;   // 出さない画面(style.cssで隠している)には入らない。押して真っ白にならないように
   try { stopFieldMic(); } catch (e) {}   // タブ/ページ切替で音声入力を確実に終了
   if (name !== "scan" && typeof scanning !== "undefined" && scanning) stopLiveScan(false);
   curView = name;
@@ -10545,7 +10347,7 @@ document.querySelectorAll("#tabs button").forEach(b =>
         goHome(); showToast("車検証をスキャンすると、ここに車両が出ます"); return;
       }
       switchView(["maint", "diag", "parts", "karte"].includes(lastVehPage) ? lastVehPage : "scan");
-      toggle("mechaHero", false); toggle("fallbackLinks", false); toggle("lnkShowTetsuzuki", false); toggle("result", true);
+      toggle("mechaHero", false); toggle("fallbackLinks", false); toggle("result", true);
       toggle("lastVehicle", false);   // 「前回の車両」はホームだけに出す
       try { renderHomeIntake(); } catch (e) {}   // 車両を見ている間は「現在の入庫状況」を出さない
       syncTabHighlight();
@@ -10662,7 +10464,7 @@ function goHome() {
   toggle("scanProgress", false); toggle("scanActions", false); toggle("qrPhotoStatus", false);
   toggle("btnStart", true); toggle("btnStop", false); toggle("btnStopRow", false);
   document.body.classList.remove("scanningNow");
-  toggle("fallbackLinks", true); toggle("lnkShowTetsuzuki", true);
+  toggle("fallbackLinks", true);
   // ホームへ戻る際、閲覧中だった車両を「前回の車両」にする。
   // 診断/修理の作業内容は保存しておき、チップから開き直したとき復元できるようにする。
   if (current && (current.type || current.vin || current.kataShitei)) {
@@ -10740,6 +10542,7 @@ const FG_KINDS = {
   diag:  ["tech", "manual", "fuel"],      // 診断: 技術情報(不具合対策)が主役
 };
 let fgStatus;            // 登録されているか(1回だけ確かめて覚える)
+let fgTicket = null;     // メンバーの自動ログイン用の手形 {t, exp}(メモリにだけ持つ)
 const fgCache = {};      // 車両+用途ごとの結果(同じ車で何度も取りに行かない)
 const FG_MK = "ss_fainesMaker";   // この車のFAINESメーカー名(選んでもらったら覚える)
 function fgMakerName(k, v) {
@@ -10765,7 +10568,7 @@ function fgVehQ() {
   const d = current || {};
   const fr = d.firstReg || {};
   const t = String(d.type || "");
-  return {
+  const q = {
     makerName: fgMakerName(vehicleKey(d)),
     makerKey: fgMakerKey(),
     model: (currentVehicleFacts().model || ""),
@@ -10774,12 +10577,31 @@ function fgVehQ() {
     gas: t.includes("-") ? t.split("-")[0] : "",
     year: Number(fr.year) || 0,
   };
+  // OEM車(三菱 ランサーカーゴ DBF-CVY12 は日産製で車台番号 VY12)は、車台番号から「日産 AD」と覚えられていても、
+  // FAINESでは型式のメーカー(三菱)の冊子に車検証どおりの型式で載る。型式の記号と車台番号の記号が違うときだけ、
+  // オイル表で型式の記号から引いたメーカー・車名で探す。選んでもらったメーカーがあればそちらのまま
+  const b = !q.makerName && fgBrandByKata(t, q.stamp);
+  if (b && b.maker !== q.makerKey) { q.makerKey = b.maker; q.model = b.name; }
+  return q;
+}
+/* 型式の記号(CVY12)だけでオイル表(db/oil.json)を引いたメーカーと車名。メーカーが割れる記号・表に無い記号は null。
+   shortcut: オイル表の読み込み前・表に無いメーカー(トラック等)は今まで通り。 */
+function fgBrandByKata(t, stamp) {
+  const code = String(t).normalize("NFKC").toUpperCase().split("-").pop().replace(/[^0-9A-Z]/g, "");
+  if (!code || !stamp || code === String(stamp).toUpperCase()) return null;
+  const ix = oilTokenIndex(), rows = ix && ix.has(code) ? [...ix.get(code)].map(i => OIL_DB.rows[i]) : [];
+  if (!rows.length || new Set(rows.map(r => r[0])).size !== 1) return null;
+  // 「ランサーカーゴ LANCER CARGO」→「ランサーカーゴ」(FAINESの標題は日本語の車名)
+  return { maker: rows[0][0], name: String(rows[0][1]).replace(/\s+[A-Za-z][^぀-ヿ一-鿿]*$/, "") };
 }
 async function fgReady() {
   if (!fainesReady()) return false;
   if (fgStatus === undefined) {
-    try { const r = await fainesCall("fainesStatus"); fgStatus = !!(r && r.status && r.status.registered); }
-    catch (e) { fgStatus = false; }
+    try {
+      const r = await fainesCall("fainesStatus");
+      fgStatus = !!(r && r.status && r.status.registered);
+      fgTicket = (r && r.ticket) || null;   // 会社で「メンバーも自動でログイン」がONのときだけ来る
+    } catch (e) { fgStatus = false; }
     fainesSt = fainesSt || (fgStatus ? { registered: true } : null);
   }
   return !!fgStatus;
@@ -10787,19 +10609,21 @@ async function fgReady() {
 /* 欄を出す(たたんだ状態)。タップされたら取りに行く。 */
 async function renderFainesGo(boxId, use) {
   const box = $(boxId); if (!box) return;
+  fgTop(use, null);
   const d = current || {};
   if (!d.type && !d.vin) { toggle(boxId, false); return; }
   if (!(await fgReady())) { toggle(boxId, false); return; }
   const key = use + "|" + vehicleKey(d);
   box.innerHTML =
     '<div class="fgHead">📘 <b>FAINES（正式な整備情報）</b><span class="fgTools"></span></div>' +
-    '<div class="fgBody"><button type="button" class="fgGo">この車の該当ページを探す</button></div>';
+    '<div class="fgBody"><div class="fgNone">FAINESの一覧から探しています…</div></div>';
   toggle(boxId, true);
   const body = box.querySelector(".fgBody");
   const tools = box.querySelector(".fgTools");
 
   const draw = (res) => {
     body.innerHTML = fgHtml(res, use);
+    fgTop(use, res);
     // 行き止まりにしない: いつでも探し直せる / メーカーを選び直せる
     tools.innerHTML = '<button type="button" class="fgTool fgAgain">探し直す</button>' +
       (fgMakerName(vehicleKey(current || {})) ? '<button type="button" class="fgTool fgReMk">メーカーを選び直す</button>' : "");
@@ -10818,10 +10642,12 @@ async function renderFainesGo(boxId, use) {
   async function go() {
     tools.innerHTML = "";
     body.innerHTML = '<div class="fgNone">FAINESの一覧から探しています…</div>';
+    fgTop(use, "wait");
     try {
       const r = await fainesCall("fainesFind", Object.assign(fgVehQ(), { kinds: FG_KINDS[use] || FG_KINDS.parts }));
       fgKeep(key, r); draw(r);
     } catch (e) {
+      fgTop(use, null);
       body.innerHTML = '<div class="fgNone">' + esc((e && e.message) || "探せませんでした。") + '</div>' +
         '<button type="button" class="fgGo" style="margin-top:8px">もう一度ためす</button>';
       const again = body.querySelector(".fgGo"); if (again) again.addEventListener("click", go);
@@ -10829,7 +10655,22 @@ async function renderFainesGo(boxId, use) {
   }
   const had = fgTake(key);
   if (had) { draw(had); return; }
-  box.querySelector(".fgGo").addEventListener("click", go);
+  go();   // 押さなくても探す(タップを1つ減らす)。結果はこの端末に一時保存するので、同じ車で何度も取りに行かない
+}
+/* メンテ諸元のいちばん上に出す FAINES の近道。下の FAINES 欄と同じ結果のサービス・データ1番目だけを使う。
+   res: 結果 / "wait": 探し中 / null: 隠す(FAINES を使わない店・見つからないときは出さない) */
+function fgTop(use, res) {
+  const box = $("fainesTopMaint"); if (use !== "maint" || !box) return;
+  const d = res && res !== "wait" && (res.results || []).find(r => r.kind === "data");
+  const x = d && d.hits && d.hits[0];
+  if (res !== "wait" && !x) { toggle("fainesTopMaint", false); return; }
+  const btn = (url, main) => '<a class="fgHit best" href="' + esc(url) + '" rel="noopener external"><span>' + main + '</span><span class="arr">↗</span></a>';
+  const ten = x && x.kataName ? fgTen(x) : "";
+  box.innerHTML = '<div class="fgTopT">FAINESで正式な値を確かめる' + (x && x.kataName ? ' <b>' + esc(x.kataName) + '</b>' : "") + '</div>' +
+    (!x ? '<div class="fgNone">FAINESの一覧から探しています…</div>' :
+     '<div class="fgTopBtns">' + (!x.kataName ? btn(x.url, "型式の一覧から選ぶ")   // 型式が確かでないときは一覧へ(違う車は開かない)
+       : ten ? btn(x.url, "型式別主要諸元") + btn(ten, "定期点検整備基準") : btn(x.url, "この車の型式のページ")) + '</div>');
+  toggle("fainesTopMaint", true);
 }
 /* 探した結果(標題とURLだけ)をこの端末に一時保存する。
    FAINESを開いて戻ってきたときに、もう一度探さなくて済むように。 */
@@ -10857,11 +10698,21 @@ document.addEventListener("click", e => {
   if (!a || !a.getAttribute("href")) return;
   e.preventDefault();
   const url = a.getAttribute("href");
-  let w = null;
-  try { w = window.open(url, "fainesWin", "noopener"); } catch (err) {}
-  if (!w) { try { w = window.open(url, "_blank", "noopener"); } catch (err) {} }
-  if (w && w.focus) { try { w.focus(); } catch (err) {} }
   a.classList.add("fgSeen");   // 開いたものに印(どれを見たか分かるように)
+  // 自動ログイン: 手形とページをフォームで送り、サーバーの小さなページがFAINESへ入って開く(URLに手形を残さない)
+  if (fgTicket && fgTicket.exp > Date.now() + 60000) {
+    const f = document.createElement("form");
+    f.method = "POST"; f.action = "https://asia-northeast1-mecanoai.cloudfunctions.net/fainesGo";
+    f.target = "_blank"; f.rel = "noopener"; f.style.display = "none";
+    [["t", fgTicket.t], ["d", url]].forEach(([n, v]) => {
+      const i = document.createElement("input"); i.type = "hidden"; i.name = n; i.value = v; f.appendChild(i);
+    });
+    document.body.appendChild(f); f.submit(); f.remove();
+    return;
+  }
+  if (fgTicket) { fgTicket = null; fgStatus = undefined; fgReady(); }   // 手形切れ: 今回は普通に開き、次のために取り直す
+  // noopener の window.open は開けても null を返す。null を見て開き直すと2枚開き、スマホで「×」を押しても FAINES のままになる
+  window.open(url, "_blank", "noopener");
 });
 /* 整備マニュアルの中を探す。見出しとURLだけ受け取り、節のページを開く。 */
 function fgWireSearch(wrap) {
@@ -10879,8 +10730,7 @@ function fgWireSearch(wrap) {
       if (!hits.length) {
         out.innerHTML = '<div class="fgNone">見つかりませんでした。部品名の言い方を変えてみてください。</div>';
       } else {
-        out.innerHTML = hits.map(x => '<a class="fgPart" href="' + esc(x.url) + '" rel="noopener external">' +
-          esc(x.title) + '</a>').join("");
+        out.innerHTML = fgPartsHtml(hits.map(x => ({ t: x.title, u: x.url })));
       }
     } catch (e) {
       out.innerHTML = '<div class="fgNone">' + esc((e && e.message) || "探せませんでした。") + '</div>';
@@ -10889,6 +10739,32 @@ function fgWireSearch(wrap) {
   };
   btn.addEventListener("click", run);
   inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+}
+/* FAINESの書目名を読める形に。「D10010_新型車解説書(総説、ｴﾝｼﾞﾝ…)」→ 名前「新型車解説書」＋中身「総説・エンジン…」。
+   半角カナはNFKCで全角に(濁点もくっつく)。頭の書目番号は整備士には要らないので落とす。サーバーで70字に切ってあるので閉じ括弧が無いこともある。 */
+function fgName(t) {
+  const s = String(t || "").normalize("NFKC").replace(/^[A-Z]{0,2}\d{3,}[A-Z0-9-]*[_\s]+/, "").trim();
+  const m = s.match(/^(.+?)\s*\(([^()]*)(\)?)\s*$/);
+  if (!m) return { main: s, sub: "" };
+  return { main: m[1], sub: m[2].replace(/\s*[、,]\s*/g, "・") + (m[3] ? "" : "…") };
+}
+/* 目次のように1行ずつ並べる。同じ名前の書目が続くときは名前を見出しにして、行には中身だけ出す。 */
+function fgPartsHtml(list) {
+  const ns = (list || []).map(p => fgName(p.t));
+  return (list || []).map((p, i) => {
+    const n = ns[i], prev = ns[i - 1], next = ns[i + 1];
+    const first = !(prev && prev.main === n.main), grp = !first || !!(next && next.main === n.main);
+    const main = grp ? (n.sub || "本編") : n.main, sub = grp ? "" : n.sub;
+    return (grp && first ? '<div class="fgPartGrp">' + esc(n.main) + '</div>' : "") +
+      '<a class="fgPart' + (grp ? " sub" : "") + '" href="' + esc(p.u) + '" rel="noopener external"><span>' + esc(main) +
+      (sub ? '<em>' + esc(sub) + '</em>' : "") + '</span><span class="arr">↗</span></a>';
+  }).join("");
+}
+/* 定期点検整備基準のページ。サービス・データは data/kN.html=型式別主要諸元、data/tN.html=定期点検整備基準(左の一覧の切替と同じ番号)。
+   単独で開くとFAINESの画面のタブは左の窓が無くて効かないので、こちらから両方へ直接行けるようにする。
+   古い冊子(型式ごとの点検ページが別にある作り)はサーバーが kataTen で返す */
+function fgTen(x) {
+  return x.kataTen || (/\/data\/k\d+\.html$/.test(x.url) ? x.url.replace(/\/data\/k(\d+)\.html$/, "/data/t$1.html") : "");
 }
 /* 受け取った標題とURLを並べる。開くのはFAINESの画面。 */
 function fgHtml(res, use) {
@@ -10904,12 +10780,21 @@ function fgHtml(res, use) {
     if (r.hits && r.hits.length) {
       any = true;
       r.hits.forEach((x, i) => {
-        h += link("fgHit" + (i === 0 ? " best" : ""), x.url, x.title, i === 0 ? "この車にいちばん近い候補" : "");
+        if (i === 1) h += '<details class="fgMore"><summary>ほかの候補<span class="n">' + (r.hits.length - 1) + '</span></summary>';
+        if (x.kataName) {
+          // 型式の一覧を飛ばして、この車の型式のページを直接開く。合わなければ一覧へ。
+          const ten = fgTen(x);
+          const card = (url, main, sub) => '<a class="fgHit' + (i === 0 ? " best" : "") + '" href="' + esc(url) + '" rel="noopener external"><span>' +
+            main + '<em>' + sub + ' <b>' + esc(x.kataName) + '</b></em></span><span class="arr">↗</span></a>';
+          // 型式別主要諸元と定期点検整備基準は同じ大きさのボタンで並べる(冊子名は上に1回だけ)
+          h += (ten ? '<div class="fgKataT">' + esc(x.title) + '</div>' + card(x.url, "型式別主要諸元", "型式") + card(ten, "定期点検整備基準", "型式")
+                    : card(x.url, esc(x.title), "この車の型式のページ")) +
+               '<div class="fgParts">' + link("fgPart", x.kataList, "型式の一覧から選ぶ", "") + '</div>';
+        } else h += link("fgHit" + (i === 0 ? " best" : ""), x.url, x.title, i === 0 ? "この車にいちばん近い候補" : "");
         // 整備マニュアルの中の「編」。サービス・データに無い締付トルク等はここから辿る。
         if (x.parts && x.parts.length) {
           h += '<div class="fgParts"><div class="fgPartsLbl">この整備マニュアルの中身</div>' +
-               x.parts.map(p => '<a class="fgPart" href="' + esc(p.u) + '" rel="noopener external">' +
-                 esc(p.t) + '</a>').join("") + '</div>';
+               fgPartsHtml(x.parts) + '</div>';
         }
         // 全章の目次がある作りなら、部品名で節まで探せる(締付トルクはここ)
         if (x.canSearch) {
@@ -10920,6 +10805,7 @@ function fgHtml(res, use) {
                '<div class="fgQRes"></div></div>';
         }
       });
+      if (r.hits.length > 1) h += '</details>';
       if (r.notice) h += '<div class="fgNone">' + esc(r.notice) + '</div>';
     } else if (r.listUrl) {
       h += link("fgHit", r.listUrl, "一覧から選ぶ", "この車に合う標題が見つかりませんでした");
@@ -11245,28 +11131,40 @@ const SUPPORT_KB = [
   "あなたは車両整備サポートアプリ「メカノAI」の専属サポートAI『メカ君』です。整備士ユーザーの相棒として、親しみやすく頼れる敬語で答えます。",
   "回答方針: (1)まず結論・手順を具体的に示す(番号付きの操作手順が有効なら箇条書きで)。(2)簡潔に(必要十分。長すぎない)。(3)下記仕様に該当機能があれば『できます』と答え、必ず操作場所まで案内する。『仕様にありません』と安易に断らない。(4)本当に仕様に無い/個別の契約・請求・不具合の確定対応のみ、運営(cablueie.123@gmail.com)へ案内。(5)アプリと無関係な質問は丁寧にお断り。前置き・自己紹介は不要。",
   "",
-  "【概要】整備士向けアプリ。車検証をスキャンして車両を識別し、メンテナンス諸元・AI故障診断・修理手順・整備カルテを現場で使える。データは端末内に保存。契約店舗は社内の全端末で自動共有。個人向けの「MECHANO-AI Pocket」(Web版・ブラウザ)は7日無料→月額¥500。法人向けは「MECHANO-AI Works」。",
-  "【画面】下タブ=スキャン/車両/履歴/設定。「スキャン」はいつでもホーム(車検証を読み取る画面)、「車両」はいま開いている車両に戻る。車種データの編集(DB編集)は設定の中『車種データの編集』から。車両を開くと上部に 車両/メンテ/診断/修理/カルテ。PC・タブレット横向き(画面幅1024px以上)では下タブが画面左のサイドメニューになり、診断・修理は左に入力/右にメカ君の回答、メンテは左に諸元/右に定番故障・リコール、カルテは記録を書きながら過去の記録を横に見られる2カラム表示。設定は読みやすい幅の中央1列、メカ君サポートのチャットは画面中央のウィンドウで開く。タブレット縦向きは画面を広く使い、履歴は2列。",
-  "【車検証スキャン】ホームの『車検証を読み取る』にある2枚のカード(QRでScan / 写真でScan)から。その下に『🔎車両検索』『✎手入力』。QRを枠いっぱいに明るく撮る。読めなければ『写真でScan(全体)』。車検証はQRが横に並んでいるが、2枚とも枠に入れたまま数秒かざせば両方読める(v764で、読めたQRを一旦伏せて同じ画面からもう1枚を探すようにした。それ以前は常に同じ片方だけを読み続けて、もう片方が読めなかった)。v766で読み取りを強化した: ①車検証のQRは横に4〜5個並ぶ(コード2が2個・コード3が3個に分割)。読んだ順番がばらばらでも、全部の並べ方を試して正しく組み立てる(従来は読んだ順に連結していたため、順番が前後すると壊れたまま終わらなかった)。2個ずつ横にずらして読み進めてよく、新しいQRが読めるたびに待ち時間を数え直すので途中で打ち切られない。画面に「QR ○個 読み取り済み」と出る。②小さい・薄い・ぼけたQRに強い解読を追加し、対応端末は4Kで撮影、読めない時は2倍に拡大して読み直す。それでも読みにくい時は、ライトを消してピントが合うところまで近づけ、反射が入らないよう車検証の角度を変える。遠い・傾いている・薄い車検証のときは、少し近づけて枠いっぱいにするか、角度を変えてかざし直す。読み取ると車両カードに 車名(分かる場合のみ)・型式・車台番号・原動機型式・登録番号・指定類別・車検満了・初度登録・使用者 が出る。有効期間の満了する日(車検満了)は二次元コードの2枚目に入っているため、車台番号を読んだあとも最大2.5秒はそのままかざして2枚目を読ませる(画面に『有効期間はもう1つの二次元コードにあります』と出る)。読めない車検証でも待ち続けずに確定する。車検満了は『2027/03/15（あと124日）』のように残り日数つきで表示し、過ぎていれば『（切れています）』と出る。履歴では満了が近い車両だけを絞り込める。車名はAIが諸元を取得して特定した時点でも表示される。違っていたら『車両データを修正』で直せる。",
+  "【概要】整備士向けアプリ。車検証をスキャンして車両を識別し、メンテナンス諸元・AI故障診断・次回への申し送りを現場で使える。データは端末内に保存。契約店舗は社内の全端末で自動共有。個人向けの「MECHANO-AI Pocket」(Web版・ブラウザ)は7日無料→月額¥500。法人向けは「MECHANO-AI Works」。",
+  "【画面】下タブ=スキャン/車両/履歴/設定。「スキャン」はいつでもホーム(車検証を読み取る画面)、「車両」はいま開いている車両に戻る。車種データの編集(DB編集)は設定の中『車種データの編集』から。車両を開くと上部に 車両/メンテ/診断。PC・タブレット横向き(画面幅1024px以上)では下タブが画面左のサイドメニューになり、診断・修理は左に入力/右にメカ君の回答、メンテは左に諸元/右に定番故障・リコール、カルテは記録を書きながら過去の記録を横に見られる2カラム表示。設定は読みやすい幅の中央1列、メカ君サポートのチャットは画面中央のウィンドウで開く。タブレット縦向きは画面を広く使い、履歴は2列。",
+  "【車検証スキャン】ホームの『車検証を読み取る』にある2枚のカード(QRでScan / 写真でScan)から。その下に『🔎車両検索』『✎手入力』。QRを枠いっぱいに明るく撮る。読めなければ『写真でScan(全体)』。車検証はQRが横に並んでいるが、2枚とも枠に入れたまま数秒かざせば両方読める(v764で、読めたQRを一旦伏せて同じ画面からもう1枚を探すようにした。それ以前は常に同じ片方だけを読み続けて、もう片方が読めなかった)。v766で読み取りを強化した: ①車検証のQRは横に4〜5個並ぶ(コード2が2個・コード3が3個に分割)。読んだ順番がばらばらでも正しく組み立てる。軽自動車はQR2個だけでそろう。v807で、車検証の仕様どおりの形にぴったり合った値だけを採るようにした(以前は、途中までしか読めていない時に型式指定番号や満了日が車台番号に入ったり、軽自動車で項目がそろわないことがあった)。読み切れていない項目は無理に埋めず「未取得」のまま残りのQRを待つ。型式・車台番号に『（要確認）』と付いた時は、その値をQRから読み切れておらず推測なので、現物と見比べるか読み直す。値が違う・いつも読めない時は『車両データを修正』の下の『QR生データをコピー』で中身を送ってもらう。2個ずつ横にずらして読み進めてよく、新しいQRが読めるたびに待ち時間を数え直すので途中で打ち切られない。画面に「QR ○個 読み取り済み」と出る。②小さい・薄い・ぼけたQRに強い解読を追加し、対応端末は4Kで撮影、読めない時は2倍に拡大して読み直す。それでも読みにくい時は、ライトを消してピントが合うところまで近づけ、反射が入らないよう車検証の角度を変える。遠い・傾いている・薄い車検証のときは、少し近づけて枠いっぱいにするか、角度を変えてかざし直す。読み取ると車両カードに 車名(分かる場合のみ)・型式・車台番号・原動機型式・登録番号・指定類別・車検満了・初度登録・使用者 が出る。有効期間の満了する日(車検満了)は二次元コードの2枚目に入っているため、車台番号を読んだあとも最大8秒は残りのQRを待つ(画面に『有効期間は別のQRにあります』と出る)。電子車検証の券面のQRには満了日が入っていないので、空欄で正しい(記録事項の用紙や閲覧アプリのQRには入っている)。読めない車検証でも待ち続けずに確定する。車検満了は『2027/03/15（あと124日）』のように残り日数つきで表示し、過ぎていれば『（切れています）』と出る。履歴では満了が近い車両だけを絞り込める。車名はAIが諸元を取得して特定した時点でも表示される。違っていたら『車両データを修正』で直せる。",
   "【メンテナンス諸元(メンテ)】AIがエンジンオイル量・締付トルク(ホイールナット/前後ハブベアリングナット/アクスルフランジ等)・油脂類・粘度・車台/エンジン打刻位置・OBD検査対象などを取得。国産乗用車のオイル量・粘度はHKS適合表の実データを内蔵し検索なしでも即表示(ターボ/NA・年式・ハイブリッドなどで量や粘度が違う車種は、変種ごとに小さな青い見出し付きで併記)。大型トラック(いすゞ・日野・ふそう・UD)のホイールナット締付トルクは全日本トラック協会の基準表(JIS 6穴/8穴・ISO 10穴)の値を内蔵し、AIなしでも表示(穴数の種類が複数あり得る車型は種類ごとに併記)。商用車などのオイル量・粘度はAIが調べ、変種で違う場合は同じ書式で併記。『最新に更新』で取り直し、各項目右上の🔄で個別取り直し。手動訂正値は緑で固定・保持(ただし油脂量は、その後に整備カルテへ記録した実績量が新しければカルテの値が優先。カルテより後に手入力した値は手入力が優先)。",
-  "【はじめの3つ(初回の案内)】初めて使う人には、ホーム上部に『はじめの3つ』が出る。①車検証を1台スキャンする ②整備カルテを1件残す ③違っている諸元を訂正して保存する。各項目の『やる』でその画面へ移動する。チェックは自己申告ではなく実際のデータで自動的に付く(カルテの実績量から自動反映された諸元は③に数えない)。3つとも終わると一度だけ完了が出て、以後は表示されない。『閉じる』でいつでも消せる。すでに3つとも済んでいる利用者には最初から表示されない。デモ中は出ない(デモは『体験ガイド』が案内する)。",
+  "【はじめの3つ(初回の案内)】初めて使う人には、ホーム上部に『はじめの3つ』が出る。①車検証を1台スキャンする ②申し送りを1件書く ③違っている諸元を訂正して保存する。各項目の『やる』でその画面へ移動する。チェックは自己申告ではなく実際のデータで自動的に付く(カルテの実績量から自動反映された諸元は③に数えない)。3つとも終わると一度だけ完了が出て、以後は表示されない。『閉じる』でいつでも消せる。すでに3つとも済んでいる利用者には最初から表示されない。デモ中は出ない(デモは『体験ガイド』が案内する)。",
   "【ログインできない時】◆ID・パスワードは合っているのに、何も出ずにログイン画面へ戻る: そのIDの版(Works=法人版／Pocket=個人版)と、いま開いている側が違う可能性が高い。IDは版ごとに分かれていて、Pocket用IDでWorks側からは入れない(逆も同じ)。ログイン画面の Works ⇄ Pocket の切り替えを、そのIDの側に合わせてからログインする。新しいブラウザで開くと既定はWorksなので、Pocket用IDだとこれに当たりやすい。◆「ログイン中…」のまま進まない: 通信がこのアプリのデータベースへ届いていない。アプリ内ブラウザ(LINE等のアプリの中で開いた画面)では繋がらないことがあるので、Chrome / Safari で開き直すか、ホーム画面に追加したメカノAIから開く。ログインIDではなくメールアドレスでも試す。20秒たつと画面にも同じ案内が出る。◆ログインは通ったのに社内のデータが出ない: 登録端末の枠(無料2台)を超えている。設定→クラウド同期→登録端末 で使っていない端末を「解除」する。端末はブラウザごとに数えるので、同じスマホでもChromeとFirefoxは別の端末になる。",
   "【リコール・改善対策】車両を読み込むと、メンテタブの『リコール・改善対策の確認』で国土交通省の届出を型式で自動照合する(利用者の入力は不要)。届出ごとに車台番号が対象範囲かをこの端末の中だけで判定し『範囲内/範囲外/要確認』を表示(車台番号をサーバーへ送らない)。型式・車台番号はタップでコピーでき、メーカーのリコール検索ページに貼って『この車が対象か・実施済みか』まで確認できる。国土交通省サイトへの手動検索リンクは、自動照合ができなかった時だけ出る(照合済みなら二度手間なので出さない)。",
-  "【FAINES連携(正式な整備情報)】設定→『FAINES連携』(代表管理者のみ)に会員番号とパスワードを登録すると、メンテ・診断・修理の各タブに『📘 FAINES（正式な整備情報）』が出る。『この車の該当ページを探す』を押すと、その車の 整備マニュアル／サービス・データ／技術情報 などの該当ページを探して、標題を一覧で出す。タップでFAINESのそのページが開く。★FAINESの中身(手順書・諸元・図)はメカノAIに取り込まない。著作権がメーカーにあるため、開くのも印刷もFAINESの画面で行う(手順書の印刷はFAINESの印刷機能から)。メーカーが特定できない車(トラックなど内蔵DBに無い車)は、最初の1回だけメーカーを選ぶと以後その車では覚える。標準作業点数表は意図的に扱っていない。FAINESにログインしていない端末で開いても、ログイン後にそのページへ進む。登録していない店舗にはこの欄自体が出ない。" +
+  "【FAINES連携(正式な整備情報)】★法人版(Works)だけの機能。個人版(Pocket)とデモには、FAINESの欄・修理タブのFAINESのリンクと手がかり・設定のFAINES連携のどれも出ない。設定→『FAINES連携』(代表管理者のみ)に会員番号とパスワードを登録すると、メンテ・診断・修理の各タブに『📘 FAINES（正式な整備情報）』が出る(修理タブは2026-12-05〜出していないので、メンテ諸元と故障診断の画面)。画面を開くと自動で、その車の 整備マニュアル／サービス・データ／技術情報 などの該当ページを探し、種類ごとに『この車にいちばん近い候補』を1つ出す(ほかの候補は『ほかの候補』を開くと出る)。タップでFAINESのそのページが開く。車種名と、車台番号の記号(例 LA650S)・型式で当てる。車台番号の頭の2文字(LA・MKなど)だけでは当てない(メーカー内の別の車に当たるため)。車種名がそのまま同じ標題があれば、名前が似ているだけの別の車(ムーヴとムーヴキャンバスなど)は出さない。★FAINESの中身(手順書・諸元・図)はメカノAIに取り込まない。著作権がメーカーにあるため、開くのも印刷もFAINESの画面で行う(手順書の印刷はFAINESの印刷機能から)。メーカーが特定できない車(トラックなど内蔵DBに無い車)は、最初の1回だけメーカーを選ぶと以後その車では覚える。標準作業点数表は意図的に扱っていない。FAINESにログインしていない端末で開いても、ログイン後にそのページへ進む。登録していない店舗にはこの欄自体が出ない。" +
+  "FAINESは各社が日整連と別途契約して受け取ったID(会員番号)を登録して使う。メカノAIの契約には含まれない。登録したIDはその会社のメンバーだけが使え、ほかの会社からは使えない。" +
+  "設定→FAINES連携の『メンバーも自動でログイン』(代表管理者だけが切り替えられる。最初はOFF)をONにすると、メンバーはIDとパスワードを打たずに、リンクを押すだけでログイン済みのFAINESが開く。" +
+  "ログインはメンバーのスマホから行う(パスワードは画面には出ない。届くのは自社のメンバーの端末だけで、他社や外部からは使えない)。メンバーを外す・スイッチを切ると、その場で自動ログインできなくなる。辞めた人がいたらFAINESのパスワードを変えて登録し直す。" +
+  "自動ログインで開いたのにFAINESのログイン画面やアクセス拒否が出たら、メカノAIに戻って同じリンクをもう一度押す(やり方を切り替えて開き直す)。" +
+  "スマホでFAINESからメカノAIに戻るときは、画面左上の『×』を押す(ふつうは見ていた画面のまま残っている)。×を押してもFAINESのままなら、もう1枚開いているのでもう一度『×』を押す(v804までは1回押すと2枚開くことがあった。v805で直した)。" +
   "整備マニュアルはその型式の書目ページまで直行する(v787〜)。メーカーによって作りが2通りある。" +
+  "サービス・データで型式の一覧が出る作りは、車両データの型式(例 CBF-VR2E26)に合うページを探して、一覧を飛ばして直接開く(v791〜)。候補に『型式別主要諸元』(または『この車の型式のページ』)と型式が出る。違ったときや別の型式を見たいときは、下の『型式の一覧から選ぶ』で一覧を開く。型式が一覧に無い・どれか決められないときは今まで通り一覧が開く。" +
+  "年ごとの冊子には『その年に出た型式』だけが載るので、型式が載っている年の冊子を自動で先頭に出す。" +
+  "直接開いたページではFAINES画面上部の『型式別主要諸元／定期点検整備基準』タブが切り替わらない(左の型式一覧の窓とセットで動く作りのため)。定期点検整備基準はメカノAIの候補で『型式別主要諸元』と同じ大きさで並んだ『定期点検整備基準』のボタンから開く(v792〜、v796から同じ大きさのボタン)。メンテ諸元のいちばん上にも『FAINESで正式な値を確かめる』として同じボタンが出る(v798〜。型式が確かでない車は『型式の一覧から選ぶ』1つ)。" +
+  "古い冊子(2014年版まで。左に『型式別主要諸元』『点検整備基準』の目次が出る作り)も、型式別主要諸元のページと、その型式の点検整備基準のページへ直接行く。1990年代の『点検整備基準』だけの冊子は、その型式の点検整備基準のページを開く。2015年版の冊子も直接開く(v793〜。国産12社と輸入車の166冊で確認)。車検証の型式の頭に一覧より文字が多い(例 DBF-CVY12 と DBF-VY12)ときは、排ガス記号(DBF)が同じで車台番号の記号(VY12)と同じ型式のページを開く。ほかのメーカーが作って別の名前で売る車(例 三菱 ランサーカーゴ DBF-CVY12 は日産製で車台番号が VY12。アプリでは『日産 AD』と出ることがある)は、型式の記号のメーカー(三菱)の冊子を探し、車検証どおりの型式のページを開く(v808〜)。『メーカーを選び直す』で選んだメーカーがあればそちらで探す。後ろに文字が多い(例 UA-NZE121G と UA-NZE121、U-NRR32C と U-NRR32)のは別の車なので一覧を開く。排ガス記号だけ違う型式(例 DBA-SH5 と CBA-SH5。同じ冊子に NA とターボで並んでいることが多い)は別の車として扱い、一覧を開く。点検整備基準は当てた型式そのもののページだけ開き、排ガス記号違い(PDG と PKG など)しか無いときや、同じ型式のページが AD と AD EXPERT のように分かれているときは点検整備基準の一覧を開く。同じ型式がグレード・変速機(M/T・A/T)・ターボの有無・教習車・車名(AD と AD EXPERT、ミニ・ワンとミニ・クーパー など)で別のページに分かれている冊子(例 BRZ、ムーヴ、レヴォーグ)は、車検証からは決められないので型式の一覧が開く(登録の車名でも決めない)。ほかの年の冊子で分かれている型式も、1ページしか無い冊子のページには行かず一覧を開く(例 BRZ の2013年版は RA だけの1ページ)。そのため年式の近い冊子(上位5冊まで)の型式の一覧をぜんぶ読めたときだけページを開き、時間内に読み切れなかった・読めない冊子があったときは一覧を開く(『探し直す』で決め直す)。FAINESの登録のログインが通っていないあいだは、FAINESに型式の一覧を取りに行かない(前に読んだ一覧だけで決め、足りなければ一覧を開く。代表管理者が設定で登録し直すと戻る)。直接開くのはサービス・データだけ(技術情報・燃料噴射・打刻位置・タイミングベルトには型式の一覧が無い)。" +
   "表紙に書目が並ぶ作り(日野など)は『この整備マニュアルの中身』として編(シャシ、エンジン、故障診断 等)を並べ、タップでその編を開く。" +
   "全章が1つの目次になっている作り(いすゞなど)は『この整備マニュアルの中を探す』欄が出る。部品名を入れるとその節(例 リヤアクスルシャフト 取り付け)を探して直接開く。リヤ/リアや全半角の揺れは吸収する。" +
   "サービス・データに無い締付トルク(リヤアクスルシャフト等)は、この検索で『取り付け』の節まで入ると載っている。" +
   "見つからないときは目次にその言い方が無い場合があるので(例 ブレーキパッド→『ディスクブレーキ』、ホイールナット→『ディスクホイール・タイヤ』)、大きい部品名で試すとよい。",
-  "【FAINESへの受け渡し】修理タブの下に『📗FAINESで正式な整備手順・品番・トルクを確認』。FAINESは メーカー→車種→型式→年式 と辿るため、そのすぐ上に『FAINESで車両を選ぶときの手がかり』として 車種・型式・年式・原動機型式 をタップでコピーできる形で並べている(車検証を見直さなくてよい)。『打刻』はFAINESの車台番号キーワード検索に使う記号部(例 NKR85)。車両情報はこの1列にまとめてあり、以前あった大きなコピーボタンは型式と二重になるため廃止した。",
+  "【FAINESへの受け渡し】(法人版Worksだけ)修理タブの下に『📗FAINESで正式な整備手順・品番・トルクを確認』。FAINESは メーカー→車種→型式→年式 と辿るため、そのすぐ上に『FAINESで車両を選ぶときの手がかり』として 車種・型式・年式・原動機型式 をタップでコピーできる形で並べている(車検証を見直さなくてよい)。『打刻』はFAINESの車台番号キーワード検索に使う記号部(例 NKR85)。車両情報はこの1列にまとめてあり、以前あった大きなコピーボタンは型式と二重になるため廃止した。",
   "【診断】DTC(ダイアグコード)を入力、または写真・動画(約30秒まで自動圧縮)を添付。故障診断の内容と結果（考えられる原因の上位）は整備カルテに自動記録される。診断で『追加で相談』して原因候補が組み直されたら、カルテの同じ記録を最新の結果（と追加相談の内容）に更新する（記録は増えない）。修理タブの質問はカルテには自動記録されない（カルテは診断結果と、車検・修理入庫の内容/交換部品を残すためのもの）。複数のDTC・症状は『1つの故障像』に統合し最有力の根本原因を特定。各原因候補には『改善の見込み(高い/中程度/要フォロー)』を色分け表示(実データの統計ではなく一般的な傾向の目安。ターボ/ツインターボ契約はWeb検索で実際の整備事例・技術情報も裏取り)。",
+  "【使っていない機能(2026-12-05〜 全店舗で画面に出していない)】修理タブ・整備カルテ・車種データの編集・メカ君に教える は画面に出していない(これまでのデータは残っている)。これらの使い方を聞かれたら『今は画面に出していない機能です』と答え、操作は案内しない。申し送りは車両画面の『🔔 次回への申し送りを書く』に書いて保存する。次にその車を読み込んだ人の画面に必ず出て、『✓ 対応済みにする』を押すまで消えない。",
+  "【車両一覧(履歴・車両検索)で台数を管理】絞り込みに『満了が近い(60日以内)』『点検が近い(30日以内・過ぎた車も)』『申し送りあり』がある。各車に車検満了・次回の定期点検・未対応の申し送り件数が出る。次回の定期点検日は車両画面の『車両情報』の『次回の定期点検』に入れる(社内で共有される)。点検が済んだら、日付の下の『3か月後』『6か月後』『12か月後』を押すと、今日を点検日として次回の日付が入る(日付は手で直せる。24か月点検は12か月点検の1年後なので『12か月後』)。点検の間隔はナンバーの分類番号とひらがなから出し、そのボタンを青く目立たせる(説明文は出さない。道路運送車両法48条・自動車点検基準3条): 事業用ナンバー(あいうえかきくけこを・軽の黒ナンバーも)と定員11人以上(2ナンバー)は3か月、わ・れ(レンタカー)の乗用は6か月・貨物と特種は3か月(軽なら6か月)、自家用の乗用は1年、自家用の貨物・特種は6か月(軽なら1年、車両総重量8t以上なら3か月)。軽かどうかは車両情報の原動機型式(KF・R06A・S07B・BR06など)で見分ける。車両総重量8t以上かは分からないので、その車は3か月と6か月の両方のボタンを目立たせる。" +
+  "【認証工場ではない(設定→表示)】整備を外注している店向けのスイッチ。ONにすると、故障診断の結果の上に『この中に、自社ではできない作業があります』が出る。道路運送車両法施行規則第3条の特定整備(分解整備・電子制御装置整備)に当たる作業、判断が割れる作業(ブレーキパッド等)、表に無い作業を外注として示す。前バンパー・フロントガラスは自動ブレーキ(前方センサー)付きの車なら電子制御装置整備で認証が必要。ONだとFAINES連携も出ない。認証工場はOFFのまま使う。",
   "【修理】作業名を入れると 取り付け位置/所要時間/部品注文リスト/別途必要な工具(SST・あると便利)/特殊作業/交換手順/締付トルク を表示。各項目はタップで開く折り畳み式。部品名や工具をタップすると楽天/Yahoo!/Amazonの購入リンクがポップアップ。写真・動画添付可。",
   "【点検手引書→修理の連携】診断の原因候補にある『📖点検手引書』を開くと、最後に『交換する部品』の見出しが出る(v772〜)。" +
   "その原因だと確定した場合に手配・交換が必要になる部品が1行ずつ並び、タップすると修理タブへ移動して、その部品の交換についてメカ君が自動で調べ始める(交換手順・同時交換部品・工具・注文リスト)。" +
   "続けて別の部品をタップすると、置き換えではなく入力に継ぎ足され、まとめて1件の修理として調べ直す。同じ部品を二度タップしても増えない。" +
   "修理タブに整備士が自分で書いた入力が残っている場合は、置き換えてよいか確認してから進む(黙って消さない)。" +
   "清掃・調整・再結線だけで直る原因では部品が無いので『交換する部品』の見出し自体が出ない。",
-  "【登録・変更の手続き（必要書類）】ホームの『📑 登録・変更の手続き』から開く(v773〜)。" +
+  "【登録・変更の手続き（必要書類）】設定の『調べもの』→『登録・変更の手続き』から開く(v791〜。それまではホームにあった)。" +
   "登録車8件(移転登録＝名義変更／変更登録＝住所・氏名／新規登録 新車・中古車／一時抹消／永久抹消＝解体／解体届出／継続検査)と、" +
   "軽自動車7件(名義変更／住所変更／新規検査 新車・中古車／検査証返納届＝一時使用中止／解体返納／継続検査)を収録。" +
   "各手続きで『必ず要る書類』と『条件によって要る書類』を分けて表示し、誰のものか・実印か・有効期限(印鑑証明は3ヶ月以内、車庫証明は概ね1ヶ月以内 等)・どんな条件のときに要るかまで出る。" +
@@ -11288,8 +11186,8 @@ const SUPPORT_KB = [
   "【AIの用意】個人利用は設定タブで無料のGeminiキー(カード不要)を登録。契約店舗はサーバー経由で鍵登録不要なので、会社にログイン中は『AIキー』の設定自体を表示しない(迷うだけなので隠している)。常に最新のGeminiを使用。",
   "【車種データの編集の権限】設定の『車種データの編集』(車種名・型式マッチ正規表現・メーカー等)は、会社で使っている時は代表管理者だけに表示される。従業員の端末には出ない(1人が触ると全員の車種判定が変わるため)。個人版Pocketと未ログインの個人利用では従来どおり表示される。",
   "【料金プラン(法人)】3段階。NA=裏取り検索なし(標準AI・全機能可)。ターボ=AI Pro＋裏取り検索(月500回)。ツインターボ=AI Pro＋裏取り検索(無制限・検索を使えるのは席数まで=標準3席、4席目〜+¥3,000/席)。『裏取り検索』はGoogle検索で実データを確認し精度を上げる機能(診断・修理で有効)。現在の契約特典は設定→『契約・プラン』にグレード別に表示。プラン変更・席追加は同画面(代表管理者)または運営。支払いは月額/年契約。",
-  "【MECHANO-AI Pocket（個人向け・Web版）】ブラウザで利用(mechanoai-cablueie.com)。最初の7日間は全機能無料、8日目以降は月額¥500。ログイン画面の『Pocket ＞ 7日間無料ではじめる』でメール入力→ID・パスが自動で届く。スマホはホーム画面に追加すればアプリのように使える。直通リンク mechanoai-cablueie.com/?pocket=start を開くと無料登録のフォームがそのまま出る。★入庫区分の選択・入庫状況・入出庫カレンダー・社内共有は法人版Worksだけの機能で、Pocketにはない(Pocketではスキャンしても入庫区分は聞かれない)。※App Store/Google Playのストア版は現在準備中。",
-  "【デモ(登録なしの体験)】ログイン画面の『ログインせずにデモを試す』、または mechanoai-cablueie.com/?demo=1。デモは個人版(Pocket)として動き、サンプル車両(ダイハツ ハイゼットカーゴ)で 車両情報→メンテ諸元→故障診断→修理→整備カルテ を試せる(入庫管理・カレンダー・社内共有は法人版Worksの機能なのでデモには出ない)。デモ中はクラウドへ一切書き込まないので、会社にログイン中の端末でデモを開いても社内のデータや入庫の通知には影響しない。デモのAIは固定のサンプル回答で、内容が出るのは診断の『P0401』(原因候補と点検手引書)と修理の『ブレーキパッド交換』だけ。ほかの入力には案内文が返る。やり直しは右下の『❓体験ガイド』、終了は画面下の帯の『デモ終了』。最後の画面から『個人で使う（7日間無料）』=Pocketの無料登録、『会社で導入する』=法人向けの案内へ進める。",
+  "【MECHANO-AI Pocket（個人向け・Web版）】ブラウザで利用(mechanoai-cablueie.com)。最初の7日間は全機能無料、8日目以降は月額¥500。ログイン画面の『Pocket ＞ 7日間無料ではじめる』でメール入力→ID・パスが自動で届く。スマホはホーム画面に追加すればアプリのように使える。直通リンク mechanoai-cablueie.com/?pocket=start を開くと無料登録のフォームがそのまま出る。詳しい説明のページは mechanoai-cablueie.com/pocket.html。★入庫区分の選択・入庫状況・入出庫カレンダー・社内共有は法人版Worksだけの機能で、Pocketにはない(Pocketではスキャンしても入庫区分は聞かれない)。※App Store/Google Playのストア版は現在準備中。",
+  "【デモ(登録なしの体験)】ログイン画面の『ログインせずにデモを試す』、または mechanoai-cablueie.com/?demo=1。デモは個人版(Pocket)として動き、サンプル車両(ダイハツ ハイゼットカーゴ)で 車両情報→メンテ諸元→故障診断→申し送り を6ステップのガイドで試せる(修理・整備カルテの画面は2026-12-05から出していないので、ガイドにも無い)(入庫管理・カレンダー・社内共有は法人版Worksの機能なのでデモには出ない)。デモ中はクラウドへ一切書き込まないので、会社にログイン中の端末でデモを開いても社内のデータや入庫の通知には影響しない。デモのAIは固定のサンプル回答で、内容が出るのは診断の『P0401』(原因候補と点検手引書)だけ。ほかの入力には案内文が返る。やり直しは右下の『❓体験ガイド』、終了は画面下の帯の『デモ終了』。最後の画面から『個人で使う（7日間無料）』=Pocketの無料登録、『会社で導入する』=法人向けの案内へ進める。",
   "【整備メモ(無料の公開ページ)】https://mechanoai-cablueie.com/guide/ はログイン不要・無料で読める点検メモ集。点検の手引き16(DPF/DPD/DPR・尿素SCR・エアブレーキ(大型)・EGR・コモンレール等)、症状別31(白煙・黒煙・始動不良・エンスト等)、故障コード別65。各ページから関連する手引き・症状・故障コードへ行き来できる。内容は参考情報で、数値や手順は車種・年式で異なるため整備要領書で確認する。",
   "【サイトの利用状況の集計】ウェブサイトでは、整備メモの表示・デモの開始や完了・登録フォームの表示などの『回数』だけを日ごとに集計している。個人を特定する情報やCookieは使わず、IPアドレスや端末の情報、入力した車両情報・整備カルテの内容は記録しない。詳しくはプライバシーポリシー。",
   "【困った時】『AIが混み合っています』は少し時間をおいて再試行。諸元が遅い/出ない時は『最新に更新』や個別🔄、契約店舗はプラン有効期限を確認。データは端末を削除すると消えるので大切な記録は控えを。アプリが古い時は設定下部『アプリを最新に更新』(MECHANO-AI Pocketはブラウザの再読み込みで最新に)。",
@@ -11865,3 +11763,119 @@ function startDemo() {
 
 /* 起動時にも「メカ君に教える」を用意しておく(どの入り口から診断・修理へ入っても出るように) */
 try { setTimeout(() => { try { renderTeachCards(); } catch (e) {} }, 300); } catch (e) {}
+
+
+/* ===== 認証工場ではない店(整備は外注)向け ==========================
+   診断結果に出てくる作業を db/tokutei.json(道路運送車両法施行規則 第3条)で
+   照合し、認証が要るものだけを結果の上に出す。判定は lib/triage.js。
+   画面はCSSで隠すだけで消していないので、スイッチを戻せば元に戻る。 */
+function noCert() { try { return localStorage.getItem("ss_nocert") === "1"; } catch (e) { return false; } }
+
+let TOKUTEI = null;
+function loadTokutei() {
+  if (TOKUTEI) return Promise.resolve(TOKUTEI);
+  return fetch("db/tokutei.json").then(r => r.json()).then(j => (TOKUTEI = j)).catch(() => null);
+}
+function tgEsc(x) { return String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+/* 結果の文章ぜんぶを見て、認証が要る作業を拾う。「自分でできる」は出さない(多すぎて埋もれるため) */
+function renderTriagePanel() {
+  const box = $("triagePanel"); if (!box) return;
+  const src = $("diagResults"), text = src ? (src.textContent || "") : "";
+  if (!noCert() || !TOKUTEI || !window.TRIAGE || !text.trim()) { box.innerHTML = ""; toggle("triagePanel", false); return; }
+  let hits = [];
+  try { hits = window.TRIAGE.scan(text, TOKUTEI).filter(r => r.kind !== "jibun"); } catch (e) { hits = []; }
+  box.innerHTML = hits.length
+    ? '<div class="tgHd">この中に、自社ではできない作業があります</div>' + hits.map(r =>
+        '<div class="tgRow ' + tgEsc(r.kind) + '"><b>' + tgEsc(r.word) + '</b>' +
+        '<span class="tgTag">' + tgEsc(r.head) + '</span>' +
+        '<span class="tgWhy">' + tgEsc(r.why) + '</span></div>').join("")
+    : '<div class="tgOk">この中に、認証が要る作業は出ていません。</div>';
+  toggle("triagePanel", true);
+}
+function applyNoCert() {
+  const on = noCert();
+  document.body.classList.toggle("noCert", on);
+  try { syncSettingSwitches(); } catch (e) {}
+  if (!on) { try { renderTriagePanel(); } catch (e) {} return; }
+  loadTokutei().then(() => { try { renderTriagePanel(); } catch (e) {} });
+}
+(function initNoCert() {
+  const sw = $("swNoCert");
+  if (sw) sw.addEventListener("click", () => {
+    try { localStorage.setItem("ss_nocert", noCert() ? "0" : "1"); } catch (e) {}
+    applyNoCert();
+  });
+  // 診断結果はAIの回答も含めて何度も書き換わるので、書き換わるたびに拾い直す
+  const box = $("diagResults");
+  if (box && window.MutationObserver) {
+    new MutationObserver(() => { try { renderTriagePanel(); } catch (e) {} })
+      .observe(box, { childList: true, subtree: true, characterData: true });
+  }
+  try { applyNoCert(); } catch (e) {}
+})();
+
+/* カルテ画面は出さないので「申し送り」だけは車両画面で書けるようにする。
+   保存先はカルテと同じ(next だけ入ったカルテ1件)。作業・部品・メモが空なので
+   karteAiSortFields はAIを呼ばずに素通りする＝原価も待ち時間も増えない。
+   表示は既存の renderHandover(vhHandover)がそのまま使える。 */
+(function initHandoverQuick() {
+  const btn = $("btnHoSave"); if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const t = $("hoText"), st = $("hoStaff");
+    const next = t ? t.value.trim() : "";
+    if (!next) { try { uiAlert("申し送りの内容を書いてください。"); } catch (e) {} return; }
+    const car = (typeof current !== "undefined") ? current : null;
+    if (!car || !vehicleKey(car)) { try { uiAlert("先に車両を読み込んでください。"); } catch (e) {} return; }
+    btn.disabled = true;
+    try {
+      await saveKarteSmart({
+        id: "k" + Date.now() + Math.floor(Math.random() * 1000),
+        date: new Date().toISOString().slice(0, 10), odo: null,
+        work: "", parts: "", cost: null, staff: st ? st.value.trim() : "",
+        note: "", next: next, nextAt: null, nextBy: "",
+        items: [], rate: null, jobs: [], photos: [], at: new Date().toISOString(),
+      });
+      if (t) t.value = "";
+      try { renderHandover(); } catch (e) {}
+    } catch (e) { try { uiAlert("保存できませんでした。"); } catch (e2) {} }
+    finally { btn.disabled = false; }
+  });
+})();
+
+/* ===== 次回の定期点検日(車両ごと。2026-12-05〜) =====
+   台数を持つ店(レンタカー等)が、車両一覧の「点検が近い」で次に点検する車を拾えるようにする。
+   空欄に戻したときは "" を残す(null だと重複統合で古い日付が戻るため。使用者名と同じ扱い)。 */
+function fillNextInsp() {
+  const el = $("rNextInsp"); if (!el) return;
+  const t = (current && vehicleKey(current)) ? findHistEntry(getHistory(), current) : null;
+  el.value = (t && t.nextInsp) || "";
+  // ナンバーと原動機型式(軽か)から点検の間隔を出し、そのボタンだけ目立たせる(説明は出さない)
+  const ms = (window.TENKEN && current) ? TENKEN.months(current.plate, current.engine) : [];
+  document.querySelectorAll(".inspAdd").forEach(b => b.classList.toggle("rec", ms.includes(+b.dataset.m)));
+}
+/* base から m か月後(YYYY-MM-DD)。月末は丸める(8/31の6か月後は2/28か2/29。3/3にしない) */
+function addMonthsYMD(base, m) {
+  const d = new Date(base.getFullYear(), base.getMonth() + m + 1, 0);
+  d.setDate(Math.min(base.getDate(), d.getDate()));
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+(function initNextInsp() {
+  const el = $("rNextInsp"); if (!el) return;
+  // 3・6・12か月: 今日を点検日として次回の日付を入れる(手で直してもよい)。24か月点検は12か月点検の1年後なので「12か月後」で足りる
+  document.querySelectorAll(".inspAdd").forEach(b => b.addEventListener("click", () => {
+    if (!current || !vehicleKey(current)) return;
+    el.value = addMonthsYMD(new Date(), +b.dataset.m);
+    el.dispatchEvent(new Event("change"));
+  }));
+  el.addEventListener("change", () => {
+    if (!current || !vehicleKey(current)) return;
+    if (!findHistEntry(getHistory(), current)) addHistory(current);
+    const hist = getHistory(), t = findHistEntry(hist, current);
+    if (!t) { uiAlert("保存できませんでした。"); return; }
+    t.nextInsp = el.value || ""; t.updatedAt = Date.now();
+    localStorage.setItem(LS.hist, JSON.stringify(hist));
+    renderHistory();
+    if (window.Cloud) window.Cloud.pushRecord(t);   // 社内共有へ
+  });
+})();

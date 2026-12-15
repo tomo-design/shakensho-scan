@@ -853,6 +853,8 @@
     //   値がある時だけ載せる(mergeでは null も書き込まれて上書きになるため)。
     if (r.intakeStatus != null) sub.intakeStatus = r.intakeStatus;
     if (r.statusAt != null) sub.statusAt = r.statusAt;
+    // 次回の定期点検日も同じ理由で値がある時だけ載せる(空欄に戻したときは "" が入るので消去も届く)
+    if (r.nextInsp != null) sub.nextInsp = r.nextInsp;
     return sub;
   }
   /* ===== 古い端末による「出庫の巻き戻し」防止 =====
@@ -1020,7 +1022,7 @@
             try { writeRecordSafe(db.collection("tenants").doc(tid).collection("records").doc(docKey(e)), recordSubset(e)); } catch (er) {}
           } else {
             // クラウドの方が新しい → 反映(名前=使用者はクラウド値をそのまま採用しクリアも反映)
-            Object.assign(e, { type: r.type || e.type, vin: r.vin || e.vin, plate: r.plate || e.plate, name: clean(r.name), model: r.model || e.model, engine: r.engine || e.engine, kataShitei: r.kataShitei || e.kataShitei, firstReg: r.firstReg || e.firstReg, expiry: r.expiry || e.expiry, specs: r.specs || e.specs, faults: r.faults || e.faults, recalls: r.recalls || e.recalls, intakeKind: (r.intakeKind !== undefined ? r.intakeKind : e.intakeKind), intakeAt: (r.intakeAt !== undefined ? r.intakeAt : e.intakeAt), intakeOut: (r.intakeOut !== undefined ? r.intakeOut : e.intakeOut), intakeStatus: (r.intakeStatus !== undefined ? r.intakeStatus : e.intakeStatus), statusAt: (r.statusAt !== undefined ? r.statusAt : e.statusAt), inspDone: (r.inspDone !== undefined ? r.inspDone : e.inspDone), inspAt: (r.inspAt !== undefined ? r.inspAt : e.inspAt), feePaid: (r.feePaid !== undefined ? r.feePaid : e.feePaid), feeStatus: (r.feeStatus !== undefined ? r.feeStatus : e.feeStatus), officeMemo: (r.officeMemo !== undefined ? r.officeMemo : e.officeMemo), staff: (r.staff !== undefined ? r.staff : e.staff), confirms: (Array.isArray(r.confirms) ? r.confirms : (r.confirms === null ? [] : e.confirms)), at: e.at || r.at || new Date().toISOString(), updatedAt: r.updatedAt || e.updatedAt || 0 });
+            Object.assign(e, { type: r.type || e.type, vin: r.vin || e.vin, plate: r.plate || e.plate, name: clean(r.name), model: r.model || e.model, engine: r.engine || e.engine, kataShitei: r.kataShitei || e.kataShitei, firstReg: r.firstReg || e.firstReg, expiry: r.expiry || e.expiry, nextInsp: (r.nextInsp !== undefined ? r.nextInsp : e.nextInsp), specs: r.specs || e.specs, faults: r.faults || e.faults, recalls: r.recalls || e.recalls, intakeKind: (r.intakeKind !== undefined ? r.intakeKind : e.intakeKind), intakeAt: (r.intakeAt !== undefined ? r.intakeAt : e.intakeAt), intakeOut: (r.intakeOut !== undefined ? r.intakeOut : e.intakeOut), intakeStatus: (r.intakeStatus !== undefined ? r.intakeStatus : e.intakeStatus), statusAt: (r.statusAt !== undefined ? r.statusAt : e.statusAt), inspDone: (r.inspDone !== undefined ? r.inspDone : e.inspDone), inspAt: (r.inspAt !== undefined ? r.inspAt : e.inspAt), feePaid: (r.feePaid !== undefined ? r.feePaid : e.feePaid), feeStatus: (r.feeStatus !== undefined ? r.feeStatus : e.feeStatus), officeMemo: (r.officeMemo !== undefined ? r.officeMemo : e.officeMemo), staff: (r.staff !== undefined ? r.staff : e.staff), confirms: (Array.isArray(r.confirms) ? r.confirms : (r.confirms === null ? [] : e.confirms)), at: e.at || r.at || new Date().toISOString(), updatedAt: r.updatedAt || e.updatedAt || 0 });
           }
           // 一覧プレビュー(officeMemo)は統合済みコメントの最新(削除済みは除く)に合わせる
           if (Array.isArray(e.comments)) { const live = e.comments.filter(c => c && !c.del); e.officeMemo = live.length ? live[live.length - 1].text : null; }
