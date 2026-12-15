@@ -18,6 +18,18 @@ describe("ミツカルAIの募集メール", () => {
     expect(recruitBody({ area: "奄美市" }, "L", areas)).toContain("奄美市で車の修理の見積もり依頼が来ており");
     expect(recruitBody({}, "L", areas)).toContain("お近くで車の修理先を探しているお客様の見積もり依頼を、貴社へ");
   });
+  test("2案（12/16 社長「進めて」）：件名と書き出しだけ変わり、あとの文・依頼のある地域の件名は同じ", () => {
+    const l = { company: "島田自動車", area: "鹿児島市" };
+    expect(recruitSubject(l, areas, 1)).toBe("島田自動車様｜修理のお客様をご紹介します（登録無料）");
+    expect(recruitSubject(l, areas, 2)).toBe("鹿児島市の修理のお客様、受けられますか？｜島田自動車様");
+    expect(recruitSubject({ area: "奄美市" }, areas, 1)).toBe("【奄美市】修理の見積もり依頼の受け先を探しています（登録無料）");
+    const b1 = recruitBody(l, "https://x/go.html?l=1&v=1", areas, 1), b2 = recruitBody(l, "https://x/go.html?l=1&v=2", areas, 2);
+    expect(b1.startsWith("島田自動車 ご担当者様\n\n現役整備士の中江です。\n鹿児島市で修理先をさがしているお客様を、島田自動車様にご紹介します。")).toBe(true);
+    expect(b2).toContain("受けていただけるなら、ここから登録できます（無料）。→ https://x/go.html?l=1&v=2");
+    const rest = recruitBody(l, "L", areas).slice(recruitBody(l, "L", areas).indexOf("ミツカルAIは、"));
+    for (const b of [b1, b2]) { expect(b.endsWith(rest)).toBe(true); expect(b).not.toMatch(/お電話し|電話は無料|録音|紹介も無料/); }
+    expect(recruitBody({ area: "奄美市" }, "L", areas, 2)).toContain("現在、奄美市で車の修理の見積もり依頼が来ています。");
+  });
 });
 const { planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth } = require("./pure");
 

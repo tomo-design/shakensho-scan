@@ -2172,7 +2172,8 @@ exports.rgo = functions.region(REGION).runWith({ timeoutSeconds: 30, memory: "12
         const patch = { recruitClicks: admin.firestore.FieldValue.increment(1), updatedAt: Date.now() };
         if (!l.recruitClickedAt) patch.recruitClickedAt = Date.now();
         await ref.set(patch, { merge: true });
-        await db.collection("recruitClicks").add({ leadId: id, company: l.company || "", ts: Date.now() });
+        const v = parseInt((req.query && req.query.v) || "", 10);
+        await db.collection("recruitClicks").add({ leadId: id, company: l.company || "", ts: Date.now(), ...(v === 1 || v === 2 ? { v: v } : {}) });
       }
     }
   } catch (e) { console.error("rgo", e.message); }
@@ -2200,6 +2201,14 @@ exports.recruitDaily = functions.region(REGION).runWith({ timeoutSeconds: 120, m
     clSnap.docs.forEach((d) => { const c = String(d.get("company") || "").trim(); if (c && names.indexOf(c) < 0) names.push(c); });
     let totalSent = -1, totalClicked = -1;
     try { totalSent = (await db.collection("salesOutbound").where("subject", "==", RECRUIT_SUBJECT).count().get()).data().count + (await db.collection("salesOutbound").where("campaign", "==", "recruit").count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計送信", e.message); }
+    // 2案の比べ（12/16からの累計）。送信は salesOutbound の recruitV、クリックは recruitClicks の v で数える
+    const ab = [];
+    for (const v of [1, 2]) {
+      let n = -1, c = -1;
+      try { n = (await db.collection("salesOutbound").where("recruitV", "==", v).count().get()).data().count; } catch (e) { console.warn("recruitDaily 案" + v, e.message); }
+      try { c = (await db.collection("recruitClicks").where("v", "==", v).count().get()).data().count; } catch (e) { console.warn("recruitDaily 案" + v + "クリック", e.message); }
+      ab.push("案" + v + " 送信" + (n < 0 ? "不明" : n + "通") + "・クリック" + (c < 0 ? "不明" : c + "回"));
+    }
     try { totalClicked = (await db.collection("salesLeads").where("recruitClicks", ">", 0).count().get()).data().count; } catch (e) { console.warn("recruitDaily 累計クリック", e.message); }
     // 登録の数（mitsumori 関数が mitsumoriShops に書く。registeredAt は ISO の文字列）。2026-12-01 社長「送った数・登録の数を毎朝」
     let regDay = -1, regTotal = -1;
@@ -2216,6 +2225,7 @@ exports.recruitDaily = functions.region(REGION).runWith({ timeoutSeconds: 120, m
       "メールを送った工場：" + (sentNames.length ? sentNames.slice(0, 400).join("、") : "なし"),
       "累計：送信" + (totalSent < 0 ? "不明" : totalSent + "通") + "・クリックした工場" + (totalClicked < 0 ? "不明" : totalClicked + "社") + "・登録した工場" + (regTotal < 0 ? "不明" : regTotal + "社（解除をのぞく）"),
       // クリックは募集メールのリンクだけを数える。フォーム営業や検索から来た登録はクリック0のまま増える
+      "2案の比べ（12/16から）：" + ab.join("／"),
       "登録した工場：" + (regNames.length ? regNames.slice(0, 50).join("、") : "なし"),
       "1日の上限：" + rampCap(conf) + "通" + (conf.brakeTripped ? "（自動ブレーキで停止中：" + (conf.brakeReason || "") + "）" : ""),
       "※クリック数には、メールの安全確認の自動アクセスが混じることがあります",
@@ -2392,7 +2402,9 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
         "・宛名（例：〇〇 御中）から書き出し、前置きの自己説明は最小限に。";
       let body = "";
       // 登録ページへのリンクは1社ごと（押されたかを数えてから登録ページへ送る）。2026-12-11 社長「替えて」：長い cloudfunctions.net は怪しく見えるので自社のアドレス（go.html が rgo へ送る）
-      if (recruit) body = pure.recruitBody(l, "https://mechanoai-cablueie.com/go.html?l=" + doc.id, conf.recruitDemandAreas);
+      // 2026-12-16 2案を送る順に交互に（v=1/2。押された数を案ごとに数える）
+      const rv = recruit ? (abSeq % 2) + 1 : 0;
+      if (recruit) body = pure.recruitBody(l, "https://mechanoai-cablueie.com/go.html?l=" + doc.id + "&v=" + rv, conf.recruitDemandAreas, rv);
       else {
         try { const r = await callGeminiModels(freeKeys[0], models, [{ text: prompt }], "flash", false, 2048); if (!r.failed) body = (r.text || "").trim(); }
         catch (e) { console.error("drip生成エラー", e); }
@@ -2401,14 +2413,16 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
       const unsubUrl = "https://" + REGION + "-mecanoai.cloudfunctions.net/unsub?e=" + encodeURIComponent(email);
       const optout = "――――――――――――\n本メールは、貴社が公開されている連絡先へ" + (recruit ? "見積もり依頼をお届けする協力工場の募集" : "整備業向けツール") + "のご案内としてお送りしています。\n今後の配信を希望されない場合は本メールに「配信停止」とご返信いただくか、次のリンクからお手続きください（以後お送りしません）。\n配信停止：" + unsubUrl;
       const text = body + "\n\n" + optout + "\n\n" + (recruit ? RECRUIT_SIGN : MAIL_SIGN);
-      const subject = recruit ? pure.recruitSubject(l, conf.recruitDemandAreas) : "整備現場の“調べ物”を減らすツールのご案内（メカノAI）";
+      const subject = recruit ? pure.recruitSubject(l, conf.recruitDemandAreas, rv) : "整備現場の“調べ物”を減らすツールのご案内（メカノAI）";
       const ok = await sendMail(email, subject, text, replyAddr(), recruit ? RECRUIT_FROM_NAME : "");
       if (ok) {
         await doc.ref.set({ status: "アプローチ中", approachedAt: Date.now(), updatedAt: Date.now() }, { merge: true });
-        await db.collection("salesOutbound").add({ leadId: doc.id, company: l.company || "", email: email, subject: subject, body: text, ts: Date.now(), ...(recruit ? { campaign: "recruit" } : {}) });
+        await db.collection("salesOutbound").add({ leadId: doc.id, company: l.company || "", email: email, subject: subject, body: text, ts: Date.now(), ...(recruit ? { campaign: "recruit", recruitV: rv } : {}) });
         sent++;
+        if (recruit) abSeq++;
       }
     }
+    if (recruit) await db.collection("salesConfig").doc("main").set({ recruitAbSeq: abSeq }, { merge: true });
     console.log("drip: 送信 " + sent + " 件");
     return null;
   });
@@ -2456,6 +2470,7 @@ exports.faxSend = functions.region(REGION).runWith({ timeoutSeconds: 300, memory
     const models = freeModelList(latest);
     const snap = await db.collection("salesLeads").where("status", "==", "見込み").orderBy("createdAt", "asc").limit(perDay * 6).get();
     let sent = 0;
+    let abSeq = parseInt(conf.recruitAbSeq, 10) || 0;
     for (const doc of snap.docs) {
       if (sent >= perDay) break;
       const l = doc.data();

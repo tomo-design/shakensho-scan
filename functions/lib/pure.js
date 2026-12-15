@@ -161,13 +161,25 @@ function recruitLead(l, demandAreas) {
   return { name, area, demand };
 }
 // 2026-12-11 社長「クリックされないと意味ない」（117通でクリック0回）→ この直し案に「送って」。件名に相手の地域、本文の頭に用件と登録リンク
-function recruitSubject(l, demandAreas) {
-  const { area, demand } = recruitLead(l, demandAreas);
+// 2026-12-16 社長OK「進めて」：件名と書き出しを短くした2案（v=1 得を先に／v=2 問いかけ）を送る順に交互に。依頼のある地域の件名と、書き出しのあとの文はそのまま
+function recruitSubject(l, demandAreas, v) {
+  const { name, area, demand } = recruitLead(l, demandAreas);
   if (demand) return "【" + area + "】修理の見積もり依頼の受け先を探しています（登録無料）";
+  if (v === 1) return (name ? name + "様｜" : "") + "修理のお客様をご紹介します（登録無料）";
+  if (v === 2) return (area || "お近く") + "の修理のお客様、受けられますか？" + (name ? "｜" + name + "様" : "");
   return (area ? area + "の" : "") + "車の修理の見積もり依頼を、貴社へメールでお届けします（登録無料）";
 }
-function recruitBody(l, link, demandAreas) {
+function recruitBody(l, link, demandAreas, v) {
   const { name, area, demand } = recruitLead(l, demandAreas);
+  if (v === 1 || v === 2) {
+    const where = area || "お近く";
+    return (name ? name + " ご担当者様" : "ご担当者様") + "\n\n" +
+      (v === 2 ? "整備士の中江です。\n" + where + "で修理の見積もりを頼める工場をさがしています。\n受けていただけるなら、ここから登録できます（無料）。→ " + link
+        : "現役整備士の中江です。\n" + where + "で修理先をさがしているお客様を、" + (name ? name + "様" : "貴社") + "にご紹介します。\n登録は無料で、いつでも解除できます。→ " + link) + "\n\n" +
+      (demand ? "現在、" + area + "で車の修理の見積もり依頼が来ています。\n" : "") +
+      "登録とメールでのお届けは無料です。入力は工場名・住所・営業時間など数分で終わります。\n\n" +
+      RECRUIT_REST;
+  }
   return (name ? name + " ご担当者様" : "ご担当者様") + "\n\n" +
     "はじめまして。現役の整備士が運営する見積もり代行「ミツカルAI」の中江智広です。\n" +
     (demand ? "現在、" + area + "で車の修理の見積もり依頼が来ており、受けていただける工場を探しています。\n" :
@@ -175,12 +187,15 @@ function recruitBody(l, link, demandAreas) {
     // 2026-11-30 社長：無料は「登録」とお届けだけ（12/14 電話をやめてメールのみに）。紹介も無料・後から有料にしない、とは書かない
     "登録とメールでのお届けは無料です。入力は工場名・住所・営業時間など数分で終わります。\n\n" +
     "▼ 登録はこちら\n" + link + "\n\n" +
+    RECRUIT_REST;
+}
+// 書き出しのあとの説明（今の文と2案で同じ）
+const RECRUIT_REST =
     "ミツカルAIは、お客様の車・症状・原因の候補まで整理したうえで、登録工場へメールでお送りし、見積もりをお聞きします。\n\n" +
     "・メールはAIがお送りします。お客様の依頼があったときだけです\n" +
     "・返信はお手すきの時で構いません。お電話はしません\n" +
     "・解除はいつでもできます\n\n" +
     "ご質問はこのメールにそのままご返信ください。ご不要の場合もご返信いただければ、以後お送りしません。";
-}
 
 // 自動の候補集め：メールアドレスがそのページに本当に載っているか（＠・&#64;・(at) の書き方もそろえて見る）
 function emailOnPage(html, email) {
