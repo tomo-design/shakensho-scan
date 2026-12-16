@@ -2239,6 +2239,9 @@ function showResult(d, opt = {}) {
     try { clearVehAttachments(); } catch (e) {}
     if ($("diagText")) $("diagText").value = "";
     if ($("qVehText")) $("qVehText").value = "";
+    // 書きかけの申し送り(文・写真)も前の車の物なので、次の車に付けて保存しないよう消す
+    if ($("hoText")) $("hoText").value = "";
+    try { hoPics.reset([]); } catch (e) {}
   }
   current = d;
   if (typeof scanning !== "undefined" && scanning) stopLiveScan(false);
@@ -2776,58 +2779,83 @@ async function karteJpegBlob(file) {
   }
   return blob;
 }
-let karteFormPics = [];        // 入力中の写真 [{p,u}=保存済み / {blob,url,isNew}=これから上げる]
-let karteFormPicsRemoved = []; // 「×」で外した保存済み写真の置き場所(保存時にStorageからも消す)
 function kartePicsAllowed() {
   try { return !!(window.Cloud && window.Cloud.canKartePhoto && window.Cloud.canKartePhoto()); } catch (e) { return false; }
 }
-function renderKartePics() {
-  const row = $("kPicRow"); if (!row) return;
-  row.innerHTML = karteFormPics.map((p, i) =>
-    '<div class="kPic"><img src="' + esc(p.u || p.url || "") + '" alt="">' +
-    '<button type="button" class="kPicDel" data-i="' + i + '" aria-label="この写真を外す">×</button>' +
-    (p.isNew ? '<span class="kPicTag">' + (p.kb ? p.kb + "KB" : "新規") + '</span>' : "") + '</div>').join("");
-  row.querySelectorAll(".kPicDel").forEach(b => b.addEventListener("click", () => {
-    const i = Number(b.dataset.i), p = karteFormPics[i];
-    if (p && p.isNew && p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
-    if (p && p.p) karteFormPicsRemoved.push(p.p);
-    karteFormPics.splice(i, 1); renderKartePics();
-  }));
-  const hint = $("kPicHint");
-  if (hint) hint.textContent = karteFormPics.length
-    ? karteFormPics.length + "枚。×で外せます。保存すると小さく圧縮して記録します。"
-    : "作業前・作業後、摩耗や損傷、品番の写し などに。小さく圧縮して保存します。";
+/* 入力中の写真1組(作業写真・申し送り写真で共用)。
+   list: [{p,u}=保存済み / {blob,url,isNew}=これから上げる]、removed: 「×」で外した保存済み写真の置き場所(保存時にStorageからも消す)。
+   部品のidは prefix から作る: prefix+"Row" / "Hint" / "ShootIn" / "PickIn"、ボタンは "btn"+Prefix+"Shoot" / "Pick"。 */
+function kartePicSet(prefix, emptyHint) {
+  const P = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+  const s = { list: [], removed: [] };
+  s.render = () => {
+    const row = $(prefix + "Row"); if (!row) return;
+    row.innerHTML = s.list.map((p, i) =>
+      '<div class="kPic"><img src="' + esc(p.u || p.url || "") + '" alt="">' +
+      '<button type="button" class="kPicDel" data-i="' + i + '" aria-label="この写真を外す">×</button>' +
+      (p.isNew ? '<span class="kPicTag">' + (p.kb ? p.kb + "KB" : "新規") + '</span>' : "") + '</div>').join("");
+    row.querySelectorAll(".kPicDel").forEach(b => b.addEventListener("click", () => {
+      const i = Number(b.dataset.i), p = s.list[i];
+      if (p && p.isNew && p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+      if (p && p.p) s.removed.push(p.p);
+      s.list.splice(i, 1); s.render();
+    }));
+    const hint = $(prefix + "Hint");
+    if (hint) hint.textContent = s.list.length ? s.list.length + "枚。×で外せます。保存すると小さく圧縮して記録します。" : emptyHint;
+  };
+  s.reset = arr => { s.list = Array.isArray(arr) ? arr.slice() : []; s.removed = []; s.render(); };
+  s.add = async files => {
+    const list = [].slice.call(files || []).filter(f => f && /^image\//.test(f.type || ""));
+    if (!list.length) return;
+    const hint = $(prefix + "Hint");
+    if (hint) hint.textContent = "写真を圧縮しています…";
+    for (const f of list) {
+      try {
+        const blob = await karteJpegBlob(f);
+        if (blob) s.list.push({ blob: blob, url: URL.createObjectURL(blob), isNew: true, kb: Math.round(blob.size / 1024) });
+      } catch (e) {}
+    }
+    s.render();
+  };
+  s.dirty = () => !!(s.list.length || s.removed.length);
+  /* 保存時: 新しい写真を上げ、外した写真を消して、カルテに残す配列を返す */
+  s.save = async karteId => {
+    const out = [];
+    let ng = 0;
+    for (const p of s.list) {
+      if (p && p.p) { out.push({ p: p.p, u: p.u || "" }); continue; }   // 既存はそのまま
+      if (!p || !p.blob) continue;
+      if (!kartePicsAllowed()) { ng++; continue; }
+      try { const r = await window.Cloud.uploadKartePhoto(p.blob, karteId); if (r) out.push(r); else ng++; } catch (e) { ng++; }
+    }
+    // 黙って消さない。上げられなかった時は、書いた内容は保存したうえでその事実を伝える。
+    if (ng) uiAlert(ng + "枚の写真を保存できませんでした。\n書いた内容は保存されています。\n通信状態を確かめて、写真を入れ直してください。", "写真が保存できません");
+    for (const path of s.removed) {
+      try { await window.Cloud.deleteKartePhoto(path); } catch (e) {}
+    }
+    s.removed = [];
+    return out;
+  };
+  const shoot = $("btn" + P + "Shoot"), pick = $("btn" + P + "Pick"), sIn = $(prefix + "ShootIn"), pIn = $(prefix + "PickIn");
+  shoot && shoot.addEventListener("click", () => sIn && sIn.click());
+  pick && pick.addEventListener("click", () => pIn && pIn.click());
+  [sIn, pIn].forEach(el => el && el.addEventListener("change", async e => { await s.add(e.target.files); e.target.value = ""; }));
+  return s;
 }
-async function addKartePics(files) {
-  const list = [].slice.call(files || []).filter(f => f && /^image\//.test(f.type || ""));
-  if (!list.length) return;
-  const hint = $("kPicHint");
-  if (hint) hint.textContent = "写真を圧縮しています…";
-  for (const f of list) {
-    try {
-      const blob = await karteJpegBlob(f);
-      if (blob) karteFormPics.push({ blob: blob, url: URL.createObjectURL(blob), isNew: true, kb: Math.round(blob.size / 1024) });
-    } catch (e) {}
-  }
-  renderKartePics();
+const kPics = kartePicSet("kPic", "作業前・作業後、摩耗や損傷、品番の写し などに。小さく圧縮して保存します。");
+const hoPics = kartePicSet("hoPic", "傷み具合や場所が分かる写真も付けられます。");   // 車両画面の「次回への申し送りを書く」
+/* 申し送りに付けた写真(表示できる物だけ) */
+function nextPicsOf(k) { return (Array.isArray(k && k.nextPhotos) ? k.nextPhotos : []).filter(p => p && p.u); }
+/* 申し送りの文が空になった(保存時の整理でメモ側に回った・編集で消した)時は、写真を作業写真へ移す。
+   申し送りが無いと申し送り写真はどこにも出ないので、見えない写真を残さない。 */
+function foldNextPics(k) {
+  const np = Array.isArray(k.nextPhotos) ? k.nextPhotos : [];
+  if (np.length && !String(k.next || "").trim()) { k.photos = (Array.isArray(k.photos) ? k.photos : []).concat(np); k.nextPhotos = []; }
+  return k;
 }
-/* 保存時: 新しい写真を上げ、外した写真を消して、カルテに残す配列を返す */
-async function saveKartePics(karteId) {
-  const out = [];
-  let ng = 0;
-  for (const p of karteFormPics) {
-    if (p && p.p) { out.push({ p: p.p, u: p.u || "" }); continue; }   // 既存はそのまま
-    if (!p || !p.blob) continue;
-    if (!kartePicsAllowed()) { ng++; continue; }
-    try { const r = await window.Cloud.uploadKartePhoto(p.blob, karteId); if (r) out.push(r); else ng++; } catch (e) { ng++; }
-  }
-  // 黙って消さない。上げられなかった時は、作業内容は保存したうえでその事実を伝える。
-  if (ng) uiAlert(ng + "枚の写真を保存できませんでした。\n作業内容は保存されています。\n通信状態を確かめて、『編集』から入れ直してください。", "写真が保存できません");
-  for (const path of karteFormPicsRemoved) {
-    try { await window.Cloud.deleteKartePhoto(path); } catch (e) {}
-  }
-  karteFormPicsRemoved = [];
-  return out;
+/* 写真のサムネイル列(タップで拡大) */
+function picThumbsHtml(ps, alt) {
+  return ps.map((p, i) => '<img class="kPicTh" loading="lazy" src="' + esc(p.u) + '" alt="' + esc(alt) + (i + 1) + '">').join("");
 }
 /* 写真をタップで拡大(カード・印刷プレビュー共用) */
 function openKartePicView(url) {
@@ -2963,6 +2991,7 @@ function handoverMeta(k) {
   return [dispText(k.date), k.odo ? Number(k.odo).toLocaleString("ja-JP") + "km" : "", k.staff ? han(k.staff) : ""].filter(Boolean).join(" ／ ");
 }
 function renderHandover() {
+  try { toggle("hoPicBox", kartePicsAllowed()); } catch (e) {}   // 書く欄の写真ボタン(保存先が使える時だけ)
   const box = $("vhHandover"); if (!box) return;
   const list = (current && vehicleKey(current)) ? openHandovers() : [];
   if (!list.length) { box.innerHTML = ""; toggle("vhHandover", false); return; }
@@ -2973,6 +3002,7 @@ function renderHandover() {
   box.innerHTML = '<h2 class="vhCardTtl">🔔 前回からの申し送り' + (list.length > 1 ? '<span class="n">' + list.length + '件</span>' : "") + '</h2>' + exp +
     '<div class="hoList">' + list.map(k =>
       '<div class="hoItem"><div class="hoTxt">' + esc(keepUnit(han(String(k.next)))) + '</div>' +
+      (nextPicsOf(k).length ? '<div class="hoPics">' + picThumbsHtml(nextPicsOf(k), "申し送りの写真") + '</div>' : "") +
       '<div class="hoMeta">' + esc(handoverMeta(k)) + ' の記録より</div>' +
       '<button type="button" class="hoDone" data-ho="' + esc(k.id) + '">✓ 対応済みにする</button></div>').join("") + '</div>';
   box.querySelectorAll(".hoDone").forEach(b => b.addEventListener("click", () => markHandoverDone(b.dataset.ho)));
@@ -2993,7 +3023,8 @@ function nextBlockHtml(k) {
   const done = !!k.nextAt;
   const who = done ? ('<div class="kNextWho">' + esc([dispText(String(k.nextAt).slice(0, 10)), k.nextBy ? han(k.nextBy) : ""].filter(Boolean).join(" ／ ")) + ' 対応済み</div>') : "";
   return '<div class="kNextBlk' + (done ? " done" : "") + '"><div class="kNextHd">' + (done ? "✓ 申し送り（対応済み）" : "🔔 次回への申し送り") + '</div>' +
-    '<div class="kNextTxt">' + esc(keepUnit(han(String(k.next)))) + '</div>' + who + '</div>';
+    '<div class="kNextTxt">' + esc(keepUnit(han(String(k.next)))) + '</div>' +
+    (nextPicsOf(k).length ? '<div class="kPicStrip">' + picThumbsHtml(nextPicsOf(k), "申し送りの写真") + '</div>' : "") + who + '</div>';
 }
 function renderKarte() {
   try { renderHandover(); } catch (e) {}
@@ -3041,10 +3072,10 @@ function buildKarteCard(k) {
       del.addEventListener("click", () => {
         if (!confirm("この記録を削除しますか？")) return;
         // 記録と一緒に写真も保存先から消す(残しても見る手段が無く、容量だけ食うため)
-        (Array.isArray(k.photos) ? k.photos : []).forEach(p => {
+        [].concat(Array.isArray(k.photos) ? k.photos : [], Array.isArray(k.nextPhotos) ? k.nextPhotos : []).forEach(p => {
           if (p && p.p && window.Cloud && window.Cloud.deleteKartePhoto) { try { window.Cloud.deleteKartePhoto(p.p); } catch (e) {} }
         });
-        saveKarteEntry(Object.assign({}, k, { deleted: true, photos: [], at: new Date().toISOString() }));
+        saveKarteEntry(Object.assign({}, k, { deleted: true, photos: [], nextPhotos: [], at: new Date().toISOString() }));
         renderKarte();
       });
       btns.append(edit, del);
@@ -3114,8 +3145,7 @@ function buildKarteCard(k) {
       const ps = (Array.isArray(k.photos) ? k.photos : []).filter(p => p && p.u);
       if (!ps.length) return "";
       return '<div class="kBlock"><span class="kLbl">写真（' + ps.length + '枚）</span><div class="kPicStrip">' +
-        ps.map((p, i) => '<img class="kPicTh" loading="lazy" src="' + esc(p.u) + '" alt="作業写真' + (i + 1) + '">').join("") +
-        '</div></div>';
+        picThumbsHtml(ps, "作業写真") + '</div></div>';
     };
     const kJobs = cleanKarteJobs(k.jobs);
     body.innerHTML = (kJobs.length ? jobsBlockHtml(kJobs)
@@ -3173,7 +3203,7 @@ function editKarteInline(card, k) {
     const keepJobs = (work === (k.work || "") && parts === (k.parts || "")) ? cleanKarteJobs(k.jobs) : [];
     // 申し送りを書き換えたら未対応に戻す(内容が変わったのに『済み』のままだと次の人に届かない)
     const keepDone = (next && next === String(k.next || "")) ? { nextAt: k.nextAt || null, nextBy: k.nextBy || "" } : { nextAt: null, nextBy: "" };
-    await saveKarteSmart(Object.assign({ id: k.id, date: dDate.value || "", odo: dOdo.value ? Number(dOdo.value) : null, work, parts, cost: dCost.value ? Number(dCost.value) : null, staff: dStaff.value.trim(), note, next, items: g.items, rate: g.rate, jobs: keepJobs, photos: Array.isArray(k.photos) ? k.photos : [], at: new Date().toISOString() }, keepDone));
+    await saveKarteSmart(foldNextPics(Object.assign({ id: k.id, date: dDate.value || "", odo: dOdo.value ? Number(dOdo.value) : null, work, parts, cost: dCost.value ? Number(dCost.value) : null, staff: dStaff.value.trim(), note, next, items: g.items, rate: g.rate, jobs: keepJobs, photos: Array.isArray(k.photos) ? k.photos : [], nextPhotos: Array.isArray(k.nextPhotos) ? k.nextPhotos : [], at: new Date().toISOString() }, keepDone)));
     renderKarte();
   });
   cancel.addEventListener("click", renderKarte);
@@ -3194,9 +3224,7 @@ function openKarteForm(edit) {
   $("kNext") && ($("kNext").value = (edit && edit.next) || "");
   karteEditId = edit ? edit.id : null;
   karteFormJobs = edit ? cleanKarteJobs(edit.jobs) : [];   // 作業ごとの対応付け(保存時に引き継ぐ)
-  karteFormPics = (edit && Array.isArray(edit.photos)) ? edit.photos.slice() : [];
-  karteFormPicsRemoved = [];
-  renderKartePics();
+  kPics.reset(edit && edit.photos);
   // 写真の置き場所(Storage)が使えない時は写真欄ごと出さない(押しても保存できないため)
   const picOn = kartePicsAllowed();
   ["kPicLbl", "kPicRow", "btnKPicShoot", "btnKPicPick", "kPicHint"].forEach(id => toggle(id, picOn));
@@ -3213,10 +3241,6 @@ let karteEditId = null;
 let kFormItems = null;   // 追加フォームの作業点数エディタ {get,set}
 let karteFormJobs = [];  // 追加フォームの「作業ごとに使った部品」の対応付け(写真読み取り/編集から引き継ぐ)
 $("btnKarteAdd") && $("btnKarteAdd").addEventListener("click", () => openKarteForm(null));
-$("btnKPicShoot") && $("btnKPicShoot").addEventListener("click", () => $("kPicShootIn") && $("kPicShootIn").click());
-$("btnKPicPick") && $("btnKPicPick").addEventListener("click", () => $("kPicPickIn") && $("kPicPickIn").click());
-$("kPicShootIn") && $("kPicShootIn").addEventListener("change", async e => { await addKartePics(e.target.files); e.target.value = ""; });
-$("kPicPickIn") && $("kPicPickIn").addEventListener("change", async e => { await addKartePics(e.target.files); e.target.value = ""; });
 $("btnKarteCancel") && $("btnKarteCancel").addEventListener("click", () => { stopFieldMic(); toggle("karteForm", false); });
 $("btnKarteSave") && $("btnKarteSave").addEventListener("click", async () => {
   stopFieldMic();
@@ -3252,9 +3276,9 @@ $("btnKarteSave") && $("btnKarteSave").addEventListener("click", async () => {
     if (prevK && prevK.nextAt && String(prevK.next || "") === entry.next) { entry.nextAt = prevK.nextAt; entry.nextBy = prevK.nextBy || ""; }
   }
   if (!entry.work && pts.items.length) entry.work = pts.items.map(it => it.n).join("、");
-  if (karteFormPics.length || karteFormPicsRemoved.length) {
+  if (kPics.dirty()) {
     setBtnLoading(sb, true, "写真を保存中…");
-    entry.photos = await saveKartePics(entry.id);
+    entry.photos = await kPics.save(entry.id);
   }
   saveKarteSmart(entry).then(() => { setBtnLoading(sb, false); toggle("karteForm", false); const fold = $("karteFold"); if (fold) fold.open = true; renderKarte(); });
 });
@@ -4521,7 +4545,7 @@ function openIntakeModalFor(rid, label, mode) {
   if (inx) {
     const ho = handoversForRid(rid);
     if (ho.length) {
-      inx.textContent = "🔔 前回からの申し送り\n" + ho.map(k => "・" + han(String(k.next)).replace(/\n+/g, " ")).join("\n");
+      inx.textContent = "🔔 前回からの申し送り\n" + ho.map(k => "・" + han(String(k.next)).replace(/\n+/g, " ") + (nextPicsOf(k).length ? "（写真" + nextPicsOf(k).length + "枚）" : "")).join("\n");
       toggle("ikNext", true);
     } else { inx.textContent = ""; toggle("ikNext", false); }
   }
@@ -11155,7 +11179,7 @@ const SUPPORT_KB = [
   "見つからないときは目次にその言い方が無い場合があるので(例 ブレーキパッド→『ディスクブレーキ』、ホイールナット→『ディスクホイール・タイヤ』)、大きい部品名で試すとよい。",
   "【FAINESへの受け渡し】(法人版Worksだけ)修理タブの下に『📗FAINESで正式な整備手順・品番・トルクを確認』。FAINESは メーカー→車種→型式→年式 と辿るため、そのすぐ上に『FAINESで車両を選ぶときの手がかり』として 車種・型式・年式・原動機型式 をタップでコピーできる形で並べている(車検証を見直さなくてよい)。『打刻』はFAINESの車台番号キーワード検索に使う記号部(例 NKR85)。車両情報はこの1列にまとめてあり、以前あった大きなコピーボタンは型式と二重になるため廃止した。",
   "【診断】DTC(ダイアグコード)を入力、または写真・動画(約30秒まで自動圧縮)を添付。故障診断の内容と結果（考えられる原因の上位）は整備カルテに自動記録される。診断で『追加で相談』して原因候補が組み直されたら、カルテの同じ記録を最新の結果（と追加相談の内容）に更新する（記録は増えない）。修理タブの質問はカルテには自動記録されない（カルテは診断結果と、車検・修理入庫の内容/交換部品を残すためのもの）。複数のDTC・症状は『1つの故障像』に統合し最有力の根本原因を特定。各原因候補には『改善の見込み(高い/中程度/要フォロー)』を色分け表示(実データの統計ではなく一般的な傾向の目安。ターボ/ツインターボ契約はWeb検索で実際の整備事例・技術情報も裏取り)。",
-  "【使っていない機能(2026-12-05〜 全店舗で画面に出していない)】修理タブ・整備カルテ・車種データの編集・メカ君に教える は画面に出していない(これまでのデータは残っている)。これらの使い方を聞かれたら『今は画面に出していない機能です』と答え、操作は案内しない。申し送りは車両画面の『🔔 次回への申し送りを書く』に書いて保存する。次にその車を読み込んだ人の画面に必ず出て、『✓ 対応済みにする』を押すまで消えない。",
+  "【使っていない機能(2026-12-05〜 全店舗で画面に出していない)】修理タブ・整備カルテ・車種データの編集・メカ君に教える は画面に出していない(これまでのデータは残っている)。これらの使い方を聞かれたら『今は画面に出していない機能です』と答え、操作は案内しない。申し送りは車両画面の『🔔 次回への申し送りを書く』に書いて保存する。次にその車を読み込んだ人の画面に必ず出て、『✓ 対応済みにする』を押すまで消えない。写真も付けられる(v809〜。書く欄の『📷 撮る』『📁 選ぶ』。ログインして使っている時だけ出る。写真は小さく圧縮して保存し、次の人の申し送り欄に並ぶ。タップで拡大。写真だけでは保存できず、申し送りの文が必要)。",
   "【車両一覧(履歴・車両検索)で台数を管理】絞り込みに『満了が近い(60日以内)』『点検が近い(30日以内・過ぎた車も)』『申し送りあり』がある。各車に車検満了・次回の定期点検・未対応の申し送り件数が出る。次回の定期点検日は車両画面の『車両情報』の『次回の定期点検』に入れる(社内で共有される)。点検が済んだら、日付の下の『3か月後』『6か月後』『12か月後』を押すと、今日を点検日として次回の日付が入る(日付は手で直せる。24か月点検は12か月点検の1年後なので『12か月後』)。点検の間隔はナンバーの分類番号とひらがなから出し、そのボタンを青く目立たせる(説明文は出さない。道路運送車両法48条・自動車点検基準3条): 事業用ナンバー(あいうえかきくけこを・軽の黒ナンバーも)と定員11人以上(2ナンバー)は3か月、わ・れ(レンタカー)の乗用は6か月・貨物と特種は3か月(軽なら6か月)、自家用の乗用は1年、自家用の貨物・特種は6か月(軽なら1年、車両総重量8t以上なら3か月)。軽かどうかは車両情報の原動機型式(KF・R06A・S07B・BR06など)で見分ける。車両総重量8t以上かは分からないので、その車は3か月と6か月の両方のボタンを目立たせる。" +
   "【認証工場ではない(設定→表示)】整備を外注している店向けのスイッチ。ONにすると、故障診断の結果の上に『この中に、自社ではできない作業があります』が出る。道路運送車両法施行規則第3条の特定整備(分解整備・電子制御装置整備)に当たる作業、判断が割れる作業(ブレーキパッド等)、表に無い作業を外注として示す。前バンパー・フロントガラスは自動ブレーキ(前方センサー)付きの車なら電子制御装置整備で認証が必要。ONだとFAINES連携も出ない。認証工場はOFFのまま使う。",
   "【修理】作業名を入れると 取り付け位置/所要時間/部品注文リスト/別途必要な工具(SST・あると便利)/特殊作業/交換手順/締付トルク を表示。各項目はタップで開く折り畳み式。部品名や工具をタップすると楽天/Yahoo!/Amazonの購入リンクがポップアップ。写真・動画添付可。",
@@ -11828,18 +11852,23 @@ function applyNoCert() {
     const car = (typeof current !== "undefined") ? current : null;
     if (!car || !vehicleKey(car)) { try { uiAlert("先に車両を読み込んでください。"); } catch (e) {} return; }
     btn.disabled = true;
+    const id = "k" + Date.now() + Math.floor(Math.random() * 1000);
+    const withPics = hoPics.dirty();
+    if (withPics) btn.textContent = "保存中…";   // 写真を上げる間。狭いボタンなので文字だけ替える
     try {
+      const nextPhotos = withPics ? await hoPics.save(id) : [];
       await saveKarteSmart({
-        id: "k" + Date.now() + Math.floor(Math.random() * 1000),
+        id: id,
         date: new Date().toISOString().slice(0, 10), odo: null,
         work: "", parts: "", cost: null, staff: st ? st.value.trim() : "",
         note: "", next: next, nextAt: null, nextBy: "",
-        items: [], rate: null, jobs: [], photos: [], at: new Date().toISOString(),
+        items: [], rate: null, jobs: [], photos: [], nextPhotos: nextPhotos, at: new Date().toISOString(),
       });
       if (t) t.value = "";
+      hoPics.reset([]);
       try { renderHandover(); } catch (e) {}
     } catch (e) { try { uiAlert("保存できませんでした。"); } catch (e2) {} }
-    finally { btn.disabled = false; }
+    finally { if (withPics) btn.textContent = "保存"; btn.disabled = false; }
   });
 })();
 
