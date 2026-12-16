@@ -147,6 +147,11 @@ function brakeBounces(events, sentTo) {
   return (events || []).filter((x) => sentTo.has(String((x && x.email) || "").toLowerCase())).length;
 }
 
+// MX を引いたときのエラーで「そのドメインはメールを受け取れない」とみてよいもの（ほかは一時的な失敗として今日は送らないだけ）
+function mxDead(code) {
+  return code === "ENOTFOUND" || code === "ENODATA";
+}
+
 // 募集・営業メールを送る順：見込みだけを、集めたのが古い順に
 function dripQueue(docs) {
   return docs.filter((d) => d.get("status") === "見込み").sort((a, b) => (a.get("createdAt") || 0) - (b.get("createdAt") || 0));
@@ -217,5 +222,5 @@ function contactLinks(html, pageUrl) {
   return out;
 }
 
-module.exports = { emailOnPage, contactLinks, recruitSubject, recruitBody, brakeBounces, dripQueue, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
+module.exports = { emailOnPage, contactLinks, recruitSubject, recruitBody, brakeBounces, mxDead, dripQueue, brevoMailBody, planConfig, tierFromPriceId, pickHighestModel, pickModelsDesc, FLASH_RE, PRO_RE, jstMonth, lifecycleStage,
   jstDayRange, jstDay, trialDaysLeft, trialStage, monthlyAmountFromSub };
