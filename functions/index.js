@@ -2391,6 +2391,8 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
     if (recruit) {
       if (!conf.rampStart) { conf.rampStart = Date.now(); await db.collection("salesConfig").doc("main").set({ rampStart: conf.rampStart }, { merge: true }); }
       perDay = Math.min(perDay, rampCap(conf));
+      // ブレーキが働いたあと解除されたら、解除後の最初の回から数え直す（止まった原因の不達で、すぐまた止まらないように。12/10 社長「直した後から数えて戻す」）
+      if (Number(conf.brakeAt) > (Number(conf.brakeFrom) || 0)) { conf.brakeFrom = Date.now(); await db.collection("salesConfig").doc("main").set({ brakeFrom: conf.brakeFrom }, { merge: true }); }
       const br = await checkBrake(db, conf.brakeFrom);
       await db.collection("salesConfig").doc("main").set({ brakeLastCheck: Date.now(), brakeSent7: br.sent7, brakeBounced7: br.bounced, brakeSpam7: br.spam, brakeSgOk: br.sgOk }, { merge: true });
       if (br.reason) {
