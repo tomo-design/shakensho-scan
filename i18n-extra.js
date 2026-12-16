@@ -1084,6 +1084,7 @@ Object.assign(window.I18N_EXTRA.exact, {
 });
 window.I18N_EXTRA.ph.push(
   [/^(\d+)枚。×で外せます。保存すると小さく圧縮して記録します。$/, "$1 photo(s). Tap × to remove. They are compressed when saved."],
+  [/^📷 写真(\d+)枚$/, "📷 $1 photo(s)"],
   [/^([\d.]+)L（エレメント同時交換）$/, "$1 L (with element change)"],
   [/^対象車の可能性（初度登録 (\d{4})年(\d{1,2})月$/, (m, y, mo) => "Possibly a target vehicle (first registered " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+mo - 1] + " " + y],
   [/^(\d{4})年(\d{1,2})月$/, (m, y, mo) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+mo - 1] + " " + y],
