@@ -12,6 +12,12 @@ Object.assign(window.I18N_EXTRA.exact, {
   "先に車両を読み込んでください。": "Load a vehicle first.",
   "保存できませんでした。": "Could not save.",
   "認証工場ではない": "Not a certified workshop",
+  // ===== 写真(申し送り・カルテ) =====
+  "📷 撮る": "📷 Camera", "📁 選ぶ": "📁 Choose",
+  "傷み具合や場所が分かる写真も付けられます。": "You can also attach photos showing the wear or the spot.",
+  "写真（作業の記録）": "Photos (work record)",
+  "作業前・作業後、摩耗や損傷、品番の写し などに。小さく圧縮して保存します。": "Before/after shots, wear or damage, part numbers, etc. Saved small and compressed.",
+  "写真を圧縮しています…": "Compressing photos…", "保存中…": "Saving…", "写真が保存できません": "Photos could not be saved",
   "整備は外注。診断結果に「自分でできる／外注」を出す": "Maintenance is outsourced. Splits diagnosis results into in-house / outsource.",
   "申し送りを1件書く": "Write one handover note",
   "車両を開いて「次回への申し送りを書く」に書いて保存。次にその車を読み込んだ人の画面に必ず出ます。": "Open a vehicle and save a note under “Write a handover note for next time”. It will show for the next person who loads that vehicle.",
@@ -1077,6 +1083,7 @@ Object.assign(window.I18N_EXTRA.exact, {
   "この項目だけAIで最新に更新": "Update only this item with AI",
 });
 window.I18N_EXTRA.ph.push(
+  [/^(\d+)枚。×で外せます。保存すると小さく圧縮して記録します。$/, "$1 photo(s). Tap × to remove. They are compressed when saved."],
   [/^([\d.]+)L（エレメント同時交換）$/, "$1 L (with element change)"],
   [/^対象車の可能性（初度登録 (\d{4})年(\d{1,2})月$/, (m, y, mo) => "Possibly a target vehicle (first registered " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+mo - 1] + " " + y],
   [/^(\d{4})年(\d{1,2})月$/, (m, y, mo) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+mo - 1] + " " + y],

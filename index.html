@@ -290,6 +290,16 @@ body{word-break:auto-phrase;text-wrap:pretty}h1,h2,h3,h4{text-wrap:balance}</sty
       <section class="vhCard" id="hoAdd">
         <h2 class="vhCardTtl">🔔 次回への申し送りを書く</h2>
         <textarea id="hoText" rows="2" placeholder="例: 次回車検時にブレーキホース交換（ひび割れ）"></textarea>
+        <div id="hoPicBox" class="hidden">
+          <input type="file" id="hoPicShootIn" accept="image/*" capture="environment" class="hidden">
+          <input type="file" id="hoPicPickIn" accept="image/*" multiple class="hidden">
+          <div class="kPicRow" id="hoPicRow"></div>
+          <div class="btnRow" style="gap:8px;margin-top:6px">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnHoPicShoot">📷 撮る</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnHoPicPick">📁 選ぶ</button>
+          </div>
+          <div class="hint" id="hoPicHint">傷み具合や場所が分かる写真も付けられます。</div>
+        </div>
         <div class="hoAddRow">
           <input type="text" id="hoStaff" placeholder="担当者（任意）">
           <button type="button" id="btnHoSave">保存</button>
