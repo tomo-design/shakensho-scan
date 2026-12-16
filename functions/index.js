@@ -2319,6 +2319,34 @@ async function brevoBrakeCounts(sentTo) {
     return { bounced: bounced, spam: j.spamReports || 0 };
   } catch (e) { console.warn("Brevo の集計を読めません", e.message); return null; }
 }
+// 宛先ドメインの MX。"ok"＝ある、"none"＝無い（届かない）、"unknown"＝調べられなかった
+async function mxState(domain) {
+  try { const mx = await require("dns").promises.resolveMx(domain); return mx && mx.length ? "ok" : "none"; }
+  catch (e) { return pure.mxDead(e && e.code) ? "none" : "unknown"; }
+}
+// Brevo の直近30日の「届かなかった」（hardBounces・blocked・invalid）の宛先を、名簿で「届かない」にする。読めなければ何もしない
+async function markDeadLeads(db) {
+  const key = cfg().sendgrid.brevoKey;
+  if (!key) return 0;
+  const dead = new Set();
+  try {
+    for (const ev of ["hardBounces", "blocked", "invalid"]) {
+      const e = await fetch("https://api.brevo.com/v3/smtp/statistics/events?days=30&limit=2500&event=" + ev, { headers: { "api-key": key, "Accept": "application/json" } });
+      if (!e.ok) { console.warn("Brevo の不達を読めません: " + e.status); return 0; }
+      for (const x of ((await e.json()).events || [])) if (x && x.email) dead.add(String(x.email).trim().toLowerCase());
+    }
+  } catch (e) { console.warn("Brevo の不達を読めません", e.message); return 0; }
+  let n = 0;
+  for (const em of dead) {
+    const snap = await db.collection("salesLeads").where("email", "==", em).get();
+    for (const d of snap.docs) {
+      if (d.get("status") === "届かない") continue;
+      await d.ref.set({ status: "届かない", deadReason: "Brevoで不達", updatedAt: Date.now() }, { merge: true }); n++;
+    }
+  }
+  console.log("drip: 届かない宛先を名簿で外した " + n + " 件（Brevo 30日 " + dead.size + " 件）");
+  return n;
+}
 async function checkBrake(db, brakeFrom) {
   // salesConfig/main.brakeFrom より前の送信は数えない。名簿を直す前（公式サイトに無いアドレス）の不達で、直した後の送信まで止めないため（2026-12-10 社長「直した後から数えて戻す」）
   const since = Math.max(Date.now() - 7 * 86400000, Number(brakeFrom) || 0);
@@ -2382,8 +2410,12 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
     const models = freeModelList(latest);
     // メール有りの候補だけを読み、見込みを古い順に送る。見込み全部を古い順に読むと、メールの無い候補で件数の上限が埋まり0通になる(2026-12-06/07/14)。
     // status は読んだあとに絞る（email との組み合わせの索引を作らずに済む）
+    // 2026-12-17 社長OK：Brevo が「届かなかった」と返した宛先は名簿で送らない状態にしてから選ぶ
+    if (recruit) await markDeadLeads(db);
     const snap = await db.collection("salesLeads").where("email", ">", "").get();
     let sent = 0;
+    let abSeq = parseInt(conf.recruitAbSeq, 10) || 0;   // 12/16 から faxSend の中にあり、ここでは未定義で止まっていた
+    const mxCache = new Map();
     for (const doc of pure.dripQueue(snap.docs)) {
       if (sent >= perDay) break;
       const l = doc.data(); const email = String(l.email || "").trim().toLowerCase();
@@ -2392,6 +2424,12 @@ exports.dripSend = functions.region(REGION).runWith({ timeoutSeconds: 540, memor
       const supId = Buffer.from(email).toString("base64").replace(/[^a-zA-Z0-9]/g, "");
       const sup = await db.collection("mailSuppress").doc(supId).get();
       if (sup.exists) { await doc.ref.set({ status: "配信停止", updatedAt: Date.now() }, { merge: true }); continue; }
+      // 送る前に、宛先のドメインがメールを受け取れるか（MX）を確かめる。無ければ名簿から外す。調べられなかったときは今日は送らない
+      const dom = email.split("@")[1];
+      if (!mxCache.has(dom)) mxCache.set(dom, await mxState(dom));
+      const mx = mxCache.get(dom);
+      if (mx === "none") { await doc.ref.set({ status: "届かない", deadReason: "MXなし", updatedAt: Date.now() }, { merge: true }); continue; }
+      if (mx !== "ok") continue;
       // 本文をAI生成(本文のみ。件名・署名・配信停止文はこちらで付ける)
       const prompt = SALES_STAFF.writer.sys + "\n\n" + PRODUCT_KB + "\n\n" + NEWS_KB + "\n\n" +
         "次の見込み先へ送る初回コールドメールの【本文のみ】を書いてください（件名・署名・配信停止文は付けない＝こちらで付けます）。\n" +
@@ -2470,7 +2508,6 @@ exports.faxSend = functions.region(REGION).runWith({ timeoutSeconds: 300, memory
     const models = freeModelList(latest);
     const snap = await db.collection("salesLeads").where("status", "==", "見込み").orderBy("createdAt", "asc").limit(perDay * 6).get();
     let sent = 0;
-    let abSeq = parseInt(conf.recruitAbSeq, 10) || 0;
     for (const doc of snap.docs) {
       if (sent >= perDay) break;
       const l = doc.data();
