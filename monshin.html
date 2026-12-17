@@ -73,6 +73,9 @@ textarea{min-height:84px}
 .tag{display:inline-block;margin:0 0 6px;font-size:.78rem;font-weight:700;color:var(--main);background:var(--main-soft);border-radius:999px;padding:1px 10px}
 .conf{margin:0 0 12px;font-size:.92rem}
 .note{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:.88rem}
+.parts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:8px 0 0;padding-top:8px;border-top:1px dashed var(--line);font-size:.85rem}.parts p{flex-basis:100%;margin:0}
+.adl{font-size:.7rem;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.shop textarea{margin-top:8px;font-size:.88rem}
 .answer{background:#fff8e6;border:1px dashed #d9b46a;border-radius:12px;padding:12px;font-size:.92rem}
 @media (max-width:380px){.opts{grid-template-columns:minmax(0,1fr)}}
 /* 2026-12-03 社長「この2列を1列に」：スマホで最後の1〜3文字だけ次の行に落ちないように。日本語は文節で折り返し、段落の最後の行を短くしない（対応していないブラウザは今まで通り） */
@@ -131,7 +134,7 @@ html.still .shutter{animation:none}
    （2026-12-04 社長の指示で、整備士用の答え合わせ（?mode=v1）は使わない。下の v1 の分かれ道は通らない） */
 (function(){
   var API = 'https://asia-northeast1-mecanoai.cloudfunctions.net/mitsumori';
-  var VERSION = 'monshin-0.4';
+  var VERSION = 'monshin-0.5';
   /* 2026-12-04 社長「整備士用（答え合わせ）は外す」：?mode=v1 を付けても、お客様用の問診だけを出す */
   var MODE = 'v3';
   /* 2026-12-04 社長「答えの欄はお客さん側にあってはダメ」→ 整備士用（v1）は、どの画面でも見出しで分かるようにする */
@@ -228,7 +231,6 @@ html.still .shutter{animation:none}
     { id:'otherShopText', type:'text', opt:true, cond:function(){ return has('otherShop', 'あり'); }, q:'ほかのお店で言われたこと（ひとこと）', ph:'例：ディーラーでパッド交換と言われた、3万円' },
     { id:'note', type:'textarea', opt:true, q:'ほかに気づいたこと（なくてOK）', hint:'写真・動画は、' + LATER, ph:'例：右に曲がるときだけ鳴る、3日前に縁石にぶつけた' },
     { id:'area', type:'text', q:'お住まいの市区町村', hint:'近くの整備工場を探すために使います', ph:'例：奄美市' },
-    { id:'wantShops', type:'text', opt:true, q:'見積もりを聞いてほしい工場（あれば・2〜3軒）', hint:'なければ空でOK。近くの工場をこちらで探します', ph:'例：○○自動車、△△モータース' },
     { id:'wish', q:'ご希望', opts:['とにかく安く','早く直したい','しっかり直したい'] }
   ];
   var V1_END = [
@@ -487,7 +489,6 @@ html.still .shutter{animation:none}
     if (v('note')) lines.push('【ほかに気づいたこと】' + v('note'));
     lines.push('【市区町村】' + v('area'));
     if (kind === 'confirm'){
-      if (v('wantShops')) lines.push('【見積もりを聞いてほしい工場】' + v('wantShops'));
       lines.push('【ご希望】' + v('wish'));
       if (MODE === 'v1'){ lines.push(''); lines.push('――答え（AIには渡さない）――'); lines.push('原因と作業：' + v('answer')); if (v('answerCost')) lines.push('金額：' + v('answerCost')); }
     }
@@ -550,12 +551,7 @@ html.still .shutter{animation:none}
     app.appendChild(el('h1', { text:'この内容で診断します' }));
     var g1 = gk('この内容で、<br>原因の候補を出しますね'); if (g1) app.appendChild(g1);
     app.appendChild(el('div', { class:'sum', text:summary('confirm') }));
-    /* 2026-11-28 社長決定：申し込み前に「2軒以上取れなければ無料」と返金の条件を並べて出す（計画書§13） */
-    if (MODE !== 'v1') app.appendChild(el('div', { class:'note' }, [el('b', { text:'お約束' }), el('ul', {}, [
-      el('li', { text:'見積もりが2軒以上取れなければ、無料です。' }),
-      el('li', { text:'工場で直した原因が、診断の候補に無かった場合は返金します。' }),
-      el('li', { text:'返金の条件：診断から60日以内に、修理明細の写真を送っていただくこと。候補に無かったかどうかは、当方が明細を見て判断します。' }),
-      el('li', { text:'工場に行かなかった場合・直さなかった場合は、返金の対象外です。' })])]));
+    /* 2026-12-17 社長「工場探しをやめて、先にお客さん用ページ」：見積もり代行をやめ無料で使う形にしたので、「2軒取れなければ無料」と返金の約束は出さない */
     var err = el('p', { class:'err', role:'alert', hidden:'' });
     var send = el('button', { class:'btn', type:'button', text:'診断する', on:{ click:function(){ diagnose(send, err); } } });
     app.appendChild(err);
@@ -608,11 +604,13 @@ html.still .shutter{animation:none}
         el('p', {}, [el('b', { text:'想定される作業' }), c.work || '']),
         el('p', {}, [el('b', { text:'工場での点検' }), c.check || '']),
         c.selfCheck ? el('p', {}, [el('b', { text:'ご自身でできる確認' }), c.selfCheck]) : null,
-        c.confirmOnSite ? el('p', {}, [el('b', { text:'車を見て確定すること' }), c.confirmOnSite]) : null
+        c.confirmOnSite ? el('p', {}, [el('b', { text:'車を見て確定すること' }), c.confirmOnSite]) : null,
+        partsBox(c, d)
       ]));
     });
     app.appendChild(el('div', { class:'note' }, [el('b', { text:'金額について' }),
-      el('div', { text:'上の金額は、その候補が原因だった場合の概算です。原因が違えば金額も変わります。正式な金額は、工場の入庫診断と見積もりのあとに決まります。' })]));
+      el('div', { text:'上の金額は、その候補が原因だった場合の概算です。原因が違えば金額も変わります。正式な金額は、工場の入庫診断と見積もりのあとに決まります。' }),
+      MODE === 'v1' ? null : el('div', { class:'small', text:'※「楽天市場で探す」のリンクは広告です。ミツカルAIは楽天市場のアフィリエイトに参加しています（買われると、ミツカルAIに紹介料が入ります）。' })]));
     if (d.firstStep) app.appendChild(el('div', { class:'q' }, [el('h2', { text:'まずすること' }), el('p', { text:d.firstStep })]));
     if (MODE === 'v1'){
       if (d.missingInfo) app.appendChild(el('div', { class:'q' }, [el('h2', { text:'問診で足りなかったこと（V1の記録用）' }), el('p', { text:d.missingInfo })]));
@@ -627,6 +625,53 @@ html.still .shutter{animation:none}
     app.appendChild(el('p', { class:'small', text:'回答時間 ' + Math.floor(secs / 60) + '分' + (secs % 60) + '秒。' }));
     app.appendChild(el('div', { class:'nav' }, [el('button', { class:'btn ghost', type:'button', text:'もう1件', on:{ click:function(){ location.reload(); } } })]));
   }
+  /* 2026-12-17 社長「交換部品のアフィを端や下に」：候補ごとに楽天の検索リンク（もしも経由・メカノAIの app.js と同じID）を小さく出す。
+     安全に関わる部品は広告を出さず「工場で」だけ。自分で替えられる部品だけ「自分で替える」を添える */
+  var SAFETY = /ブレーキ|タイヤ|エアバッグ|燃料|ステアリング|ハンドル|サスペンション|ハブ|ドライブシャフト|ABS|ジョイント|タイロッド|シートベルト/;
+  var DIY = /ワイパー|電球|エアフィルター|エアクリーナー|エアコンフィルター|キャビンフィルター|ヒューズ/;
+  function rakutenUrl(q){ return 'https://af.moshimo.com/af/c/click?a_id=5743960&p_id=54&pc_id=54&pl_id=27059&url=' + encodeURIComponent('https://search.rakuten.co.jp/search/mall/' + encodeURIComponent(q) + '/'); }
+  function partsBox(c, d){
+    if (MODE === 'v1') return null;
+    var t = (c.name || '') + ' ' + (c.work || '');
+    if (SAFETY.test(t)) return el('p', { class:'small', text:'安全に関わる部品です。部品の手配はせず、工場で直してください。' });
+    var part = String(c.name || '').replace(/[（(].*$/, '').replace(/の?(摩耗|劣化|故障|不良|破損|固着|消耗|詰まり|切れ|ゆるみ|緩み|不具合|異常)$/, '').trim();
+    if (!part) return null;
+    var car = d.carName || v('car') || (st.qr && st.qr.type) || '';
+    return el('div', { class:'parts' }, [
+      DIY.test(t) ? el('p', { class:'small', text:'自分で替えられることが多い部品です。車に合う品番を確かめてから選んでください。' }) : null,
+      el('a', { href:rakutenUrl((part + ' ' + car).trim()), target:'_blank', rel:'noopener sponsored', text:'楽天市場で「' + part + '」を探す' }),
+      el('span', { class:'adl', text:'広告' })
+    ]);
+  }
+  /* 2026-12-17 社長「問い合わせメールを自動で生成ボタン」：工場ごとに問い合わせ文を作る。送るのはお客様自身（こちらからは送らない） */
+  function inquiry(shop, d){
+    var c = carInfo(), car = d.carName || [c.maker, c.name].filter(Boolean).join(' ') || c.type || '';
+    var subs = cats().map(function(id){ return catOf(id).label; }).join('、');
+    var cand = (d.candidates || []).slice(0, 3).map(function(x, i){ return (i + 1) + '. ' + x.name + (x.cost ? '（概算 ' + String(x.cost).replace(/[（(].*$/, '') + '）' : ''); });
+    return [shop.name + ' ご担当者様', '', '車の不調について、点検と見積もりをお願いしたくご連絡しました。', '',
+      '【車】' + (car || '（車の名前を書いてください）') + (c.firstReg ? '　初度登録 ' + c.firstReg : (c.year ? '　年式 ' + c.year : '')) + (c.km ? '　走行距離 ' + c.km : ''),
+      '【症状】' + subs + (v('since') ? '（' + v('since') + 'から）' : ''),
+      cand.length ? '【問診AIの見立て（断定ではありません）】\n' + cand.join('\n') : '',
+      '', '車を見ていただいたうえで、見積もりをいただけますか。入庫できる日も教えてください。', '',
+      '（お名前と連絡先をここに書いてください）'].filter(function(x, i, a){ return x !== '' || a[i - 1] !== ''; }).join('\n');
+  }
+  function inquiryBox(shop, d){
+    var wrap = el('div', {}), open = el('button', { class:'btn ghost sm', type:'button', text:'問い合わせ文を作る', on:{ click:function(){
+      var txt = inquiry(shop, d), ta = el('textarea', { 'aria-label':'問い合わせ文', rows:'9' }); ta.value = txt;
+      var msg = el('span', { class:'small', role:'status' });
+      wrap.textContent = '';
+      wrap.appendChild(ta);
+      wrap.appendChild(el('div', { class:'scanctrls' }, [
+        el('button', { class:'btn sub sm', type:'button', text:'文をコピー', on:{ click:function(){
+          (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(function(){ msg.textContent = 'コピーしました。工場のフォームやメールに貼ってください。'; }, function(){ ta.select(); msg.textContent = '文を選びました。長押しでコピーしてください。'; });
+        } } }),
+        el('a', { class:'btn sub sm', href:'mailto:?subject=' + encodeURIComponent('点検と見積もりのお願い') + '&body=' + encodeURIComponent(txt), text:'メールアプリで開く' }),
+        msg]));
+      wrap.appendChild(el('p', { class:'small', text:'送り方：①「文をコピー」 ②「Googleマップで見る」でお店のページを開く ③お店のメールかお問い合わせフォームに貼って送る。送るのはご自身です（こちらからは送りません）。' }));
+    } } });
+    wrap.appendChild(open);
+    return wrap;
+  }
   function renderShops(box, d){
     box.textContent = '';
     if (st.shops){
@@ -640,7 +685,8 @@ html.still .shutter{animation:none}
           el('div', { class:'links' }, [
             x.phone ? el('a', { href:'tel:' + x.phone.replace(/[^0-9+]/g, ''), text:'電話 ' + x.phone }) : null,
             el('a', { href:maps, target:'_blank', rel:'noopener', text:'Googleマップで見る' })
-          ])
+          ]),
+          inquiryBox(x, d)
         ]));
       });
       box.appendChild(el('p', { class:'small', text:'Googleマップに登録されているお店です。営業時間・電話番号・頼める作業は、電話の前にGoogleマップで確かめてください。' }));
