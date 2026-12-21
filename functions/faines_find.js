@@ -267,11 +267,19 @@ function pickKata(links, kata, opt) {
   links.forEach((l) => {
     const s = han(l.t).normalize("NFKC").toUpperCase();
     const toks = s.match(/[0-9A-Z]{1,4}-[0-9A-Z]{3,}/g) || [s.trim().split(/[\s(]/)[0]];
-    toks.forEach((tk) => rows.push({ u: l.u, tk: tk, k: kataKey(tk), g: kataKey(tk.split("-")[0]), st: kataKey(tk.split("-").slice(1).join("")) }));
+    toks.forEach((tk) => rows.push({ u: l.u, lt: l.t, tk: tk, k: kataKey(tk), g: kataKey(tk.split("-")[0]), st: kataKey(tk.split("-").slice(1).join("")) }));
   });
   const one = (cands, exact) => {
     const us = cands.map((x) => x.u).filter((u, i, a) => a.indexOf(u) === i);
-    return us.length === 1 ? { t: cands[0].tk, u: us[0], exact: exact } : { amb: true, exact: exact };
+    if (us.length === 1) return { t: cands[0].tk, u: us[0], exact: exact };
+    // 同じ型式のページが複数。FAINESの行の名前から型式を除いた残り(標準キャブ／ワイドキャブ)で利用者に選んでもらう。
+    // 名前が空・重なる・多すぎるときは選べないので出さない(一覧のまま)
+    const ch = us.map((u) => ({ u: u, w: choiceName(cands.find((x) => x.u === u).lt).split(" ").filter(Boolean) }));
+    // どれにも付いている頭の語([フォワード] など)は落とす。落として空になる選択肢があれば残す(AD / AD EXPERT)
+    while (ch.every((c) => c.w.length > 1 && c.w[0] === ch[0].w[0])) ch.forEach((c) => c.w.shift());
+    ch.forEach((c) => { c.t = c.w.join(" ").slice(0, 24); delete c.w; });
+    const ok = ch.length <= 4 && ch.every((c) => c.t) && new Set(ch.map((c) => c.t)).size === ch.length;
+    return ok ? { amb: true, exact: exact, ch: ch } : { amb: true, exact: exact };
   };
   const ex = rows.filter((x) => x.k === want);
   if (ex.length) return one(ex, true);
@@ -280,7 +288,13 @@ function pickKata(links, kata, opt) {
   const near = rows.filter((x) => x.g === gas && x.st === sp);
   return near.length ? one(near, false) : null;
 }
-/* 型式別主要諸元のページと、定期点検整備基準のページ(決められなければ点検整備基準の一覧) */
+/* 「[フォワード] TKG-FRR90S1 ワイドキャブ」→「フォワード ワイドキャブ」(型式と括弧を除いた残り) */
+function choiceName(t) {
+  return han(t).normalize("NFKC").replace(/[0-9A-Z]{1,4}-[0-9A-Z]{3,}/gi, " ")
+    .replace(/[()（）\[\]［］【】「」:：、,]/g, " ").replace(/\s+/g, " ").trim();
+}
+/* 型式別主要諸元のページと、定期点検整備基準のページ(決められなければ点検整備基準の一覧。
+   同じ型式がキャブ等で分かれていれば tenCh に選択肢) */
 function kataPick(links, q) {
   const tens = links.filter((l) => l.s === "ten");
   const main = pickKata(links.filter((l) => !l.s || l.s === "spec"), q.kata, q);
@@ -297,6 +311,7 @@ function kataPick(links, q) {
     const head = links.find((l) => l.s === "tenHead");
     const t = pickKata(tens, main.t, q);
     ten = t && t.u && t.exact ? t.u : head ? head.u : "";
+    if (t && t.exact && t.ch) return Object.assign(main, { ten: ten, tenCh: t.ch });
   }
   return Object.assign(main, { ten: ten });
 }
@@ -578,7 +593,7 @@ async function find(tenant, q) {
         const b = bestKata(ks);
         if (b.i >= 0) {
           const x = ranked[b.i], k = ks[b.i];
-          if (!b.list && !ks.cut) { x.kataList = x.url; x.url = k.u; x.kataName = k.t; if (k.ten) x.kataTen = k.ten; }
+          if (!b.list && !ks.cut) { x.kataList = x.url; x.url = k.u; x.kataName = k.t; if (k.ten) x.kataTen = k.ten; if (k.tenCh) x.kataTenCh = k.tenCh; }
           if (b.i > 0) { ranked.splice(b.i, 1); ranked.unshift(x); }
         }
       }
