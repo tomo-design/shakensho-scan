@@ -85,6 +85,7 @@ body.personalMode #secAiKey{border:1.5px solid var(--cyan);border-radius:12px;pa
 .fgTopT{font-size:11.5px;font-weight:700;color:var(--dim);margin-bottom:7px}
 .fgTopT b{color:var(--txt);font-family:'Chakra Petch',sans-serif;letter-spacing:.02em;white-space:nowrap}
 .fgTopBtns{display:flex;gap:6px}
+.fgTopBtns+.fgTopT{margin-top:9px}
 .fgTopBtns .fgHit{flex:1 1 0;min-width:0;margin:0;padding:11px 8px;gap:4px;background:#fff;font-size:min(13px,3.4vw);font-weight:700;white-space:nowrap}
 .fgTopBtns .fgHit span:first-child{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:340px){.fgTopBtns .fgHit{padding:11px 5px;gap:3px;font-size:3.3vw}}

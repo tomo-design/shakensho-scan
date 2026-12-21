@@ -151,6 +151,17 @@ eq(adx && adx.ten, D + "5.htm", "点検が AD / AD EXPERT で決められなけ�
 const ad2 = f.kataPick(ad13, { kata: "CBE-VAY12", model: "日産 AD" });
 eq(ad2 && [ad2.u, ad2.exact, ad2.ten].join(" "), D + "4.htm true " + D + "6.htm", "型式そのままなら exact、点検は1つに決まる");
 eq(f.kataPick(ad13, { kata: "5BA-LA650S", stamp: "LA650S" }), null, "載っていない車は当てない(見出しや表紙に当てない)");
+eq(adx && adx.tenCh && adx.tenCh.map((c) => c.t).join("/"), "AD/AD EXPERT", "点検が AD / AD EXPERT で分かれていれば、車名で選んでもらう");
+/* 古い冊子(いすゞ フォワード): 点検整備基準が同じ型式で標準キャブ・ワイドキャブに分かれる(2026-12-21 社長の写真) */
+const ISZ = "/enduser/system/files/maintenance/service/isuzu/isz1401/toc/", DI = "https://faines.jaspa.or.jp" + ISZ + "data/";
+const fwd = f.tagKata(f.kataLinks(toc([["3.htm", "型式別主要諸元"], ["4.htm", "[フォワード] TKG-FRR90S1 TKG-FRR90S2 QKG-FVZ34U2"], ["5.htm", "点検整備基準"],
+  ["6.htm", "[フォワード] TKG-FRR90S1 標準キャブ"], ["7.htm", "[フォワード] TKG-FRR90S1 ワイドキャブ"], ["8.htm", "[フォワード] TKG-FRR90S2 標準キャブ"],
+  ["9.htm", "TKG-FRR90S2"], ["10.htm", "TKG-FRR90S2"]]), ISZ + "tochtml2.htm"));
+const fw = f.kataPick(fwd, { kata: "TKG-FRR90S1", stamp: "FRR90" });
+eq(fw && [fw.u, fw.ten, fw.tenCh.map((c) => c.t + "=" + c.u.replace(DI, "")).join(",")].join(" "), DI + "4.htm " + DI + "5.htm 標準キャブ=6.htm,ワイドキャブ=7.htm",
+  "同じ型式が標準キャブ・ワイドキャブに分かれていれば、一覧に加えて選択肢を返す");
+const fw2 = f.kataPick(fwd, { kata: "TKG-FRR90S2" });
+eq(fw2 && [fw2.ten, fw2.tenCh].join(" "), DI + "5.htm ", "名前で区別できない(型式だけの行が重なる)ときは選択肢を出さず一覧のまま");
 const ad07 = f.tagKata(f.kataLinks(toc([["3.htm", "型式別主要諸元"], ["4.htm", "[AD] DBE-VAY12 DBF-VY12"], ["5.htm", "[ADエキスパート] DBF-VY12 CBF-VJY12"],
   ["6.htm", "点検整備基準"], ["7.htm", "[AD] DBE-VAY12"], ["8.htm", "[AD／ADエキスパート] DBF-VY12"], ["9.htm", "[ADエキスパート] CBF-VJY12"]]), NIS + "tochtml2.htm"));
 const e1 = f.kataPick(ad07, { kata: "DBF-VY12", model: "日産 AD" }), e2 = f.kataPick(ad07, { kata: "DBF-VY12", model: "日産 ADエキスパート" });
