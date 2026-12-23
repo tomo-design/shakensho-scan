@@ -1021,8 +1021,17 @@
             // ローカルの方が新しい(編集/クリア) → クラウドへ送り返して上書き(書く直前にクラウド現状と再照合される)
             try { writeRecordSafe(db.collection("tenants").doc(tid).collection("records").doc(docKey(e)), recordSubset(e)); } catch (er) {}
           } else {
+            // ★逆向きの守り: この端末は出庫(または新しい入庫)を知っているのに、クラウドにはまだ届いていない。
+            //   その間に別の端末が同じ車を更新すると、クラウドの「入庫中」が新しく見えて、出庫した車が再表示されていた。
+            const mine = intakeStaleVsCloud(r, e) ? {} : null;
+            if (mine) INTAKE_SESSION_KEYS.forEach(k => { if (e[k] !== undefined) mine[k] = e[k]; });
             // クラウドの方が新しい → 反映(名前=使用者はクラウド値をそのまま採用しクリアも反映)
             Object.assign(e, { type: r.type || e.type, vin: r.vin || e.vin, plate: r.plate || e.plate, name: clean(r.name), model: r.model || e.model, engine: r.engine || e.engine, kataShitei: r.kataShitei || e.kataShitei, firstReg: r.firstReg || e.firstReg, expiry: r.expiry || e.expiry, nextInsp: (r.nextInsp !== undefined ? r.nextInsp : e.nextInsp), specs: r.specs || e.specs, faults: r.faults || e.faults, recalls: r.recalls || e.recalls, intakeKind: (r.intakeKind !== undefined ? r.intakeKind : e.intakeKind), intakeAt: (r.intakeAt !== undefined ? r.intakeAt : e.intakeAt), intakeOut: (r.intakeOut !== undefined ? r.intakeOut : e.intakeOut), intakeStatus: (r.intakeStatus !== undefined ? r.intakeStatus : e.intakeStatus), statusAt: (r.statusAt !== undefined ? r.statusAt : e.statusAt), inspDone: (r.inspDone !== undefined ? r.inspDone : e.inspDone), inspAt: (r.inspAt !== undefined ? r.inspAt : e.inspAt), feePaid: (r.feePaid !== undefined ? r.feePaid : e.feePaid), feeStatus: (r.feeStatus !== undefined ? r.feeStatus : e.feeStatus), officeMemo: (r.officeMemo !== undefined ? r.officeMemo : e.officeMemo), staff: (r.staff !== undefined ? r.staff : e.staff), confirms: (Array.isArray(r.confirms) ? r.confirms : (r.confirms === null ? [] : e.confirms)), at: e.at || r.at || new Date().toISOString(), updatedAt: r.updatedAt || e.updatedAt || 0 });
+            if (mine) {
+              Object.assign(e, mine);
+              // 古いままの記録そのもの(d.id)を直す。docKey(e)だと、同じ車の記録が2つある時に古い方が残り続ける
+              writeRecordSafe(db.collection("tenants").doc(tid).collection("records").doc(d.id), Array.isArray(e.comments) ? Object.assign({ comments: e.comments }, mine) : mine, e);
+            }
           }
           // 一覧プレビュー(officeMemo)は統合済みコメントの最新(削除済みは除く)に合わせる
           if (Array.isArray(e.comments)) { const live = e.comments.filter(c => c && !c.del); e.officeMemo = live.length ? live[live.length - 1].text : null; }
