@@ -679,6 +679,8 @@ function accResult() {
     qrFull: accComplete(),
     qrRaw: [...payloads] };
 }
+/* 読み取り結果を表示する。同じスキャンの2度目の表示(AI補完で車台番号が入った等)で、同じ車の記録をもう1つ作らないよう、記録のIDを引き継ぐ */
+function showAcc(opt) { const d = accResult(); showResult(d, opt); acc.rid = d.rid; }
 function resetScan() { payloads.clear(); acc = freshAcc(); accSure = {}; accCode2Read = accCode3Read = false; scanComplete = false; scanOkPending = false; tickBusy = false; nativeBusy = false; lastScanProc = 0; lastNewDataAt = Date.now(); lastOcrAt = 0; lastOcrCand = { type: null, vin: null, expiry: null }; if (typeof scanGrace !== "undefined" && scanGrace) { clearTimeout(scanGrace); scanGrace = null; } toggle("scanOK", false); }
 
 $("btnStart").addEventListener("click", startLiveScan);
@@ -820,7 +822,7 @@ function stopLiveScan(show) {
   try { cv.width = cv.height = 1; ocrCv.width = ocrCv.height = 1; } catch (e) {}
   toggle("scanWrap", false); toggle("scanCtrls", false); toggle("btnStart", true); toggle("btnStop", false); toggle("btnStopRow", false); toggle("btnTorch", false);
   document.body.classList.remove("scanningNow");   // カメラ中央表示を解除
-  if (show && (acc.type || acc.vin || acc.plate || acc.engine)) { scanComplete = true; showResult(accResult(), { fromScan: true }); }
+  if (show && (acc.type || acc.vin || acc.plate || acc.engine)) { scanComplete = true; showAcc({ fromScan: true }); }
   else { toggle("mechaHero", true); toggle("scanProgress", false); toggle("scanActions", false); toggle("qrPhotoStatus", false); }   // キャンセル時はメカ君を戻し進捗・やり直しを閉じる
 }
 const setScanMsg = t => setText("scanMsg", t);
@@ -1052,7 +1054,7 @@ $("qrPhotoIn").addEventListener("change", async e => {
     const added = payloads.size - before;
     mergeAcc(parsePayloads(payloads));
     updateScanProgress(acc); toggle("scanActions", acc.type || acc.vin || acc.plate);
-    if (accComplete()) { scanComplete = true; showResult(accResult(), { fromScan: true }); }
+    if (accComplete()) { scanComplete = true; showAcc({ fromScan: true }); }
     else if (added === 0) $("qrPhotoStatus").innerHTML = "QRを検出できませんでした。1つのQRが<b>画面いっぱい</b>になるまで近づけて撮影してください。";
     else {
       const need = [!acc.vin && "車台番号", !hasCode3() && "有効期間・型式"].filter(Boolean).join("・");
@@ -1264,7 +1266,7 @@ function applyAiQr(o) {
   if (o.expiry) { const dt = new Date(o.expiry); if (!isNaN(dt.getTime())) d.expiry = dt; }
   if (o.firstRegYear && o.firstRegMonth) { const y = +o.firstRegYear, m = +o.firstRegMonth; if (y > 1980 && m >= 1 && m <= 12) d.firstReg = { year: y, month: m }; }
   mergeAcc(d);              // 未取得の項目だけ埋める(既存の正しい値は保持)
-  showResult(accResult(), { fromScan: true, noAutoAi: true });  // AI補完も履歴保存。再度の自動AI解析は起動しない(ループ/画面のガタつき防止)
+  showAcc({ fromScan: true, noAutoAi: true });  // AI補完も履歴保存。再度の自動AI解析は起動しない(ループ/画面のガタつき防止)
 }
 /* ===== 写真(車検証)をAI Vision(メカ君)で直接読み取る = 最高精度のフォールバック =====
    QRが読めない/印字が擦れている車検証でも、画像を理解して各項目を構造化抽出する。 */
@@ -1405,7 +1407,7 @@ ocrIn.addEventListener("change", async e => {
         acc.kataShitei && "指定類別", acc.expiry && "有効期限", acc.firstReg && "初度登録"].filter(Boolean).join("・");
       $("ocrStatus").innerHTML = "✓ OCR完了（" + (got || "各項目") + "）。<b>" + (acc.type || "型式未検出") + "</b> / " + (acc.vin || "車台番号未検出") + " — 誤りがあればRAWチップから修正してください。";
       scanComplete = true;
-      showResult(accResult(), { fromScan: true });
+      showAcc({ fromScan: true });
     } else {
       $("ocrStatus").innerHTML = "型式・車台番号を特定できませんでした。下のRAW候補チップから手動割り当てするか、より大きく鮮明に撮影してください。";
       if (d.rawCandidates.length) showResult({ type: null, vin: null, plate: null, raw: d.rawCandidates }, { fromScan: false });
@@ -4225,12 +4227,35 @@ function paintMlitSrc(data) {
 function getHistory() {
   try { return JSON.parse(localStorage.getItem(LS.hist)) || []; } catch (e) { return []; }
 }
+/* 同じ車かどうかを見分ける鍵(車台番号。無ければナンバー) */
+function carKey(h) { return (h.vin && ("V:" + String(h.vin).toUpperCase())) || (h.plate && ("P:" + normPlate(h.plate))) || null; }
+/* 1回の入庫〜出庫でひとまとまりの項目。cloud.js の同期でも使う */
+const INTAKE_SESSION_KEYS = ["intakeKind", "intakeAt", "intakeOut", "intakeStatus", "statusAt", "inspDone", "inspAt", "confirms", "officeMemo"];
+/* local の入庫情報は、cloud のものより古いか */
+function intakeStaleVsCloud(local, cloud) {
+  if (!local || !cloud || cloud.deleted === true) return false;
+  // ①クラウドは出庫済み。ローカルは、その出庫より前に始まった入庫がまだ続いている扱い(=出庫を知らない古いコピー)
+  if (cloud.intakeOut && local.intakeKind && !local.intakeOut && (local.intakeAt || 0) <= cloud.intakeOut) return true;
+  // ②クラウドは(ローカルの出庫より後に始まった)新しい入庫中。ローカルは古い入庫を出庫にしようとしている
+  if (cloud.intakeKind && !cloud.intakeOut && local.intakeOut && (cloud.intakeAt || 0) > local.intakeOut) return true;
+  // ③ローカルは入庫情報を持たない(未取得/新規作成)のにクラウドには入庫情報がある → nullで潰さない(入庫区分は消せない仕様)
+  if (!local.intakeKind && cloud.intakeKind) return true;
+  return false;
+}
+/* 端末に残す台数をしぼる。並びの後ろから切ると、入庫中の車が一覧から消えたり、まだ送れていない出庫が失われて入庫中に戻ったりするので、
+   入庫中の車と、最近さわった車から残す */
+function trimHistory(hist, max) {
+  if (hist.length <= max) return hist;
+  const rank = h => (h.intakeKind && !h.intakeOut) ? 9e15 : (h.updatedAt || 0);
+  const keep = new Set(hist.slice().sort((a, b) => rank(b) - rank(a)).slice(0, max));
+  return hist.filter(h => keep.has(h));
+}
 /* 同一車両(車台番号 または ナンバー)の重複を1件に統合。新しい情報・updatedAtを優先して残す */
 function dedupeHistory(list) {
   const out = []; const idx = {};
   for (const h of (list || [])) {
     if (!h) continue;
-    const key = (h.vin && ("V:" + String(h.vin).toUpperCase())) || (h.plate && ("P:" + normPlate(h.plate))) || null;
+    const key = carKey(h);
     if (key == null) { out.push(h); continue; }
     if (idx[key] == null) { idx[key] = out.length; out.push(h); continue; }
     /* 既存とマージ(各フィールドは値がある方/新しい方を採用)。
@@ -4249,6 +4274,9 @@ function dedupeHistory(list) {
     m.karte = mergeKarte(a.karte, h.karte);
     m.confirms = mergeConfirms(a.confirms, h.confirms);
     if (typeof mergeComments === "function") m.comments = mergeComments(a.comments, h.comments);
+    // 入庫〜出庫は新しい方の1回分だけを採る。項目ごとに混ぜると、前回の出庫が残って、いま入庫中の車が一覧から消える
+    const live = intakeStaleVsCloud(newer, older) ? older : intakeStaleVsCloud(older, newer) ? newer : null;
+    if (live) INTAKE_SESSION_KEYS.forEach(k => { m[k] = live[k]; });
     m.id = a.id || h.id;
     m.rid = newer.rid || older.rid || a.rid || h.rid;
     m.at = newer.at || older.at;
@@ -4261,7 +4289,7 @@ function dedupeHistory(list) {
 function dedupeHistoryStore() {
   const before = getHistory();
   const after = dedupeHistory(before);
-  if (after.length !== before.length) localStorage.setItem(LS.hist, JSON.stringify(after.slice(0, 500)));
+  if (after.length !== before.length) localStorage.setItem(LS.hist, JSON.stringify(trimHistory(after, 500)));
   return after;
 }
 /* ナンバー比較用の正規化 (空白・記号除去、全角英数→半角) */
@@ -4310,7 +4338,7 @@ function addHistory(d) {
   if (d && !d.rid) d.rid = target.rid;   // current等にも不変IDを伝播(以降の訂正で同じレコードを更新)
   // 店舗ログイン中なら店舗ID(_tid)を刻む → 入庫ボードは自店舗のものだけ表示される(他店舗との混在防止)
   { const t = curTid(); if (t) target._tid = t; }
-  localStorage.setItem(LS.hist, JSON.stringify(hist.slice(0, 200)));
+  localStorage.setItem(LS.hist, JSON.stringify(trimHistory(hist, 200)));
   renderHistory();
   if (window.Cloud) window.Cloud.pushRecord(target);   // 社内共有へ
 }
@@ -11215,7 +11243,7 @@ const SUPPORT_KB = [
   "【整備カルテ】作業記録を残す。『📷写真で入力』はアウトカメラで直接撮影、『📁写真フォルダ』は撮影済みの伝票・メモ写真をギャラリーから複数選択。どちらも何枚でも追加・自動圧縮、AIが手書きメモを読み取り各項目に整理。記録は『作業ごと』にまとめて表示する(作業名の下に、その作業で使った部品を数量付きで並べる)。どの作業の分か紙から判断できない部品や、車検キットのような共通の物は『その他の部品・材料』へまとめる(推測で結び付けない)。古い記録や対応を付けられなかった記録は従来どおり『作業』『部品』の2本立てで表示され、カード下の『🧩作業ごとにまとめ直す』で後からでもまとめ直せる。カルテの『交換部品・使用材料』欄に油脂類を量付きで書いて保存すると(例:エンジンオイル 4.5L)、その実績量がメンテ諸元に自動反映(緑で確定)。担当者に指定された本人が編集権限を持ち、担当者変更で編集権限も移る(苗字/名前・漢字/カナ/かな/ローマ字で本人特定)。手書き書類の写真に作業ごとの点数が書かれていれば、その点数も作業と一緒に読み取って保存する(『記載』と表示。AIが点数を推測して付けることはしない。点数が無ければ従来どおり作業・部品・数量だけを保存)。『＋ 作業点数を記入』で手入力もでき、点単価(円/点)を入れると合計点数から工賃を計算(点単価と店名は端末に記憶)。カルテ各件の『🖨印刷』で、見出し・車両情報・作業(点数/工賃)・部品・作業写真・備考・確認欄を整えたA4の整備作業明細書を印刷/PDF保存できる。記録には写真も残せる(v769〜)。入力欄の『写真（作業の記録）』で『📷撮る』『📁選ぶ』。作業前後・摩耗や損傷・品番の写しなどを何枚でも。保存時に長辺1000px・1枚150KB目安まで圧縮してから保管し、カルテ本体には置き場所だけを持つ(写真をそのまま記録に入れると数枚で保存できなくなるため)。写真は社内の全端末で見られ、カードの写真をタップすると拡大、『×』で外せる。記録を削除すると写真も一緒に消える。",
   "【申し送り(次回への引き継ぎ)】整備カルテの入力欄に『🔔 次回への申し送り』がある(v770〜)。ここに書いた内容は、次にその車両を読み込んだ時に車両画面の上部へ赤い枠で必ず出る。カルテを開かなくても、スキャンした時点で全員の目に入る。入庫区分(車検/点検/修理/板金)を選ぶポップアップにも同じ内容が出るので、受付の時点で気づける。『次回車検時に』を含む申し送りがある車は、車検満了日と残り日数も一緒に表示する。作業したときの担当者と次の入庫の担当者が違っても引き継がれるのが目的なので、『✓ 対応済みにする』は記入者本人でなくても押せる(カルテの編集権限とは別)。押すと車両画面からは消えるが記録は消えず、カルテにはその申し送りが『✓ 申し送り（対応済み）』として、対応した日付と人の名前付きで残る。申し送りは手で書くほか、手書きメモの写真読み取りと保存時の自動整理でも、『次回〜』『要経過観察』『今回は見送り』等の記述があればメカ君が申し送り欄に振り分ける(書かれていない推奨をAIが作ることはしない)。申し送りを書き換えると未対応に戻る(別の内容になったものを済み扱いにしないため)。未対応の申し送りはAI故障診断にも渡され、今回の症状と関係があれば触れる。※以前はメモ欄に『次回〜』と書く運用だったが、メモは畳まれた日付グループを開かないと見えないため、担当が替わると気づかれなかった。それを解決する機能。",
   "【会社共有・参加】契約店舗は車両・カルテを全端末で共有。メンバーは代表管理者の承認で参加(設定→クラウド同期→『会社に参加』でメール・パスワード・事業所IDを入力→承認待ち)。1人2端末まで。代表管理者は複数人指名できる(メンバー管理→『代表者に』)。",
-  "【入庫管理ボード(法人)】車検証をスキャンすると区分ポップアップ(車検/定期点検/一般修理/板金)が出て、選ぶと『入庫ボード』に色分け表示。区分フィルター、費用回収の状態(未回収→回収済→自社立替、車検のみ・タップで切替)、車両ごとのコメント、確認レ点(担当ごとの色。ホームの入庫状況と車両カードで操作)を管理。ホーム画面の『入庫状況』(管理者・ログイン中)で、担当者を名簿から選んで設定、行を横スワイプで出庫(同じナンバーの行が2つ出ている車は、1回の出庫で両方消える。v813〜)。事務専用モード(ログイン画面で選択、または設定)にすると入庫管理だけの画面になりスキャン/AIは非表示。事務用の画面は1台ずつの一覧で、区分(すべて/車検/点検/修理/板金)で絞り込め、行はナンバー下4桁＋使用者名。行をタップで申し送りコメント、担当の設定、費用の状態の切替ができる。進捗(入庫→作業中→完了→引渡待)は整備士が更新するので事務用では表示のみ。出庫も事務用には出さない(ホームの入庫状況で横スワイプ)。メイン画面に移るときはログアウトしてログインし直す。すべて全端末で自動同期。",
+  "【入庫管理ボード(法人)】車検証をスキャンすると区分ポップアップ(車検/定期点検/一般修理/板金)が出て、選ぶと『入庫ボード』に色分け表示。区分フィルター、費用回収の状態(未回収→回収済→自社立替、車検のみ・タップで切替)、車両ごとのコメント、確認レ点(担当ごとの色。ホームの入庫状況と車両カードで操作)を管理。ホーム画面の『入庫状況』(管理者・ログイン中)で、担当者を名簿から選んで設定、行を横スワイプで出庫(同じナンバーの行が2つ出ている車は、1回の出庫で両方消える。v813〜)。出庫した車がまた出てくる時は、店の全端末を最新版(設定の一番下の表示が v8.1.4 以降)にしてから、その行をもう一度出庫すれば消える(古い版の端末が残っていると直りきらない)。事務専用モード(ログイン画面で選択、または設定)にすると入庫管理だけの画面になりスキャン/AIは非表示。事務用の画面は1台ずつの一覧で、区分(すべて/車検/点検/修理/板金)で絞り込め、行はナンバー下4桁＋使用者名。行をタップで申し送りコメント、担当の設定、費用の状態の切替ができる。進捗(入庫→作業中→完了→引渡待)は整備士が更新するので事務用では表示のみ。出庫も事務用には出さない(ホームの入庫状況で横スワイプ)。メイン画面に移るときはログアウトしてログインし直す。すべて全端末で自動同期。",
   "【通知(プッシュ)】アプリを開いていなくても届く通知。新しい入庫→事務モード端末＋管理者、参加申請→運営管理者、へプッシュ。有効化は設定または入庫管理バーの『🔔通知を許可』を1回タップ。Android Chromeやホーム画面に追加したアプリで動作(iPhoneはホーム画面に追加したPWAのみ・Safariのタブ単体やLINE等のアプリ内ブラウザは不可)。通知が『許可されませんでした』の場合はブラウザ側でこのサイトの通知がブロックされている→アドレスバー左の鍵/ⓘアイコン→サイトの設定→通知を『許可』→再読み込み。MECHANO-AI Pocket（個人向け）には通知機能はなし。",
   "【メカ君に教える（現場の知見）】診断タブ・修理タブの『🧠 メカ君に教える（気づき・経験）』から、整備士が気づいたこと・経験した不具合と直し方を、文字・音声・写真・動画で登録できる。登録するとAIが対象車両と突き合わせ、『この車両だけ／同じ型式・車種／全車共通』のどれに当てはまるかを判断して、見出し・本文・照合用キーワードに整理して保存する。以後の故障診断・修理では、関係する知見が自動で添えられ、一般論より優先して検討される(採用された箇所には「（当店の実績）」と付く)。登録済みの知見はカードの下に一覧表示され、不要なものは『削除』。設定タブの『メカ君に教えた内容』→『🧠 登録した知見をひらく』では、車両をまたいで全件を見直せる(車種・型式・キーワードで絞り込み、適用範囲の切替タブ、見出し・本文・適用範囲のその場修正、削除)。契約店舗は社内の全端末で共有され、他の整備士が登録した知見も使われる(個人版・デモは端末内のみ)。",
   "【追加で相談/質問】診断・修理の結果の下に相談欄。実施内容・追加の症状・写真・動画を足して『メカ君に追加で相談/質問』すると、前回の結果と統合して精度高く再回答(対象車両を保持し他メーカーのコードと混同しない)。修理でも追加質問でき、手順やトルクの続きを聞ける。何度でも連鎖可能。",

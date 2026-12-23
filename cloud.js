@@ -861,18 +861,8 @@
      レコードは端末の全体コピーを丸ごと書く(last-write-wins)ため、出庫を知らない端末(バックグラウンド復帰直後など)が
      車両を開く/スキャンする(addHistory)と、古い「入庫中」のコピーがクラウドの出庫を上書きし、
      ①入庫に戻る ②削除済みコメントが復活 ③新規入庫/新コメントのプッシュ通知が誤送信される。
-     書く直前にクラウド現状と突き合わせ、入庫セッションが古い側なら入庫系の項目は送らず、コメントは削除優先でunionする。 */
-  const INTAKE_SESSION_KEYS = ["intakeKind", "intakeAt", "intakeOut", "intakeStatus", "statusAt", "inspDone", "inspAt", "confirms", "officeMemo"];
-  function intakeStaleVsCloud(local, cloud) {
-    if (!local || !cloud || cloud.deleted === true) return false;
-    // ①クラウドは出庫済み。ローカルは、その出庫より前に始まった入庫がまだ続いている扱い(=出庫を知らない古いコピー)
-    if (cloud.intakeOut && local.intakeKind && !local.intakeOut && (local.intakeAt || 0) <= cloud.intakeOut) return true;
-    // ②クラウドは(ローカルの出庫より後に始まった)新しい入庫中。ローカルは古い入庫を出庫にしようとしている
-    if (cloud.intakeKind && !cloud.intakeOut && local.intakeOut && (cloud.intakeAt || 0) > local.intakeOut) return true;
-    // ③ローカルは入庫情報を持たない(未取得/新規作成)のにクラウドには入庫情報がある → nullで潰さない(入庫区分は消せない仕様)
-    if (!local.intakeKind && cloud.intakeKind) return true;
-    return false;
-  }
+     書く直前にクラウド現状と突き合わせ、入庫セッションが古い側なら入庫系の項目は送らず、コメントは削除優先でunionする。
+     古さの判定 intakeStaleVsCloud と対象の項目 INTAKE_SESSION_KEYS は app.js(端末内の統合でも同じ物を使う)。 */
   /* base: 端末側の完全なレコード。軽量パッチ(進捗・レ点等)は入庫キーを持たないため、パッチ自体ではなく
      端末の全体コピーで古さを判定する(パッチを「入庫情報なし」と誤判定して進捗が書かれず巻き戻るのを防ぐ)。 */
   function reconcileWithCloud(body, cloud, base) {
@@ -902,6 +892,19 @@
       //   端末の進捗・レ点を消してしまう。進めなければ、通信回復後に端末の新しい方が受信側から安全な経路で再送される。
       try { const safe = Object.assign({}, body); INTAKE_SESSION_KEYS.forEach(k => { delete safe[k]; }); delete safe.comments; delete safe.updatedAt; await ref.set(safe, { merge: true }); } catch (e2) {}
     }
+  }
+  /* 入庫〜出庫の1回分(とコメント) */
+  function sessionOf(e) {
+    const s = Array.isArray(e.comments) ? { comments: e.comments } : {};
+    INTAKE_SESSION_KEYS.forEach(k => { if (e[k] !== undefined) s[k] = e[k]; });
+    return s;
+  }
+  /* 受信した時に見つけた古い記録を直す。直す前の内容の受信がしばらく続いて届くので、同じ直しは5秒間は重ねない(重ねると書き込みが件数の2乗に増える) */
+  const fixedAt = {};
+  function fixRecord(ref, body, base) {
+    const k = ref.id + ":" + Object.keys(body), t = Date.now();
+    if (t - (fixedAt[k] || 0) < 5000) return;
+    fixedAt[k] = t; writeRecordSafe(ref, body, base);
   }
   /* ===== 整備カルテの写真 =====
      写真は Firestore に入れられない(1車両の全カルテが1ドキュメントで上限1MB)。
@@ -989,8 +992,16 @@
     unsubRec = db.collection("tenants").doc(tid).collection("records").onSnapshot(snap => {
       try {
         let hist = JSON.parse(localStorage.getItem(LS.hist) || "[]");
+        const recs = db.collection("tenants").doc(tid).collection("records"), ids = new Set();
+        snap.forEach(d => ids.add(d.id));
+        // 車台番号をあとから入れた車は、前の置き場所(rid)にも古い記録が残る。id がその古い方か(正しい置き場所の記録が別にあるか)
+        const isOldCopy = (id, e) => id !== docKey(e) && ids.has(docKey(e));
+        // 端末の方が新しい記録を送り直す。古い方と比べて送ると、正しい方が最新でも送り続け、2台の端末の間で書き込みが止まらなくなる
+        const resend = (id, e) => { if (!isOldCopy(id, e)) try { writeRecordSafe(recs.doc(docKey(e)), recordSubset(e)); } catch (er) {} };
         snap.forEach(d => {
           const r = d.data();
+          // この端末に「車台番号なし」のまま残っている同じ記録にも車台番号を入れる(入れないと、車台番号ありの行とまとまらず2行目として残る)
+          if (r.vin && r.rid) hist.forEach(h => { if (h.rid === r.rid && !h.vin) h.vin = r.vin; });
           // 照合は 車台番号 > 不変ID(rid) > ドキュメントID の順(登録番号だけの車両でも1件に固定)
           const ei = hist.findIndex(h =>
             (r.vin && h.vin === r.vin) ||
@@ -1001,12 +1012,14 @@
           if (r.deleted) {
             if (e && (e.updatedAt || 0) > (r.updatedAt || 0)) {
               // ローカルで削除後に再作成/編集された → ローカルを正としてクラウドへ復活送信
-              try { writeRecordSafe(db.collection("tenants").doc(tid).collection("records").doc(docKey(e)), recordSubset(e)); } catch (er) {}
+              resend(d.id, e);
             } else if (ei >= 0) { hist.splice(ei, 1); }
             return;
           }
           if (!e) { e = { id: Date.now() + Math.random(), rid: r.rid || d.id }; hist.unshift(e); }
           if (!e.rid) e.rid = r.rid || d.id;   // 既存エントリにも不変IDを付与(以降の照合を安定化)
+          // 古い方にも車台番号を書いておく。これが無いと、別の端末では「車台番号なし」の別の車として2行目に出る
+          if (e.vin && !r.vin && isOldCopy(d.id, e)) fixRecord(recs.doc(d.id), { vin: e.vin }, e);
           e._tid = tid;   // どの店舗のレコードか刻む(入庫ボードを自店舗のみに絞るため)
           // 整備カルテは追記のみ(削除しない)なので両端末の追加を失わないよう常にunion統合
           if (typeof mergeKarte === "function") e.karte = mergeKarte(e.karte, r.karte);
@@ -1019,25 +1032,31 @@
           if (intakeStaleVsCloud(e, r)) INTAKE_SESSION_KEYS.forEach(k => { if (r[k] !== undefined) e[k] = (k === "confirms" && r[k] === null) ? [] : r[k]; });
           if ((e.updatedAt || 0) > (r.updatedAt || 0)) {
             // ローカルの方が新しい(編集/クリア) → クラウドへ送り返して上書き(書く直前にクラウド現状と再照合される)
-            try { writeRecordSafe(db.collection("tenants").doc(tid).collection("records").doc(docKey(e)), recordSubset(e)); } catch (er) {}
+            resend(d.id, e);
           } else {
             // ★逆向きの守り: この端末は出庫(または新しい入庫)を知っているのに、クラウドにはまだ届いていない。
             //   その間に別の端末が同じ車を更新すると、クラウドの「入庫中」が新しく見えて、出庫した車が再表示されていた。
-            const mine = intakeStaleVsCloud(r, e) ? {} : null;
-            if (mine) INTAKE_SESSION_KEYS.forEach(k => { if (e[k] !== undefined) mine[k] = e[k]; });
+            const mine = intakeStaleVsCloud(r, e) ? sessionOf(e) : null;
             // クラウドの方が新しい → 反映(名前=使用者はクラウド値をそのまま採用しクリアも反映)
             Object.assign(e, { type: r.type || e.type, vin: r.vin || e.vin, plate: r.plate || e.plate, name: clean(r.name), model: r.model || e.model, engine: r.engine || e.engine, kataShitei: r.kataShitei || e.kataShitei, firstReg: r.firstReg || e.firstReg, expiry: r.expiry || e.expiry, nextInsp: (r.nextInsp !== undefined ? r.nextInsp : e.nextInsp), specs: r.specs || e.specs, faults: r.faults || e.faults, recalls: r.recalls || e.recalls, intakeKind: (r.intakeKind !== undefined ? r.intakeKind : e.intakeKind), intakeAt: (r.intakeAt !== undefined ? r.intakeAt : e.intakeAt), intakeOut: (r.intakeOut !== undefined ? r.intakeOut : e.intakeOut), intakeStatus: (r.intakeStatus !== undefined ? r.intakeStatus : e.intakeStatus), statusAt: (r.statusAt !== undefined ? r.statusAt : e.statusAt), inspDone: (r.inspDone !== undefined ? r.inspDone : e.inspDone), inspAt: (r.inspAt !== undefined ? r.inspAt : e.inspAt), feePaid: (r.feePaid !== undefined ? r.feePaid : e.feePaid), feeStatus: (r.feeStatus !== undefined ? r.feeStatus : e.feeStatus), officeMemo: (r.officeMemo !== undefined ? r.officeMemo : e.officeMemo), staff: (r.staff !== undefined ? r.staff : e.staff), confirms: (Array.isArray(r.confirms) ? r.confirms : (r.confirms === null ? [] : e.confirms)), at: e.at || r.at || new Date().toISOString(), updatedAt: r.updatedAt || e.updatedAt || 0 });
             if (mine) {
               Object.assign(e, mine);
               // 古いままの記録そのもの(d.id)を直す。docKey(e)だと、同じ車の記録が2つある時に古い方が残り続ける
-              writeRecordSafe(db.collection("tenants").doc(tid).collection("records").doc(d.id), Array.isArray(e.comments) ? Object.assign({ comments: e.comments }, mine) : mine, e);
+              fixRecord(recs.doc(d.id), mine, e);
             }
           }
           // 一覧プレビュー(officeMemo)は統合済みコメントの最新(削除済みは除く)に合わせる
           if (Array.isArray(e.comments)) { const live = e.comments.filter(c => c && !c.del); e.officeMemo = live.length ? live[live.length - 1].text : null; }
         });
         if (typeof dedupeHistory === "function") hist = dedupeHistory(hist);
-        localStorage.setItem(LS.hist, JSON.stringify(hist.slice(0, 500)));
+        // 同じ車の記録がクラウドに2つ以上ある時(2台の端末で別々に手入力した等)、画面では1行にまとまり、出庫は片方の記録にしか付かない。
+        // 残った方が後日「入庫・進捗なし」で出てくるので、出庫を同じ車の記録すべてに付ける
+        snap.forEach(d => {
+          const r = d.data(); if (r.deleted || !r.intakeKind || r.intakeOut) return;
+          const k = carKey(r), e = hist.find(h => h.rid && h.rid === r.rid) || (k && hist.find(h => carKey(h) === k));
+          if (e && e.intakeOut) fixRecord(recs.doc(d.id), sessionOf(e), e);   // この出庫より後に始まった入庫なら、書く直前の照合で外れる
+        });
+        localStorage.setItem(LS.hist, JSON.stringify(trimHistory(hist, 500)));
         try { renderHistory(); } catch (e) {}
         // 他端末のコメント/入庫変更を、入庫ボード・カレンダー・ホーム入庫・開いているコメント欄へ即反映
         try { if (typeof renderIntakeBoard === "function") renderIntakeBoard(); } catch (e) {}
