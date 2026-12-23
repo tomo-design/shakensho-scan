@@ -4449,7 +4449,8 @@ function setIntake(rid, kind, staff) {
   const hist = getHistory();
   const t = hist.find(h => h.rid === rid) || (current && findHistEntry(hist, current));
   if (!t) return;
-  t.intakeKind = kind; t.intakeAt = Date.now(); t.intakeOut = null; t.updatedAt = Date.now();
+  // 前後関係は時刻で見分けるので、端末の時計がずれていても 前の出庫 < 今回の入庫 になるようにする
+  t.intakeKind = kind; t.intakeAt = Math.max(Date.now(), (t.intakeOut || 0) + 1); t.intakeOut = null; t.updatedAt = Date.now();
   t.inspDone = false; t.inspAt = null;   // 新規入庫時は完検済の印をリセット
   if (staff !== undefined) t.staff = staff || null;
   localStorage.setItem(LS.hist, JSON.stringify(hist));
@@ -4463,7 +4464,7 @@ function setIntakeKindOnly(rid, kind, staff) {
   if (!INTAKE_KINDS[kind]) return;
   const hist = getHistory(); const t = hist.find(h => h.rid === rid); if (!t) return;
   // 出庫済みから区分変更で入庫に戻す=新しい入庫セッション。入庫日時を今に更新(古い端末の巻き戻しと区別するため)
-  t.intakeKind = kind; if (t.intakeOut) { t.intakeOut = null; t.intakeAt = Date.now(); }
+  t.intakeKind = kind; if (t.intakeOut) { t.intakeAt = Math.max(Date.now(), t.intakeOut + 1); t.intakeOut = null; }
   if (staff !== undefined) t.staff = staff || null;
   t.updatedAt = Date.now();
   localStorage.setItem(LS.hist, JSON.stringify(hist));
@@ -4476,7 +4477,7 @@ function clearIntake(rid) {
   const hist = getHistory();
   const t = hist.find(h => h.rid === rid);
   if (!t) return;
-  t.intakeOut = Date.now(); t.updatedAt = Date.now();
+  t.intakeOut = Math.max(Date.now(), t.intakeAt || 0); t.updatedAt = Date.now();   // 入庫を付けた端末の時計が進んでいても、入庫より前の出庫にしない
   t.inspDone = false; t.inspAt = null;   // 完検済の印も次回入庫に持ち越さない
   // 出庫したらこの入庫のコメント記録・確認レ点はクリア(次回入庫に持ち越さない)。
   // コメントは削除フラグ(del)で消す=union同期で他端末でも復活しない。
