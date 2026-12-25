@@ -87,23 +87,14 @@ try { window.uiConfirm = uiConfirm; } catch (e) {}
    ※IDは秘密情報ではないためクライアント同梱で問題なし。空でも通常の商品検索として機能する。 */
 const AFFIL = {
   amazonTag: "mechanoai-22",   // AmazonアソシエイトのトラッキングID。空ならタグ無し検索
-  // もしもアフィリエイト経由(af.moshimo.com)で成果計測。各ネットのIDは かんたんリンクのHTMLから取得。
-  // 未提携のネットは null にすると素の検索URL(計測なし)にフォールバック。Amazonは審査通過後に追加。
-  moshimo: {
-    rakuten: { a_id: 5743960, p_id: 54, pc_id: 54, pl_id: 27059 },
-    yahoo:   { a_id: 5743973, p_id: 1225, pc_id: 1925, pl_id: 27061 },
-  },
+  // 楽天アフィリエイトの直リンク。空なら素の検索URL。
+  // もしも(af.moshimo.com)は 2026-08-23 にこのサイトの登録を消され、リンクが全部「無効な広告リンク」になるので使わない。
+  rakuten: "https://hb.afl.rakuten.co.jp/hgc/59a74140.436398bd.59a74141.c0c5250f/?pc=",
 };
-/* もしもの成果計測リンクで包む。net="rakuten"|"yahoo"。未設定なら素のURLを返す。 */
-function moshimoWrap(net, targetUrl) {
-  const m = AFFIL.moshimo && AFFIL.moshimo[net];
-  if (!m) return targetUrl;
-  return "https://af.moshimo.com/af/c/click?a_id=" + m.a_id + "&p_id=" + m.p_id +
-    "&pc_id=" + m.pc_id + "&pl_id=" + m.pl_id + "&url=" + encodeURIComponent(targetUrl);
-}
-/* 楽天市場の検索(部品名で検索)。もしも経由で計測。 */
+/* 楽天市場の検索(部品名で検索) */
 function rakutenSearchUrl(q) {
-  return moshimoWrap("rakuten", "https://search.rakuten.co.jp/search/mall/" + encodeURIComponent(q) + "/");
+  const url = "https://search.rakuten.co.jp/search/mall/" + encodeURIComponent(q) + "/";
+  return AFFIL.rakuten ? AFFIL.rakuten + encodeURIComponent(url) : url;
 }
 /* 部品名タップ時に出す通販選択ポップアップ(楽天/Yahoo!/Amazon)。name=表示名, query=検索語 */
 function openShopPopup(name, query) {
@@ -142,7 +133,7 @@ function amazonSearchUrl(q) {
   return "https://www.amazon.co.jp/s?k=" + encodeURIComponent(q) + (AFFIL.amazonTag ? "&tag=" + encodeURIComponent(AFFIL.amazonTag) : "");
 }
 function yahooSearchUrl(q) {
-  return moshimoWrap("yahoo", "https://shopping.yahoo.co.jp/search?p=" + encodeURIComponent(q));
+  return "https://shopping.yahoo.co.jp/search?p=" + encodeURIComponent(q);
 }
 /* 部品検索用の車両プレフィックス: 車種名 + 型式の車種記号(例「ダイハツ タント L375S」)。
    車台番号(VIN)そのものは商品に一致しないため使わず、型式記号までで特定精度を上げる。 */

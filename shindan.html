@@ -175,19 +175,10 @@ var ADSENSE_SLOT = "";     // 例 "1234567890"
 /* アフィリエイト(アプリ本体と同じID) */
 var AFFIL = {
   amazonTag: "mechanoai-22",
-  moshimo: {
-    rakuten: { a_id: 5743960, p_id: 54, pc_id: 54, pl_id: 27059 },
-    yahoo:   { a_id: 5743973, p_id: 1225, pc_id: 1925, pl_id: 27061 }
-  }
+  rakuten: "https://hb.afl.rakuten.co.jp/hgc/59a74140.436398bd.59a74141.c0c5250f/?pc="
 };
-function moshimoWrap(net, url) {
-  var m = AFFIL.moshimo[net];
-  if (!m) return url;
-  return "https://af.moshimo.com/af/c/click?a_id=" + m.a_id + "&p_id=" + m.p_id +
-         "&pc_id=" + m.pc_id + "&pl_id=" + m.pl_id + "&url=" + encodeURIComponent(url);
-}
-function rakutenUrl(q) { return moshimoWrap("rakuten", "https://search.rakuten.co.jp/search/mall/" + encodeURIComponent(q) + "/"); }
-function yahooUrl(q) { return moshimoWrap("yahoo", "https://shopping.yahoo.co.jp/search?p=" + encodeURIComponent(q)); }
+function rakutenUrl(q) { return AFFIL.rakuten + encodeURIComponent("https://search.rakuten.co.jp/search/mall/" + encodeURIComponent(q) + "/"); }
+function yahooUrl(q) { return "https://shopping.yahoo.co.jp/search?p=" + encodeURIComponent(q); }
 function amazonUrl(q) { return "https://www.amazon.co.jp/s?k=" + encodeURIComponent(q) + (AFFIL.amazonTag ? "&tag=" + AFFIL.amazonTag : ""); }
 
 /* 原因・確認の文中に実際に出てきた部品だけを買い物の候補にする(無い物を勧めない)。
