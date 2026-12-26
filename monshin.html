@@ -625,11 +625,11 @@ html.still .shutter{animation:none}
     app.appendChild(el('p', { class:'small', text:'回答時間 ' + Math.floor(secs / 60) + '分' + (secs % 60) + '秒。' }));
     app.appendChild(el('div', { class:'nav' }, [el('button', { class:'btn ghost', type:'button', text:'もう1件', on:{ click:function(){ location.reload(); } } })]));
   }
-  /* 2026-12-17 社長「交換部品のアフィを端や下に」：候補ごとに楽天の検索リンク（もしも経由・メカノAIの app.js と同じID）を小さく出す。
+  /* 2026-12-17 社長「交換部品のアフィを端や下に」：候補ごとに楽天の検索リンク（楽天アフィリエイトの直リンク・メカノAIの app.js と同じID）を小さく出す。
      安全に関わる部品は広告を出さず「工場で」だけ。自分で替えられる部品だけ「自分で替える」を添える */
   var SAFETY = /ブレーキ|タイヤ|エアバッグ|燃料|ステアリング|ハンドル|サスペンション|ハブ|ドライブシャフト|ABS|ジョイント|タイロッド|シートベルト/;
   var DIY = /ワイパー|電球|エアフィルター|エアクリーナー|エアコンフィルター|キャビンフィルター|ヒューズ/;
-  function rakutenUrl(q){ return 'https://af.moshimo.com/af/c/click?a_id=5743960&p_id=54&pc_id=54&pl_id=27059&url=' + encodeURIComponent('https://search.rakuten.co.jp/search/mall/' + encodeURIComponent(q) + '/'); }
+  function rakutenUrl(q){ return 'https://hb.afl.rakuten.co.jp/hgc/59a6d478.2a5645a7.59a6d479.803852e8/?pc=' + encodeURIComponent('https://search.rakuten.co.jp/search/mall/' + encodeURIComponent(q) + '/'); }
   function partsBox(c, d){
     if (MODE === 'v1') return null;
     var t = (c.name || '') + ' ' + (c.work || '');
