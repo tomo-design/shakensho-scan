@@ -38,3 +38,11 @@ h3{font-size:15px;margin:0 0 6px;line-height:1.45}
 .more{margin:8px 0 0!important;font-size:13px}
 footer{text-align:center;font-size:12px;color:#5a6b7b;padding:20px 16px 40px}
 footer a{color:#5a6b7b}
+/* 広告枠(ad.js が中身を入れる)。自社の案内(.cta)と見分けがつくように「広告」の札と灰色の枠にする */
+.ad{word-break:auto-phrase;text-wrap:pretty;background:#fff;border:1px solid #B9C4D0;border-radius:12px;padding:12px 16px 14px;margin:22px 0 14px}
+.adLbl{display:inline-block;font-size:12px;font-weight:700;color:#33414f;border:1px solid #8a97a5;border-radius:4px;padding:1px 8px}
+.adH{font-weight:800;font-size:16px;margin-top:8px}
+.ad p{font-size:14px;color:#33414f;margin:6px 0 10px}
+.adBtns{display:flex;flex-wrap:wrap;gap:8px}
+.adBtns a{flex:1 1 170px;display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 10px;border:1px solid #5a6b7b;border-radius:10px;color:#17324d;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+.ad .adNote{font-size:12px;color:#5a6b7b;margin:10px 0 0}

@@ -231,6 +231,7 @@ ${o.noindex ? '<meta name="robots" content="noindex,follow">\n' : ""}<link rel="
 <nav class="crumbs">${trail}</nav>
 <h1>${esc(o.h1)}</h1>
 ${o.body}
+<aside class="ad" id="ad" aria-label="広告" hidden><span class="adLbl">広告</span></aside>
 <aside class="cta" style="background:#EEF3F7;border-color:#CBD8E3">
   <div class="ctaH">別のコード・症状をその場で調べる</div>
   <p>登録もアプリもいりません。コード(例 P0171)か症状の言葉を入れると、原因候補と確認することが出ます。</p>
@@ -248,6 +249,7 @@ ${o.body}
 <p class="upd">最終更新: ${DB_MTIME}</p>
 </main>
 <script src="${up}track.js" defer></script>
+<script src="${rel}ad.js" defer></script>
 <footer><a href="${up}terms.html">利用規約</a> ・ <a href="${up}privacy.html">プライバシーポリシー</a> ・ <a href="${up}tokushoho.html">特定商取引法に基づく表記</a><br>© 2026 Cablueie</footer>
 </body>
 </html>
