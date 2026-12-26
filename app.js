@@ -89,7 +89,7 @@ const AFFIL = {
   amazonTag: "mechanoai-22",   // AmazonアソシエイトのトラッキングID。空ならタグ無し検索
   // 楽天アフィリエイトの直リンク。空なら素の検索URL。
   // もしも(af.moshimo.com)は 2026-08-23 にこのサイトの登録を消され、リンクが全部「無効な広告リンク」になるので使わない。
-  rakuten: "https://hb.afl.rakuten.co.jp/hgc/59a74140.436398bd.59a74141.c0c5250f/?pc=",
+  rakuten: "https://hb.afl.rakuten.co.jp/hgc/59a6d478.2a5645a7.59a6d479.803852e8/?pc=",
 };
 /* 楽天市場の検索(部品名で検索) */
 function rakutenSearchUrl(q) {
