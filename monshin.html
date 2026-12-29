@@ -629,19 +629,19 @@ html.still .shutter{animation:none}
   /* 2026-12-17 社長「交換部品のアフィを端や下に」：候補ごとに楽天の検索リンク（楽天アフィリエイトの直リンク・メカノAIの app.js と同じID）を小さく出す。
      安全に関わる部品は広告を出さず「工場で」だけ。自分で替えられる部品だけ「自分で替える」を添える */
   /* 2026-12-29 A8.net 広告2件（サイト002・社長指示 12/28）。工場の一覧の後・回答時間の前。V1には出さない。
-     TODO 計測画像 0.gif は A8 の素材画面のコードをそのまま足す（まだ手元にない） */
+     計測画像 0.gif は A8 の素材コードどおり（サイト002、www15.a8.net） */
   function a8Box(){
     if (MODE === 'v1') return null;
-    function ad(lead, url, label, note){
+    function ad(lead, url, label, note, pix){
       return el('div', { class:'a8item' }, [
-        el('p', {}, [document.createTextNode(lead), el('a', { href:url, target:'_blank', rel:'sponsored noopener', text:label })]),
+        el('p', {}, [document.createTextNode(lead), el('a', { href:url, target:'_blank', rel:'sponsored noopener', text:label }), el('img', { border:'0', width:'1', height:'1', src:'https://www15.a8.net/0.gif?a8mat=' + pix, alt:'' })]),
         el('p', { class:'small', text:note })
       ]);
     }
     return el('div', { class:'q a8box' }, [
       el('h2', { class:'sec' }, [document.createTextNode('広告 '), el('span', { class:'adl', text:'PR' })]),
-      ad('修理の見積もりが高くて、車を手放すことも考えている方へ。', 'https://px.a8.net/svt/ejp?a8mat=4BIZX5+G4HOD6+32YG+HV7V6', '電話一本で無料査定・高価買取【カーネクスト】', '※査定の電話確認があります。離島・遠隔地は対象外の場合があります。申し込む前に、対応地域を公式ページで確認してください。'),
-      ad('バッテリー上がりでエンジンがかからないときは、業者に来てもらう方法もあります。', 'https://px.a8.net/svt/ejp?a8mat=4BIW00+BPIXUI+39GM+4SO4V6', '【カーバッテリー１１０番】', '※バッテリーは安全に関わる部品です。交換後は、充電系統も含めて整備工場で確認してもらってください。料金・対応地域は公式ページで確認してください。')
+      ad('修理の見積もりが高くて、車を手放すことも考えている方へ。', 'https://px.a8.net/svt/ejp?a8mat=4BIZX5+G4HOD6+32YG+HV7V6', '電話一本で無料査定・高価買取【カーネクスト】', '※査定の電話確認があります。離島・遠隔地は対象外の場合があります。申し込む前に、対応地域を公式ページで確認してください。', '4BIZX5+G4HOD6+32YG+HV7V6'),
+      ad('バッテリー上がりでエンジンがかからないときは、業者に来てもらう方法もあります。', 'https://px.a8.net/svt/ejp?a8mat=4BIW00+BPIXUI+39GM+4SO4V6', '【カーバッテリー１１０番】', '※バッテリーは安全に関わる部品です。交換後は、充電系統も含めて整備工場で確認してもらってください。料金・対応地域は公式ページで確認してください。', '4BIW00+BPIXUI+39GM+4SO4V6')
     ]);
   }
   var SAFETY = /ブレーキ|タイヤ|エアバッグ|燃料|ステアリング|ハンドル|サスペンション|ハブ|ドライブシャフト|ABS|ジョイント|タイロッド|シートベルト/;
